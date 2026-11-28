@@ -1,0 +1,70 @@
+/**
+ * One formal definition per movable lever, shared by every page.
+ * The formulas are the ones in black76.ts:
+ *   F = S·exp((r−q)T)      k = ln(K/F)      σ(k) = σATM + α·k + β·k²
+ *   d1 = [ln(F/K) + ½σ²T] / (σ√T)      d2 = d1 − σ√T      DF = exp(−rT)
+ */
+
+export type LeverId = "spot" | "strike" | "days" | "rate" | "div" | "vol" | "slope" | "convexity";
+
+export type LeverDefinition = {
+  /** Short formal name with its symbol. */
+  term: string;
+  /** What the quantity is, precisely. */
+  definition: string;
+  /** Units and how the slider's number maps to the formula's number. */
+  units: string;
+  /** Where it enters the formulas, and what it does there. */
+  role: string;
+};
+
+export const LEVER_DEFINITIONS: Record<LeverId, LeverDefinition> = {
+  spot: {
+    term: "Spot price, S",
+    definition: "Today's market price of the underlying for immediate delivery.",
+    units: "Dollars per share (or per unit of the underlying).",
+    role: "The starting point of the forward, F = S·exp((r−q)T). The forward is proportional to S, so a higher S moves F up by the same percentage.",
+  },
+  strike: {
+    term: "Strike as a percent of the forward, K/F",
+    definition: "The price at which the option can be exercised, divided by the forward price F. 100% is at the money. Below 100% is a downside strike.",
+    units: "Percent of F. The slider's 90 means K = 0.90·F.",
+    role: "Sets ln(F/K) in d1 and d2, and picks the point on the smile to read, k = ln(K/F), so σ(K) is the vol at that strike.",
+  },
+  days: {
+    term: "Time to expiry, T",
+    definition: "Calendar days until the option can last be exercised.",
+    units: "Days on the slider. The formulas use years, T = days ÷ 365.",
+    role: "Sets how long carry builds in F = S·exp((r−q)T), the discount DF = exp(−rT), and the spread of outcomes through σ√T in d1 and d2. More time means more room for a large move.",
+  },
+  rate: {
+    term: "Risk-free rate, r",
+    definition: "The continuously compounded annual rate for borrowing or lending until expiry.",
+    units: "Percent per year on the slider. The formulas use a decimal, so 4% is r = 0.04.",
+    role: "Lifts the forward through exp(rT). When an option is priced, the same rate also discounts the fee by DF = exp(−rT). For a call struck at the forward those two effects cancel.",
+  },
+  div: {
+    term: "Dividend yield, q",
+    definition: "The continuous annual yield the underlying pays out. The holder of the stock collects it. The holder of the forward does not.",
+    units: "Percent per year on the slider. The formulas use a decimal, so 1.5% is q = 0.015.",
+    role: "Pulls the forward down through exp(−qT) in F = S·exp((r−q)T). A higher yield means a lower forward, and a cheaper at-the-money call.",
+  },
+  vol: {
+    term: "At-the-money implied volatility, σATM",
+    definition: "The annualized standard deviation of the stock's log returns that the option's price implies, read at the strike equal to the forward. It prices how much the stock may move, not which way.",
+    units: "Percent per year on the slider. The formulas use a decimal, so 22% is σ = 0.22.",
+    role: "The volatility input of Black-76 at the money. It enters through σ√T in d1 = [ln(F/K) + ½σ²T] / (σ√T) and d2 = d1 − σ√T. On the smile it is the level of the whole curve, σ(k) = σATM + α·k + β·k².",
+  },
+  slope: {
+    term: "Smile slope, α",
+    definition: "How much implied vol changes per unit of log-moneyness k = ln(K/F). It is the tilt of the smile at the forward.",
+    units: "Vol (as a decimal) per unit of k. k has no units. The slider shows α itself.",
+    role: "The linear term in σ(k) = σATM + α·k + β·k². A negative α makes strikes below the forward carry more vol than strikes above: equity skew.",
+  },
+  convexity: {
+    term: "Smile convexity, β",
+    definition: "The curvature of implied vol in log-moneyness k = ln(K/F). Zero means a straight line.",
+    units: "Vol (as a decimal) per unit of k². k has no units. The slider shows β itself.",
+    role: "The squared term in σ(k) = σATM + α·k + β·k². A positive β lifts both wings together, away from the forward.",
+  },
+};

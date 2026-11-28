@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { deltaStrikes, discount, forwardPrice, quoteAt, smileVol } from "@/lib/black76";
 import { useDeskStore } from "@/lib/desk-store";
+import { LEVER_DEFINITIONS, type LeverId } from "@/lib/lever-definitions";
 
 const PRESETS = [
   { id: "flat", name: "Flat", slope: 0, convexity: 0 },
@@ -147,6 +148,7 @@ export function SliderField({
   label,
   hint,
   reason,
+  definition,
   value,
   min,
   max,
@@ -159,6 +161,8 @@ export function SliderField({
   hint?: string;
   /** Why the case range is what it is. Shown above the hint while the case clips this lever. */
   reason?: string;
+  /** Which lever this is. Shows its formal definition in a disclosure under the slider. */
+  definition: LeverId;
   value: number;
   min: number;
   max: number;
@@ -260,7 +264,37 @@ export function SliderField({
         </p>
       ) : null}
       {hint ? <p className="text-sm text-muted">{hint}</p> : null}
+      <LeverDefinitionNote id={definition} label={label} />
     </div>
+  );
+}
+
+function LeverDefinitionNote({ id, label }: { id: LeverId; label: string }) {
+  const def = LEVER_DEFINITIONS[id];
+  return (
+    <details data-testid={`definition-${id}`} className="group mt-1">
+      <summary
+        aria-label={`Definition of ${label}`}
+        className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-brass select-none [&::-webkit-details-marker]:hidden"
+      >
+        <span className="inline-block w-3 text-xs transition-transform group-open:rotate-90">▸</span>
+        Definition
+      </summary>
+      <dl className="mb-2 space-y-2 rounded-card border border-line bg-surface p-3 text-sm">
+        <div>
+          <dt className="font-medium text-fg">{def.term}</dt>
+          <dd className="text-muted">{def.definition}</dd>
+        </div>
+        <div>
+          <dt className="text-xs tracking-[0.16em] text-brass uppercase">Units</dt>
+          <dd className="text-muted">{def.units}</dd>
+        </div>
+        <div>
+          <dt className="text-xs tracking-[0.16em] text-brass uppercase">In the formula</dt>
+          <dd className="text-muted">{def.role}</dd>
+        </div>
+      </dl>
+    </details>
   );
 }
 
@@ -364,15 +398,25 @@ function BandTrack({
 }
 
 export function Guide({
+  purpose,
   steps,
   terms,
 }: {
+  /** What the page computes and why it matters for understanding options. */
+  purpose: string[];
   steps: string[];
   terms: { term: string; def: string }[];
 }) {
   return (
     <section className="mt-8 border-t border-line pt-5">
       <h2 className="font-serif text-xl">How to read this</h2>
+      <h3 className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">What this page is for</h3>
+      {purpose.map((paragraph) => (
+        <p key={paragraph.slice(0, 48)} className="mt-2 text-sm text-fg">
+          {paragraph}
+        </p>
+      ))}
+      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Reading the screen</h3>
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
         {steps.map((step) => (
           <li key={step}>{step}</li>
