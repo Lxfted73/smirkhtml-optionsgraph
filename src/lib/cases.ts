@@ -1,4 +1,5 @@
-import { deltaStrikes, forwardPrice, quoteAt, smileVol } from "@/lib/black76";
+import { deltaStrikes, forwardPrice, quoteAt, smileVol } from "./black76.ts";
+import { DELTA_TRAVEL, FORWARD_TRAVEL, PRICE_CASE, PRICE_HELD, SMILE_TRAVEL, type PriceLeverKey, type Range } from "./case-ranges.ts";
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -20,10 +21,11 @@ export function rollCase(): number {
 
 export function forwardCase(caseId: number): { target: number; low: number; high: number } {
   const rand = rng(caseId * 1000 + 1);
-  const spot = between(rand, 40, 220);
-  const rate = between(rand, 0, 0.08);
-  const dividend = between(rand, 0, 0.04);
-  const days = Math.round(between(rand, 7, 200));
+  const t = FORWARD_TRAVEL;
+  const spot = between(rand, t.spot.case.min, t.spot.case.max);
+  const rate = between(rand, t.rate.case.min / 100, t.rate.case.max / 100);
+  const dividend = between(rand, t.div.case.min / 100, t.div.case.max / 100);
+  const days = Math.round(between(rand, t.days.case.min, t.days.case.max));
   const target = forwardPrice(spot, rate, dividend, days / 365);
   const tol = Math.max(Math.abs(target) * 0.005, 0.75);
   return { target, low: target - tol, high: target + tol };
@@ -65,64 +67,87 @@ function atmCall(spot: number, ratePct: number, divPct: number, days: number, at
   return quoteAt(forward, forward, time, rate, dividend, atmPct / 100).call;
 }
 
-export function priceCase(caseId: number): PriceQuiz {
+export type PriceInputs = {
+  level: PriceLevel;
+  spot: number;
+  ratePct: number;
+  divPct: number;
+  days: number;
+  atmPct: number;
+};
+
+function free(level: PriceLevel, lever: PriceLeverKey): Range {
+  const range = PRICE_CASE[level][lever];
+  if (!range) throw new Error(`Price level ${level} holds ${lever}`);
+  return range;
+}
+
+/** What the case generator draws. The slider ranges for a free lever are exactly these ranges. */
+export function priceInputs(caseId: number): PriceInputs {
   const level = priceLevel(caseId);
   const rand = rng(caseId * 1000 + 2);
+  const held = PRICE_HELD;
   if (level === 1) {
-    const spot = 100;
-    const ratePct = 4;
-    const divPct = 1.5;
-    const days = 30;
-    const atmPct = onGrid(rand, 15, 40, 0.5);
-    const target = atmCall(spot, ratePct, divPct, days, atmPct);
-    const tol = Math.max(Math.abs(target) * 0.1, 0.35);
-    return { level, target, low: target - tol, high: target + tol, locks: { spot, ratePct, divPct, days } };
+    const atmPct = onGrid(rand, free(1, "vol").min, free(1, "vol").max, 0.5);
+    return { level, spot: held.spot, ratePct: held.ratePct, divPct: held.divPct, days: held.days, atmPct };
   }
   if (level === 2) {
-    const ratePct = 4;
-    const divPct = 1.5;
-    const days = 30;
-    const spot = onGrid(rand, 70, 150, 1);
-    const atmPct = onGrid(rand, 15, 40, 0.5);
-    const target = atmCall(spot, ratePct, divPct, days, atmPct);
-    const tol = Math.max(Math.abs(target) * 0.06, 0.25);
-    return { level, target, low: target - tol, high: target + tol, locks: { ratePct, divPct, days } };
+    const spot = onGrid(rand, free(2, "spot").min, free(2, "spot").max, 1);
+    const atmPct = onGrid(rand, free(2, "vol").min, free(2, "vol").max, 0.5);
+    return { level, spot, ratePct: held.ratePct, divPct: held.divPct, days: held.days, atmPct };
   }
   if (level === 3) {
-    const ratePct = 4;
-    const divPct = 1.5;
-    const spot = onGrid(rand, 70, 150, 1);
-    const days = onGrid(rand, 10, 120, 1);
-    const atmPct = onGrid(rand, 15, 40, 0.5);
-    const target = atmCall(spot, ratePct, divPct, days, atmPct);
-    const tol = Math.max(Math.abs(target) * 0.05, 0.22);
-    return { level, target, low: target - tol, high: target + tol, locks: { ratePct, divPct } };
+    const spot = onGrid(rand, free(3, "spot").min, free(3, "spot").max, 1);
+    const days = onGrid(rand, free(3, "days").min, free(3, "days").max, 1);
+    const atmPct = onGrid(rand, free(3, "vol").min, free(3, "vol").max, 0.5);
+    return { level, spot, ratePct: held.ratePct, divPct: held.divPct, days, atmPct };
   }
   if (level === 4) {
-    const divPct = 1.5;
-    const spot = onGrid(rand, 50, 180, 1);
-    const days = onGrid(rand, 10, 160, 1);
-    const ratePct = onGrid(rand, 0, 6, 0.1);
-    const atmPct = onGrid(rand, 12, 45, 0.5);
-    const target = atmCall(spot, ratePct, divPct, days, atmPct);
-    const tol = Math.max(Math.abs(target) * 0.045, 0.2);
-    return { level, target, low: target - tol, high: target + tol, locks: { divPct } };
+    const spot = onGrid(rand, free(4, "spot").min, free(4, "spot").max, 1);
+    const days = onGrid(rand, free(4, "days").min, free(4, "days").max, 1);
+    const ratePct = onGrid(rand, free(4, "rate").min, free(4, "rate").max, 0.1);
+    const atmPct = onGrid(rand, free(4, "vol").min, free(4, "vol").max, 0.5);
+    return { level, spot, ratePct, divPct: held.divPct, days, atmPct };
   }
-  const spot = onGrid(rand, 40, 200, 1);
-  const ratePct = onGrid(rand, 0, 8, 0.1);
-  const divPct = onGrid(rand, 0, 4, 0.1);
-  const days = onGrid(rand, 10, 180, 1);
-  const atmPct = onGrid(rand, 10, 50, 0.5);
-  const target = atmCall(spot, ratePct, divPct, days, atmPct);
-  const tol = Math.max(Math.abs(target) * 0.04, 0.2);
-  return { level, target, low: target - tol, high: target + tol, locks: {} };
+  const spot = onGrid(rand, free(5, "spot").min, free(5, "spot").max, 1);
+  const ratePct = onGrid(rand, free(5, "rate").min, free(5, "rate").max, 0.1);
+  const divPct = onGrid(rand, free(5, "div").min, free(5, "div").max, 0.1);
+  const days = onGrid(rand, free(5, "days").min, free(5, "days").max, 1);
+  const atmPct = onGrid(rand, free(5, "vol").min, free(5, "vol").max, 0.5);
+  return { level, spot, ratePct, divPct, days, atmPct };
+}
+
+const PRICE_TOLERANCE: Record<PriceLevel, { share: number; floor: number }> = {
+  1: { share: 0.1, floor: 0.35 },
+  2: { share: 0.06, floor: 0.25 },
+  3: { share: 0.05, floor: 0.22 },
+  4: { share: 0.045, floor: 0.2 },
+  5: { share: 0.04, floor: 0.2 },
+};
+
+const PRICE_LOCKS: Record<PriceLevel, (i: PriceInputs) => PriceQuiz["locks"]> = {
+  1: (i) => ({ spot: i.spot, ratePct: i.ratePct, divPct: i.divPct, days: i.days }),
+  2: (i) => ({ ratePct: i.ratePct, divPct: i.divPct, days: i.days }),
+  3: (i) => ({ ratePct: i.ratePct, divPct: i.divPct }),
+  4: (i) => ({ divPct: i.divPct }),
+  5: () => ({}),
+};
+
+export function priceCase(caseId: number): PriceQuiz {
+  const input = priceInputs(caseId);
+  const level = input.level;
+  const target = atmCall(input.spot, input.ratePct, input.divPct, input.days, input.atmPct);
+  const { share, floor } = PRICE_TOLERANCE[level];
+  const tol = Math.max(Math.abs(target) * share, floor);
+  return { level, target, low: target - tol, high: target + tol, locks: PRICE_LOCKS[level](input) };
 }
 
 export function deltaCase(caseId: number): { target: number; low: number; high: number } {
   const rand = rng(caseId * 1000 + 3);
-  const days = Math.round(between(rand, 14, 160));
-  const atm = between(rand, 0.15, 0.45);
-  const slope = between(rand, -0.9, 0);
+  const t = DELTA_TRAVEL;
+  const days = Math.round(between(rand, t.days.case.min, t.days.case.max));
+  const atm = between(rand, t.vol.case.min / 100, t.vol.case.max / 100);
+  const slope = between(rand, t.slope.case.min, t.slope.case.max);
   const time = days / 365;
   const forward = forwardPrice(100, 0.04, 0.015, time);
   const strike = deltaStrikes(forward, time, atm, slope, 0.35, 0.25).putStrike;
@@ -148,9 +173,10 @@ export function smileCase(caseId: number): {
   rr: { target: number; low: number; high: number };
 } {
   const rand = rng(caseId * 1000 + 4);
-  const atm = between(rand, 0.16, 0.4);
-  const slope = between(rand, -0.85, -0.05);
-  const convexity = between(rand, 0, 1.6);
+  const t = SMILE_TRAVEL;
+  const atm = between(rand, t.vol.case.min / 100, t.vol.case.max / 100);
+  const slope = between(rand, t.slope.case.min, t.slope.case.max);
+  const convexity = between(rand, t.convexity.case.min, t.convexity.case.max);
   const reads = smileReads(atm, slope, convexity);
   const band = 0.005;
   const wrap = (target: number) => ({ target, low: target - band, high: target + band });
