@@ -47,7 +47,7 @@ export const LEVER_DEFINITIONS: Record<LeverId, LeverDefinition> = {
     variable: "T, the time in F, in the discount DF, and in d1 and d2. T is days ÷ 365.",
     definition: "Calendar days until the option can last be exercised.",
     units: "Days on the slider. The formulas use years, T = days ÷ 365.",
-    role: "Sets how long carry builds in F = S·exp((r−q)T), the discount DF = exp(−rT), and the spread of outcomes through σ√T in d1 and d2. More time means more room for a large move.",
+    role: "Sets how long carry builds in F = S·exp((r−q)T), the discount DF = exp(−rT), and the spread of outcomes through σ√T in d1 and d2. More time means more room for a large move. On the smile page T is not in σ(k) = σATM + α·k + β·k², so days leaves the curve itself alone. It moves where the 25-delta strikes sit, and so the 25Δ gap.",
   },
   rate: {
     term: "Risk-free rate, r",

@@ -147,8 +147,12 @@ export const PAGE_EQUATIONS = {
     equations: [
       { label: "Smile", formula: "σ(k) = σATM + α·k + β·k²" },
       { label: "Log-moneyness", formula: "k = ln(K/F)" },
+      { label: "25-delta put strike K↓ (below F)", formula: "Δp(K↓) = −N(−d1) = −0.25" },
+      { label: "25-delta call strike K↑ (above F)", formula: "Δc(K↑) = N(d1) = 0.25" },
+      { label: "d1, with σ = σ(k) at that strike", formula: "d1 = [ln(F/K) + ½σ²T] / (σ√T)" },
+      { label: "25Δ gap: vol at K↓ minus vol at K↑", formula: "σ(K↓) − σ(K↑)" },
     ],
-    where: ["σ", "σATM", "α", "β", "k", "K", "F", "ln"],
+    where: ["σ", "σATM", "α", "β", "k", "K", "F", "T", "Δc", "Δp", "N", "d1", "ln"],
   },
   probe: {
     equations: [

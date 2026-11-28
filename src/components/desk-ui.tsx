@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CartesianGrid,
@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { deltaStrikes, discount, forwardPrice, quoteAt, smileVol } from "@/lib/black76";
+import { describeCase, parseCaseNumber } from "@/lib/case-number";
 import { useDeskStore } from "@/lib/desk-store";
 import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
 import { SYMBOLS, type PageEquations } from "@/lib/equations";
@@ -314,15 +315,61 @@ function snap(raw: number, min: number, max: number, step: number): number {
   return Number(Math.min(max, Math.max(min, next)).toFixed(places));
 }
 
+function CaseNumberEntry({ onEnter }: { onEnter: (caseNumber: number) => void }) {
+  const [text, setText] = useState("");
+  const [bad, setBad] = useState(false);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const parsed = parseCaseNumber(text);
+    if (parsed == null) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    setText("");
+    onEnter(parsed);
+  }
+  return (
+    <form onSubmit={submit} className="mt-3" aria-label="Enter a case number">
+      <div className="flex items-center gap-2">
+        <input
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setBad(false);
+          }}
+          inputMode="numeric"
+          maxLength={6}
+          placeholder="Enter a case number"
+          aria-label="Case number"
+          aria-invalid={bad}
+          className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-base text-fg tabular-nums"
+        />
+        <button type="submit" className="min-h-11 rounded-full border border-line bg-raised px-4 text-sm text-fg">
+          Go
+        </button>
+      </div>
+      <p className={"mt-1 text-xs " + (bad ? "text-fg" : "text-muted")}>
+        {bad
+          ? "Case numbers are five digits, 10000 to 59999."
+          : "The first digit is the level: 1 is 10k, up to 5 for 50k."}
+      </p>
+    </form>
+  );
+}
+
 export function CaseMark({
   caseId,
   onNew,
+  onEnter,
   task,
   note,
   rows,
 }: {
   caseId: number;
   onNew: () => void;
+  /** Called with a valid case number (10000 to 59999) the person typed. Its leading digit is the level. */
+  onEnter?: (caseNumber: number) => void;
   task: string;
   note?: string;
   rows: {
@@ -337,7 +384,15 @@ export function CaseMark({
   return (
     <section className="mb-4 rounded-card border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-fg">Case {caseId}</p>
+        <div>
+          <p className="text-xs tracking-[0.16em] text-brass uppercase">Case number</p>
+          <p data-testid="case-number" className="font-serif text-3xl text-fg tabular-nums">
+            {caseId}
+          </p>
+          <p data-testid="case-level" className="text-sm text-muted">
+            {describeCase(caseId)}
+          </p>
+        </div>
         <button
           type="button"
           onClick={onNew}
@@ -346,6 +401,7 @@ export function CaseMark({
           New case
         </button>
       </div>
+      {onEnter ? <CaseNumberEntry onEnter={onEnter} /> : null}
       {note ? (
         <p className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">Synthesized</p>
       ) : null}

@@ -19,6 +19,7 @@ import { NORMAL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
+import { useCaseUrl } from "@/lib/use-case-url";
 
 export const Route = createFileRoute("/price")({ component: PricePage });
 
@@ -62,6 +63,7 @@ function PricePage() {
   const setAtmPct = useDeskStore((s) => s.setAtmPct);
   const caseId = useDeskStore((s) => s.priceCase);
   const rerollPrice = useDeskStore((s) => s.rerollPrice);
+  const setCaseNumber = useDeskStore((s) => s.setPriceCase);
   const band = priceCase(caseId);
   const quizLevel = priceLevel(caseId);
   const fixed = band.locks;
@@ -132,6 +134,8 @@ function PricePage() {
     setDivPct,
     setDays,
   ]);
+
+  useCaseUrl(caseId, setCaseNumber, caseOn);
 
   function pickLevel(id: PriceLevel) {
     if (!caseOn) {
@@ -243,6 +247,7 @@ function PricePage() {
         <CaseMark
           caseId={caseId}
           onNew={() => rerollPrice(level)}
+          onEnter={setCaseNumber}
           task={TASK[level]}
           rows={[
             {

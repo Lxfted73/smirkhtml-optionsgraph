@@ -1,4 +1,19 @@
-import { DELTA_TRAVEL, FORWARD_CASE, FORWARD_HELD, FORWARD_OPEN, PROBE_TRAVEL, SMILE_TRAVEL, type ForwardLeverKey, type PriceLevelId } from "./case-ranges.ts";
+import {
+  DELTA_CASE,
+  DELTA_HELD,
+  DELTA_OPEN,
+  FORWARD_CASE,
+  FORWARD_HELD,
+  FORWARD_OPEN,
+  PROBE_TRAVEL,
+  SMILE_CASE,
+  SMILE_HELD,
+  SMILE_OPEN,
+  type DeltaLeverKey,
+  type SmileLeverKey,
+  type ForwardLeverKey,
+  type PriceLevelId,
+} from "./case-ranges.ts";
 
 /**
  * One-sentence reasons shown under a lever while the case is on. Numbers are read from the same
@@ -30,18 +45,64 @@ export function forwardWhy(level: PriceLevelId, lever: ForwardLeverKey): string 
   return `A yield above ${range.max}% is not a normal stock. Dividend yield stays between ${t(range.min, range.max)}%.`;
 }
 
-export const DELTA_WHY = {
-  days: `This is an equity book, and its quotes live between ${t(DELTA_TRAVEL.days.case.min, DELTA_TRAVEL.days.case.max)} days, not tomorrow and not a year out.`,
-  vol: `An equity book is not asleep and not in a crisis, so ATM vol stays between ${DELTA_TRAVEL.vol.case.min}% and ${DELTA_TRAVEL.vol.case.max}%.`,
-  slope: `This is an equity book, so downside is richer. Slope stays between ${DELTA_TRAVEL.slope.case.min} and ${DELTA_TRAVEL.slope.case.max}, and a positive slope is a different market.`,
-};
+/** Delta: the refusal sentence under a free lever, and the reason a held lever is held. */
+export function deltaWhy(level: PriceLevelId, lever: DeltaLeverKey): string {
+  const range = DELTA_CASE[level][lever];
+  if (!range) {
+    const value =
+      lever === "days"
+        ? `${DELTA_HELD.days} days`
+        : lever === "vol"
+          ? `${DELTA_HELD.atmPct}%`
+          : `${DELTA_HELD.slope}`;
+    const name = lever === "days" ? "Days" : lever === "vol" ? "ATM vol" : "Slope α";
+    return `${name} is held at ${value} at this level. A harder level frees it.`;
+  }
+  if (lever === "days") {
+    return `This is an equity book, and its quotes live between ${t(range.min, range.max)} days, not tomorrow and not a year out.`;
+  }
+  if (lever === "vol") {
+    return `An equity book is not asleep and not in a crisis, so ATM vol stays between ${t(range.min, range.max)}%.`;
+  }
+  return `A slope outside ${t(range.min, range.max)} is not a market a desk quotes. Slope stays inside that, and the open range is ${DELTA_OPEN.slope.min} to ${DELTA_OPEN.slope.max}.`;
+}
 
-export const SMILE_WHY = {
-  vol: `A smirk quote has a normal level, not asleep and not a crisis, so ATM vol stays between ${SMILE_TRAVEL.vol.case.min}% and ${SMILE_TRAVEL.vol.case.max}%.`,
-  slope: `This is an equity smirk, so the put wing is richer. Slope stays between ${SMILE_TRAVEL.slope.case.min} and ${SMILE_TRAVEL.slope.case.max}, not a smile that lifts the call wing.`,
-  convexity: `Both wings can lift a little, but not so much that the curve is no longer a book. Convexity stays between ${SMILE_TRAVEL.convexity.case.min} and ${SMILE_TRAVEL.convexity.case.max}.`,
-  presets: "This preset sits outside the case range. Turn the case off to look at it.",
-};
+/** Smile: the refusal sentence under a free lever, and the reason a held lever is held. */
+export function smileWhy(level: PriceLevelId, lever: SmileLeverKey): string {
+  const range = SMILE_CASE[level][lever];
+  const name =
+    lever === "vol"
+      ? "ATM vol"
+      : lever === "slope"
+        ? "Slope α"
+        : lever === "days"
+          ? "Days"
+          : "Convexity β";
+  if (!range) {
+    const value =
+      lever === "vol"
+        ? `${SMILE_HELD.atmPct}%`
+        : lever === "slope"
+          ? `${SMILE_HELD.slope}`
+          : lever === "days"
+            ? `${SMILE_HELD.days} days`
+            : `${SMILE_HELD.convexity}`;
+    return `${name} is held at ${value} at this level. A harder level frees it.`;
+  }
+  if (lever === "days") {
+    return `A smile is quoted for a real expiry. Days stay between ${t(range.min, range.max)}. Days moves the 25-delta strikes, so it moves the 25Δ gap. It does not move the 90% skew.`;
+  }
+  if (lever === "vol") {
+    return `A smirk quote has a normal level, not asleep and not a crisis, so ATM vol stays between ${t(range.min, range.max)}%.`;
+  }
+  if (lever === "slope") {
+    return `This is an equity smirk, so the put wing is richer. Slope stays between ${t(range.min, range.max)}, and the open range is ${SMILE_OPEN.slope.min} to ${SMILE_OPEN.slope.max}.`;
+  }
+  return `Both wings can lift, but not so much that the curve is no longer a book. Convexity stays between ${t(range.min, range.max)}.`;
+}
+
+export const SMILE_PRESETS_WHY =
+  "A preset sets slope and convexity together. It is not offered while either one is held or the preset sits outside the case range. Turn the case off to look at it.";
 
 export const PROBE_WHY = {
   strike: `You are reading around the forward, not a penny option. The strike stays between ${t(PROBE_TRAVEL.strike.case.min, PROBE_TRAVEL.strike.case.max)}% of the forward.`,

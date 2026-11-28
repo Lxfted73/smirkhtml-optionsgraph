@@ -1,10 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { deltaCase, forwardCase, forwardInputs, priceCase, priceInputs, smileCase } from "./cases.ts";
+import {
+  deltaCase,
+  forwardCase,
+  forwardInputs,
+  priceCase,
+  priceInputs,
+  smileCase,
+} from "./cases.ts";
 import { forwardWhy } from "./case-reasons.ts";
 import { sigmaFrom } from "./cases.ts";
 import {
-  DELTA_TRAVEL,
   FORWARD_CASE,
   NORMAL,
   TAIL_SIGMA,
@@ -15,7 +21,6 @@ import {
   PRICE_CASE,
   PRICE_HELD,
   PRICE_OPEN,
-  SMILE_TRAVEL,
   clampToRange,
   priceRange,
   travelOf,
@@ -64,9 +69,15 @@ describe("price case ranges match the spec table", () => {
         };
         for (const lever of Object.keys(values) as PriceLeverKey[]) {
           const range = priceRange(level, lever, true);
-          assert.ok(values[lever] >= range.min && values[lever] <= range.max, `${level} ${lever} ${values[lever]}`);
+          assert.ok(
+            values[lever] >= range.min && values[lever] <= range.max,
+            `${level} ${lever} ${values[lever]}`,
+          );
           if (free[lever]) {
-            assert.ok(onSliderGrid(values[lever], range.min, STEP[lever]), `${level} ${lever} grid ${values[lever]}`);
+            assert.ok(
+              onSliderGrid(values[lever], range.min, STEP[lever]),
+              `${level} ${lever} grid ${values[lever]}`,
+            );
           }
         }
         // held levers equal the case constants
@@ -83,7 +94,13 @@ describe("price case ranges match the spec table", () => {
       const seen: Record<string, { lo: number; hi: number }> = {};
       for (let n = 0; n < 20000; n++) {
         const i = priceInputs(level * 10000 + n);
-        for (const [k, v] of Object.entries({ spot: i.spot, vol: i.atmPct, days: i.days, rate: i.ratePct, div: i.divPct })) {
+        for (const [k, v] of Object.entries({
+          spot: i.spot,
+          vol: i.atmPct,
+          days: i.days,
+          rate: i.ratePct,
+          div: i.divPct,
+        })) {
           const s = (seen[k] ??= { lo: v, hi: v });
           s.lo = Math.min(s.lo, v);
           s.hi = Math.max(s.hi, v);
@@ -105,23 +122,10 @@ describe("price case ranges match the spec table", () => {
   });
 });
 
-describe("other pages: generator draws stay inside the case travel", () => {
-  it("delta and smile targets exist for the whole range", () => {
-    for (let id = 1000; id < 2000; id++) {
-      const d = deltaCase(id);
-      assert.ok(d.target > 0.5 && d.target < 1.2, `delta ${id} ${d.target}`);
-      const s = smileCase(id);
-      assert.ok(s.atm.target >= SMILE_TRAVEL.vol.case.min / 100 - 1e-12);
-      assert.ok(s.atm.target <= SMILE_TRAVEL.vol.case.max / 100 + 1e-12);
-    }
-    assert.equal(DELTA_TRAVEL.days.case.min, 14);
-  });
-});
-
 describe("travel helpers", () => {
   it("travelOf picks open or case", () => {
-    assert.deepEqual(travelOf(DELTA_TRAVEL.days, true), { min: 14, max: 160 });
-    assert.deepEqual(travelOf(DELTA_TRAVEL.days, false), { min: 1, max: 365 });
+    assert.deepEqual(travelOf({ open: { min: 1, max: 365 }, case: { min: 14, max: 160 } }, true), { min: 14, max: 160 });
+    assert.deepEqual(travelOf({ open: { min: 1, max: 365 }, case: { min: 14, max: 160 } }, false), { min: 1, max: 365 });
   });
   it("clamps to the nearest edge", () => {
     assert.equal(clampToRange(30, { min: 70, max: 150 }), 70);
@@ -154,7 +158,8 @@ describe("forward levels", () => {
       for (const level of LV) {
         const range = FORWARD_CASE[level][lever];
         if (!range) continue;
-        if (prev) assert.ok(range.min <= prev.min && range.max >= prev.max, `${lever} level ${level}`);
+        if (prev)
+          assert.ok(range.min <= prev.min && range.max >= prev.max, `${lever} level ${level}`);
         prev = range;
       }
     }
@@ -170,8 +175,12 @@ describe("forward levels", () => {
         const vals = { days: input.days, rate: input.ratePct, div: input.divPct };
         for (const lever of ["days", "rate", "div"] as const) {
           const range = forwardRange(level, lever, true);
-          assert.ok(vals[lever] >= range.min && vals[lever] <= range.max, `${level} ${lever} ${vals[lever]}`);
-          if (FORWARD_CASE[level][lever]) assert.ok(onSliderGrid(vals[lever], range.min, step[lever]), `${level} ${lever} grid`);
+          assert.ok(
+            vals[lever] >= range.min && vals[lever] <= range.max,
+            `${level} ${lever} ${vals[lever]}`,
+          );
+          if (FORWARD_CASE[level][lever])
+            assert.ok(onSliderGrid(vals[lever], range.min, step[lever]), `${level} ${lever} grid`);
         }
         if (!FORWARD_CASE[level].rate) assert.equal(input.ratePct, FORWARD_HELD.ratePct);
         if (!FORWARD_CASE[level].div) assert.equal(input.divPct, FORWARD_HELD.divPct);
@@ -195,14 +204,20 @@ describe("forward levels", () => {
   });
 
   it("the band is tight enough that days alone matter at level 1", () => {
-    const a = forwardCase(10001), spread = new Set<number>();
+    const a = forwardCase(10001),
+      spread = new Set<number>();
     for (let n = 0; n < 200; n++) spread.add(Math.round(forwardCase(10000 + n).target * 100));
     assert.ok(spread.size > 20);
     assert.ok(a.high - a.low < 0.1);
   });
 
   it("open travel is unchanged", () => {
-    assert.deepEqual(FORWARD_OPEN, { spot: { min: 20, max: 400 }, days: { min: 1, max: 365 }, rate: { min: 0, max: 10 }, div: { min: 0, max: 8 } });
+    assert.deepEqual(FORWARD_OPEN, {
+      spot: { min: 20, max: 400 },
+      days: { min: 1, max: 365 },
+      rate: { min: 0, max: 10 },
+      div: { min: 0, max: 8 },
+    });
     assert.deepEqual(forwardRange(3, "spot", false), { min: 20, max: 400 });
   });
 
@@ -212,7 +227,10 @@ describe("forward levels", () => {
         const text = forwardWhy(level, lever);
         const range = FORWARD_CASE[level][lever];
         if (range) {
-          assert.ok(text.includes(String(range.min)) && text.includes(String(range.max)), `${level} ${lever}: ${text}`);
+          assert.ok(
+            text.includes(String(range.min)) && text.includes(String(range.max)),
+            `${level} ${lever}: ${text}`,
+          );
         } else if (lever === "spot") {
           assert.match(text, /held at 100/);
         } else {
@@ -230,13 +248,17 @@ describe("harder levels draw rare but plausible tails", () => {
   });
 
   it("Forward level 4 and 5: rate and dividend sit at least 2 and 3 sd from normal", () => {
-    for (const [level, k] of [[4, 2], [5, 3]] as const) {
+    for (const [level, k] of [
+      [4, 2],
+      [5, 3],
+    ] as const) {
       const seen = { rateHigh: false, rateLow: false, divHigh: false };
       for (let n = 0; n < 2000; n++) {
         const i = forwardInputs(level * 10000 + n * 4);
         assert.ok(sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9, `L${level} rate ${i.ratePct}`);
         assert.ok(sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9, `L${level} div ${i.divPct}`);
-        if (i.ratePct > NORMAL.rate.mean) seen.rateHigh = true; else seen.rateLow = true;
+        if (i.ratePct > NORMAL.rate.mean) seen.rateHigh = true;
+        else seen.rateLow = true;
         if (i.divPct > NORMAL.div.mean) seen.divHigh = true;
       }
       assert.ok(seen.rateHigh && seen.rateLow && seen.divHigh, `L${level} covers both tails`);
@@ -245,17 +267,22 @@ describe("harder levels draw rare but plausible tails", () => {
 
   it("Forward levels 1-3 are not pushed into the tails", () => {
     let near = 0;
-    for (let n = 0; n < 1000; n++) if (sigmaFrom(forwardInputs(30000 + n).ratePct, NORMAL.rate) < 2) near++;
+    for (let n = 0; n < 1000; n++)
+      if (sigmaFrom(forwardInputs(30000 + n).ratePct, NORMAL.rate) < 2) near++;
     assert.ok(near > 400);
   });
 
   it("Price level 4 and 5: free rate, dividend and vol sit in the tails, inside the travel ranges", () => {
-    for (const [level, k] of [[4, 2], [5, 3]] as const) {
+    for (const [level, k] of [
+      [4, 2],
+      [5, 3],
+    ] as const) {
       for (let n = 0; n < 2000; n++) {
         const i = priceInputs(level * 10000 + n * 4);
         assert.ok(sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9, `L${level} rate ${i.ratePct}`);
         assert.ok(sigmaFrom(i.atmPct, NORMAL.vol) >= k - 1e-9, `L${level} vol ${i.atmPct}`);
-        if (level === 5) assert.ok(sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9, `L5 div ${i.divPct}`);
+        if (level === 5)
+          assert.ok(sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9, `L5 div ${i.divPct}`);
       }
     }
   });

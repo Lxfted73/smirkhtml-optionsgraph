@@ -26,6 +26,7 @@ import { useCaseClamp } from "@/lib/use-case-clamp";
 import { forwardCase } from "@/lib/cases";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
+import { useCaseUrl } from "@/lib/use-case-url";
 
 export const Route = createFileRoute("/")({ component: ForwardPage });
 
@@ -50,6 +51,7 @@ function ForwardPage() {
   const model = useDeskModel();
   const caseId = useDeskStore((s) => s.forwardCase);
   const reroll = useDeskStore((s) => s.rerollForward);
+  const setCaseNumber = useDeskStore((s) => s.setForwardCase);
   const spot = useDeskStore((s) => s.spot);
   const ratePct = useDeskStore((s) => s.ratePct);
   const divPct = useDeskStore((s) => s.divPct);
@@ -62,6 +64,7 @@ function ForwardPage() {
   const level = band.level;
   const caseOn = useDeskStore((s) => s.caseOn.forward);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
+  useCaseUrl(caseId, setCaseNumber, caseOn);
   const [manual, setManual] = useState<ForwardLeverKey[]>([]);
 
   // Case on: a lever the case does not free is held. Case off: only what you hold yourself.
@@ -138,6 +141,7 @@ function ForwardPage() {
         <CaseMark
           caseId={caseId}
           onNew={() => reroll(level)}
+          onEnter={setCaseNumber}
           task={TASK[level]}
           rows={[
             {

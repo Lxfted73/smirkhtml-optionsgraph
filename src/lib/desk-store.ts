@@ -1,5 +1,11 @@
 import { create } from "zustand";
-import { rollCase, rollForwardCase, rollPriceCase, type PriceLevel } from "@/lib/cases";
+import {
+  rollSmileCase,
+  rollDeltaCase,
+  rollForwardCase,
+  rollPriceCase,
+  type PriceLevel,
+} from "@/lib/cases";
 import type { CasePage } from "@/lib/case-ranges";
 
 export type DeskState = {
@@ -29,8 +35,13 @@ export type DeskState = {
   smileCase: number;
   rerollForward: (level: PriceLevel) => void;
   rerollPrice: (level: PriceLevel) => void;
-  rerollDelta: () => void;
-  rerollSmile: () => void;
+  rerollDelta: (level: PriceLevel) => void;
+  /** Set a case by its number: the level comes from the leading digit. Callers pass a valid number. */
+  setForwardCase: (caseNumber: number) => void;
+  setPriceCase: (caseNumber: number) => void;
+  setDeltaCase: (caseNumber: number) => void;
+  rerollSmile: (level: PriceLevel) => void;
+  setSmileCase: (caseNumber: number) => void;
 };
 
 export const useDeskStore = create<DeskState>((set) => ({
@@ -55,10 +66,14 @@ export const useDeskStore = create<DeskState>((set) => ({
   setCaseOn: (page, on) => set((state) => ({ caseOn: { ...state.caseOn, [page]: on } })),
   forwardCase: 10842,
   priceCase: 10003,
-  deltaCase: 3630,
-  smileCase: 4188,
+  deltaCase: 10312,
+  smileCase: 10188,
   rerollForward: (level) => set({ forwardCase: rollForwardCase(level) }),
   rerollPrice: (level) => set({ priceCase: rollPriceCase(level) }),
-  rerollDelta: () => set({ deltaCase: rollCase() }),
-  rerollSmile: () => set({ smileCase: rollCase() }),
+  rerollDelta: (level) => set({ deltaCase: rollDeltaCase(level) }),
+  setForwardCase: (forwardCase) => set({ forwardCase }),
+  setPriceCase: (priceCase) => set({ priceCase }),
+  setDeltaCase: (deltaCase) => set({ deltaCase }),
+  rerollSmile: (level) => set({ smileCase: rollSmileCase(level) }),
+  setSmileCase: (smileCase) => set({ smileCase }),
 }));

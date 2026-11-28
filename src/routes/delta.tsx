@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CaseMark,
@@ -11,14 +12,31 @@ import {
   pct,
   useDeskModel,
 } from "@/components/desk-ui";
-import { DELTA_TRAVEL, travelOf } from "@/lib/case-ranges";
-import { DELTA_WHY } from "@/lib/case-reasons";
+import {
+  DELTA_CASE,
+  DELTA_HELD,
+  deltaRange,
+  type DeltaLeverKey,
+  type PriceLevelId,
+} from "@/lib/case-ranges";
+import { deltaWhy } from "@/lib/case-reasons";
+import { useCaseUrl } from "@/lib/use-case-url";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { deltaCase } from "@/lib/cases";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/delta")({ component: DeltaPage });
+
+const LEVELS: PriceLevelId[] = [1, 2, 3, 4, 5];
+
+const TASK: Record<PriceLevelId, string> = {
+  1: "Only ATM vol moves. Days and slope are held. Put the 25-delta put on the band. The number is the strike divided by the forward.",
+  2: "ATM vol and days move. Slope is held. Put the 25-delta put on the band. The number is the strike divided by the forward.",
+  3: "ATM vol, days, and slope all move. Put the 25-delta put on the band. The number is the strike divided by the forward.",
+  4: "All three move, over wider ranges. A rare but plausible setup: vol and slope sit about 2 standard deviations from normal. Put the 25-delta put on the band. The number is the strike divided by the forward.",
+  5: "All three move over their widest case ranges. A rarer but plausible setup: vol and slope sit about 3 standard deviations from normal. Put the 25-delta put on the band. The number is the strike divided by the forward.",
+};
 
 function DeltaPage() {
   const model = useDeskModel();
@@ -30,17 +48,44 @@ function DeltaPage() {
   const setSlope = useDeskStore((s) => s.setSlope);
   const caseId = useDeskStore((s) => s.deltaCase);
   const reroll = useDeskStore((s) => s.rerollDelta);
+  const setCaseNumber = useDeskStore((s) => s.setDeltaCase);
   const band = deltaCase(caseId);
+  const level = band.level;
   const caseOn = useDeskStore((s) => s.caseOn.delta);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
-  const daysRange = travelOf(DELTA_TRAVEL.days, caseOn);
-  const volRange = travelOf(DELTA_TRAVEL.vol, caseOn);
-  const slopeRange = travelOf(DELTA_TRAVEL.slope, caseOn);
+  useCaseUrl(caseId, setCaseNumber, caseOn);
+
+  // Case on: a lever the case does not free is held. Case off: open travel, nothing held.
+  const heldByCase = (key: DeltaLeverKey) => caseOn && !DELTA_CASE[level][key];
+  const range = (key: DeltaLeverKey) =>
+    heldByCase(key) ? deltaRange(level, key, false) : deltaRange(level, key, caseOn);
+  const why = (key: DeltaLeverKey) => (caseOn ? deltaWhy(level, key) : undefined);
+  const daysRange = range("days");
+  const volRange = range("vol");
+  const slopeRange = range("slope");
   useCaseClamp(caseOn, [
     { value: days, range: daysRange, set: setDays },
     { value: atmPct, range: volRange, set: setAtmPct },
     { value: slope, range: slopeRange, set: setSlope },
   ]);
+
+  // Held levers sit at the case constants.
+  useEffect(() => {
+    if (!caseOn) return;
+    if (band.locks.days != null) setDays(band.locks.days);
+    if (band.locks.atmPct != null) setAtmPct(band.locks.atmPct);
+    if (band.locks.slope != null) setSlope(band.locks.slope);
+  }, [
+    caseOn,
+    caseId,
+    band.locks.days,
+    band.locks.atmPct,
+    band.locks.slope,
+    setDays,
+    setAtmPct,
+    setSlope,
+  ]);
+
   const moneyness = model.marks.putStrike / model.forward;
 
   return (
@@ -53,10 +98,28 @@ function DeltaPage() {
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("delta", !caseOn)} />
       </div>
       {caseOn ? (
+        <div className="mb-3 grid grid-cols-5 gap-1">
+          {LEVELS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => reroll(id)}
+              className={
+                "min-h-11 rounded-full border text-sm " +
+                (id === level ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+              }
+            >
+              {id}0k
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {caseOn ? (
         <CaseMark
           caseId={caseId}
-          onNew={reroll}
-          task="Put the 25-delta put on the band. The number is the strike divided by the forward."
+          onNew={() => reroll(level)}
+          onEnter={setCaseNumber}
+          task={TASK[level]}
           rows={[
             {
               label: "25Δ put",
@@ -79,7 +142,8 @@ function DeltaPage() {
           <SliderField
             label="Days"
             definition="days"
-            reason={caseOn ? DELTA_WHY.days : undefined}
+            reason={why("days")}
+            disabled={heldByCase("days")}
             hint="Shorter expiry steepens delta."
             value={days}
             min={daysRange.min}
@@ -91,7 +155,8 @@ function DeltaPage() {
           <SliderField
             label="ATM vol"
             definition="vol"
-            reason={caseOn ? DELTA_WHY.vol : undefined}
+            reason={why("vol")}
+            disabled={heldByCase("vol")}
             value={atmPct}
             min={volRange.min}
             max={volRange.max}
@@ -102,7 +167,8 @@ function DeltaPage() {
           <SliderField
             label="Slope α"
             definition="slope"
-            reason={caseOn ? DELTA_WHY.slope : undefined}
+            reason={why("slope")}
+            disabled={heldByCase("slope")}
             hint="Skew moves the 25Δ strikes."
             value={slope}
             min={slopeRange.min}

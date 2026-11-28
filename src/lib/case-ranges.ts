@@ -56,6 +56,8 @@ export const NORMAL = {
   vol: { mean: 25, sd: 5 },
   rate: { mean: 4, sd: 1 },
   div: { mean: 1.5, sd: 0.5 },
+  slope: { mean: -0.45, sd: 0.15 },
+  convexity: { mean: 0.4, sd: 0.3 },
 } as const;
 
 /** Minimum distance from normal, in standard deviations, for the statistical levers. 0 means draw anywhere in range. */
@@ -91,24 +93,107 @@ export const FORWARD_CASE: Record<PriceLevelId, Partial<Record<ForwardLeverKey, 
 };
 
 /** Half-width of the band around the forward target, in dollars on a stock held at 100. */
-export const FORWARD_TOLERANCE: Record<PriceLevelId, number> = { 1: 0.03, 2: 0.05, 3: 0.07, 4: 0.09, 5: 0.12 };
+export const FORWARD_TOLERANCE: Record<PriceLevelId, number> = {
+  1: 0.03,
+  2: 0.05,
+  3: 0.07,
+  4: 0.09,
+  5: 0.12,
+};
 
 export function forwardRange(level: PriceLevelId, lever: ForwardLeverKey, caseOn: boolean): Range {
   if (!caseOn) return FORWARD_OPEN[lever];
   return FORWARD_CASE[level][lever] ?? FORWARD_OPEN[lever];
 }
 
-export const DELTA_TRAVEL = {
-  days: { open: r(1, 365), case: r(14, 160) },
-  vol: { open: r(5, 80), case: r(15, 45) },
-  slope: { open: r(-1.2, 0.6), case: r(-0.9, 0) },
-} satisfies Record<string, Travel>;
+/**
+ * Delta. The levers are days, ATM vol and slope. Spot, rate and dividend are not on the page and
+ * sit at 100, 4% and 1.5% in every case. A lever missing from DELTA_CASE[level] is held at
+ * DELTA_HELD. Levels 4 and 5 draw vol and slope from the tails (TAIL_SIGMA) of NORMAL.
+ */
+export type DeltaLeverKey = "days" | "vol" | "slope";
 
-export const SMILE_TRAVEL = {
-  vol: { open: r(5, 80), case: r(16, 40) },
-  slope: { open: r(-1.2, 0.6), case: r(-0.85, -0.05) },
-  convexity: { open: r(0, 8), case: r(0, 1.6) },
-} satisfies Record<string, Travel>;
+export const DELTA_OPEN: Record<DeltaLeverKey, Range> = {
+  days: r(1, 365),
+  vol: r(5, 80),
+  slope: r(-1.2, 0.6),
+};
+
+export const DELTA_HELD = { days: 30, atmPct: 22, slope: -0.45 } as const;
+
+export const DELTA_CASE: Record<PriceLevelId, Partial<Record<DeltaLeverKey, Range>>> = {
+  1: { vol: r(15, 40) },
+  2: { days: r(14, 90), vol: r(15, 40) },
+  3: { days: r(14, 120), vol: r(15, 40), slope: r(-0.9, 0) },
+  4: { days: r(10, 160), vol: r(12, 45), slope: r(-1, 0.1) },
+  5: { days: r(7, 180), vol: r(10, 50), slope: r(-1.1, 0.2) },
+};
+
+/** Half-width of the band around the target put strike / forward. Tighter as the level rises. */
+export const DELTA_TOLERANCE: Record<PriceLevelId, number> = {
+  1: 0.02,
+  2: 0.015,
+  3: 0.012,
+  4: 0.01,
+  5: 0.008,
+};
+
+export function deltaRange(level: PriceLevelId, lever: DeltaLeverKey, caseOn: boolean): Range {
+  if (!caseOn) return DELTA_OPEN[lever];
+  return DELTA_CASE[level][lever] ?? DELTA_OPEN[lever];
+}
+
+/**
+ * Smile. The levers are ATM vol, slope and convexity. A lever missing from SMILE_CASE[level] is held
+ * at SMILE_HELD. Levels 4 and 5 draw all three from the tails (TAIL_SIGMA) of NORMAL.
+ * SMILE_ROWS says which reads the case asks for: only the ones the free levers can change.
+ */
+export type SmileLeverKey = "vol" | "slope" | "convexity" | "days";
+export type SmileRowKey = "atm" | "skew90" | "rr";
+
+export const SMILE_OPEN: Record<SmileLeverKey, Range> = {
+  vol: r(5, 80),
+  slope: r(-1.2, 0.6),
+  convexity: r(0, 8),
+  days: r(1, 365),
+};
+
+/**
+ * The curve σ(k) = σATM + α·k + β·k² has no T in it, so days cannot change a vol read at a fixed k
+ * (the 90% skew). Days moves where the 25-delta strikes sit, so it moves the 25Δ gap. The case
+ * holds days at 30 until level 4.
+ */
+export const SMILE_HELD = { atmPct: 22, slope: -0.45, convexity: 0.35, days: 30 } as const;
+
+export const SMILE_CASE: Record<PriceLevelId, Partial<Record<SmileLeverKey, Range>>> = {
+  1: { vol: r(16, 40) },
+  2: { vol: r(16, 40), slope: r(-0.85, -0.05) },
+  3: { vol: r(16, 40), slope: r(-0.85, -0.05), convexity: r(0, 1.6) },
+  4: { vol: r(12, 45), slope: r(-1, 0.1), convexity: r(0, 3), days: r(7, 120) },
+  5: { vol: r(10, 50), slope: r(-1.1, 0.2), convexity: r(0, 4), days: r(7, 180) },
+};
+
+export const SMILE_ROWS: Record<PriceLevelId, SmileRowKey[]> = {
+  1: ["atm"],
+  2: ["atm", "skew90"],
+  3: ["atm", "skew90", "rr"],
+  4: ["atm", "skew90", "rr"],
+  5: ["atm", "skew90", "rr"],
+};
+
+/** Half-width of the band around each target read, in vol (0.005 is half a vol point). Tighter as the level rises. */
+export const SMILE_TOLERANCE: Record<PriceLevelId, number> = {
+  1: 0.008,
+  2: 0.007,
+  3: 0.006,
+  4: 0.005,
+  5: 0.004,
+};
+
+export function smileRange(level: PriceLevelId, lever: SmileLeverKey, caseOn: boolean): Range {
+  if (!caseOn) return SMILE_OPEN[lever];
+  return SMILE_CASE[level][lever] ?? SMILE_OPEN[lever];
+}
 
 export const PROBE_TRAVEL = {
   strike: { open: r(70, 130), case: r(80, 120) },

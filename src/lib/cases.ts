@@ -1,5 +1,23 @@
 import { deltaStrikes, forwardPrice, quoteAt, smileVol } from "./black76.ts";
-import { DELTA_TRAVEL, NORMAL, TAIL_SIGMA, FORWARD_CASE, FORWARD_HELD, FORWARD_TOLERANCE, PRICE_CASE, PRICE_HELD, SMILE_TRAVEL, type PriceLeverKey, type Range } from "./case-ranges.ts";
+import { levelOfCase, rollCaseNumber } from "./case-number.ts";
+import {
+  DELTA_CASE,
+  DELTA_HELD,
+  DELTA_TOLERANCE,
+  NORMAL,
+  TAIL_SIGMA,
+  FORWARD_CASE,
+  FORWARD_HELD,
+  FORWARD_TOLERANCE,
+  PRICE_CASE,
+  PRICE_HELD,
+  SMILE_CASE,
+  SMILE_HELD,
+  SMILE_ROWS,
+  SMILE_TOLERANCE,
+  type PriceLeverKey,
+  type Range,
+} from "./case-ranges.ts";
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -15,10 +33,6 @@ function between(rand: () => number, low: number, high: number): number {
   return low + rand() * (high - low);
 }
 
-export function rollCase(): number {
-  return 1000 + Math.floor(Math.random() * 9000);
-}
-
 export type PriceLevel = 1 | 2 | 3 | 4 | 5;
 
 export type ForwardQuiz = {
@@ -30,7 +44,13 @@ export type ForwardQuiz = {
   locks: { spot: number; ratePct?: number; divPct?: number };
 };
 
-export type ForwardInputs = { level: PriceLevel; spot: number; ratePct: number; divPct: number; days: number };
+export type ForwardInputs = {
+  level: PriceLevel;
+  spot: number;
+  ratePct: number;
+  divPct: number;
+  days: number;
+};
 
 /** Same id scheme as Price: 10k–50k ids are levels 1–5. Older four-digit ids read as level 1. */
 export function forwardLevel(caseId: number): PriceLevel {
@@ -38,11 +58,19 @@ export function forwardLevel(caseId: number): PriceLevel {
 }
 
 export function rollForwardCase(level: PriceLevel): number {
-  return level * 10000 + Math.floor(Math.random() * 10000);
+  return rollCaseNumber(level);
 }
 
-function gridPick(rand: () => number, range: Range, step: number, normal?: Normal, minSigma = 0): number {
-  const v = normal ? onGridTail(rand, range, step, normal, minSigma) : onGrid(rand, range.min, range.max, step);
+function gridPick(
+  rand: () => number,
+  range: Range,
+  step: number,
+  normal?: Normal,
+  minSigma = 0,
+): number {
+  const v = normal
+    ? onGridTail(rand, range, step, normal, minSigma)
+    : onGrid(rand, range.min, range.max, step);
   return Number(v.toFixed(2));
 }
 
@@ -53,7 +81,9 @@ export function forwardInputs(caseId: number): ForwardInputs {
   const free = FORWARD_CASE[level];
   const days = gridPick(rand, free.days!, 1);
   const sigma = TAIL_SIGMA[level];
-  const ratePct = free.rate ? gridPick(rand, free.rate, 0.1, NORMAL.rate, sigma) : FORWARD_HELD.ratePct;
+  const ratePct = free.rate
+    ? gridPick(rand, free.rate, 0.1, NORMAL.rate, sigma)
+    : FORWARD_HELD.ratePct;
   const divPct = free.div ? gridPick(rand, free.div, 0.1, NORMAL.div, sigma) : FORWARD_HELD.divPct;
   return { level, spot: FORWARD_HELD.spot, ratePct, divPct, days };
 }
@@ -61,7 +91,12 @@ export function forwardInputs(caseId: number): ForwardInputs {
 export function forwardCase(caseId: number): ForwardQuiz {
   const input = forwardInputs(caseId);
   const level = input.level;
-  const target = forwardPrice(input.spot, input.ratePct / 100, input.divPct / 100, input.days / 365);
+  const target = forwardPrice(
+    input.spot,
+    input.ratePct / 100,
+    input.divPct / 100,
+    input.days / 365,
+  );
   const tol = FORWARD_TOLERANCE[level];
   const locks: ForwardQuiz["locks"] = { spot: FORWARD_HELD.spot };
   if (!FORWARD_CASE[level].rate) locks.ratePct = FORWARD_HELD.ratePct;
@@ -77,17 +112,21 @@ export type PriceQuiz = {
   locks: { spot?: number; ratePct?: number; divPct?: number; days?: number };
 };
 
+/** The level a case number names. 10000-19999 is level 1 ... 50000-59999 is level 5 (see case-number.ts). */
 export function priceLevel(caseId: number): PriceLevel {
-  const band = Math.floor(caseId / 10000);
-  if (band <= 1) return 1;
-  if (band === 2) return 2;
-  if (band === 3) return 3;
-  if (band === 4) return 4;
-  return 5;
+  return levelOfCase(caseId);
 }
 
 export function rollPriceCase(level: PriceLevel): number {
-  return level * 10000 + Math.floor(Math.random() * 10000);
+  return rollCaseNumber(level);
+}
+
+export function rollSmileCase(level: PriceLevel): number {
+  return rollCaseNumber(level);
+}
+
+export function rollDeltaCase(level: PriceLevel): number {
+  return rollCaseNumber(level);
 }
 
 function onGrid(rand: () => number, min: number, max: number, step: number): number {
@@ -101,7 +140,13 @@ type Normal = { mean: number; sd: number };
  * Like onGrid, but when minSigma > 0 only grid values at least that many standard deviations from
  * normal are eligible. It always spends exactly one random draw, so the easy levels are unchanged.
  */
-function onGridTail(rand: () => number, range: Range, step: number, normal: Normal, minSigma: number): number {
+function onGridTail(
+  rand: () => number,
+  range: Range,
+  step: number,
+  normal: Normal,
+  minSigma: number,
+): number {
   const steps = Math.round((range.max - range.min) / step);
   if (minSigma <= 0) return range.min + Math.floor(rand() * (steps + 1)) * step;
   const eligible: number[] = [];
@@ -109,7 +154,8 @@ function onGridTail(rand: () => number, range: Range, step: number, normal: Norm
     const v = Number((range.min + i * step).toFixed(6));
     if (Math.abs(v - normal.mean) / normal.sd >= minSigma - 1e-9) eligible.push(v);
   }
-  if (eligible.length === 0) throw new Error(`No value in ${range.min}-${range.max} is ${minSigma} sd from normal`);
+  if (eligible.length === 0)
+    throw new Error(`No value in ${range.min}-${range.max} is ${minSigma} sd from normal`);
   return eligible[Math.floor(rand() * eligible.length)];
 }
 
@@ -118,7 +164,13 @@ export function sigmaFrom(value: number, normal: Normal): number {
   return Math.abs(value - normal.mean) / normal.sd;
 }
 
-function atmCall(spot: number, ratePct: number, divPct: number, days: number, atmPct: number): number {
+function atmCall(
+  spot: number,
+  ratePct: number,
+  divPct: number,
+  days: number,
+  atmPct: number,
+): number {
   const rate = ratePct / 100;
   const dividend = divPct / 100;
   const time = days / 365;
@@ -148,7 +200,14 @@ export function priceInputs(caseId: number): PriceInputs {
   const held = PRICE_HELD;
   if (level === 1) {
     const atmPct = onGrid(rand, free(1, "vol").min, free(1, "vol").max, 0.5);
-    return { level, spot: held.spot, ratePct: held.ratePct, divPct: held.divPct, days: held.days, atmPct };
+    return {
+      level,
+      spot: held.spot,
+      ratePct: held.ratePct,
+      divPct: held.divPct,
+      days: held.days,
+      atmPct,
+    };
   }
   if (level === 2) {
     const spot = onGrid(rand, free(2, "spot").min, free(2, "spot").max, 1);
@@ -201,23 +260,54 @@ export function priceCase(caseId: number): PriceQuiz {
   return { level, target, low: target - tol, high: target + tol, locks: PRICE_LOCKS[level](input) };
 }
 
-export function deltaCase(caseId: number): { target: number; low: number; high: number } {
+export type DeltaInputs = { level: PriceLevel; days: number; atmPct: number; slope: number };
+
+/** What the Delta generator draws. Only levers free at this level are drawn. The rest are held. */
+export function deltaInputs(caseId: number): DeltaInputs {
+  const level = levelOfCase(caseId);
   const rand = rng(caseId * 1000 + 3);
-  const t = DELTA_TRAVEL;
-  const days = Math.round(between(rand, t.days.case.min, t.days.case.max));
-  const atm = between(rand, t.vol.case.min / 100, t.vol.case.max / 100);
-  const slope = between(rand, t.slope.case.min, t.slope.case.max);
-  const time = days / 365;
-  const forward = forwardPrice(100, 0.04, 0.015, time);
-  const strike = deltaStrikes(forward, time, atm, slope, 0.35, 0.25).putStrike;
-  const target = strike / forward;
-  return { target, low: target - 0.01, high: target + 0.01 };
+  const free = DELTA_CASE[level];
+  const sigma = TAIL_SIGMA[level];
+  const days = free.days ? gridPick(rand, free.days, 1) : DELTA_HELD.days;
+  const atmPct = free.vol ? gridPick(rand, free.vol, 0.5, NORMAL.vol, sigma) : DELTA_HELD.atmPct;
+  const slope = free.slope
+    ? gridPick(rand, free.slope, 0.01, NORMAL.slope, sigma)
+    : DELTA_HELD.slope;
+  return { level, days, atmPct, slope };
 }
 
-const SMILE_DAYS = 30;
+export type DeltaQuiz = {
+  level: PriceLevel;
+  target: number;
+  low: number;
+  high: number;
+  /** Levers the case holds, at these values. */
+  locks: { days?: number; atmPct?: number; slope?: number };
+};
 
-function smileReads(atm: number, slope: number, convexity: number): { atm: number; skew90: number; rr: number } {
-  const time = SMILE_DAYS / 365;
+export function deltaCase(caseId: number): DeltaQuiz {
+  const input = deltaInputs(caseId);
+  const level = input.level;
+  const time = input.days / 365;
+  const forward = forwardPrice(100, 0.04, 0.015, time);
+  const strike = deltaStrikes(forward, time, input.atmPct / 100, input.slope, 0.35, 0.25).putStrike;
+  const target = strike / forward;
+  const tol = DELTA_TOLERANCE[level];
+  const free = DELTA_CASE[level];
+  const locks: DeltaQuiz["locks"] = {};
+  if (!free.days) locks.days = DELTA_HELD.days;
+  if (!free.vol) locks.atmPct = DELTA_HELD.atmPct;
+  if (!free.slope) locks.slope = DELTA_HELD.slope;
+  return { level, target, low: target - tol, high: target + tol, locks };
+}
+
+function smileReads(
+  atm: number,
+  slope: number,
+  convexity: number,
+  days: number,
+): { atm: number; skew90: number; rr: number } {
+  const time = days / 365;
   const forward = 100;
   const skew90 = smileVol(Math.log(0.9), atm, slope, convexity) - atm;
   const marks = deltaStrikes(forward, time, atm, slope, convexity, 0.25);
@@ -226,22 +316,71 @@ function smileReads(atm: number, slope: number, convexity: number): { atm: numbe
   return { atm, skew90, rr: putVol - callVol };
 }
 
-export function smileCase(caseId: number): {
-  atm: { target: number; low: number; high: number };
-  skew90: { target: number; low: number; high: number };
-  rr: { target: number; low: number; high: number };
-} {
+export type SmileInputs = {
+  level: PriceLevel;
+  atmPct: number;
+  slope: number;
+  convexity: number;
+  days: number;
+};
+
+/** What the Smile generator draws. Only levers free at this level are drawn. The rest are held. */
+export function smileInputs(caseId: number): SmileInputs {
+  const level = levelOfCase(caseId);
   const rand = rng(caseId * 1000 + 4);
-  const t = SMILE_TRAVEL;
-  const atm = between(rand, t.vol.case.min / 100, t.vol.case.max / 100);
-  const slope = between(rand, t.slope.case.min, t.slope.case.max);
-  const convexity = between(rand, t.convexity.case.min, t.convexity.case.max);
-  const reads = smileReads(atm, slope, convexity);
-  const band = 0.005;
-  const wrap = (target: number) => ({ target, low: target - band, high: target + band });
-  return { atm: wrap(reads.atm), skew90: wrap(reads.skew90), rr: wrap(reads.rr) };
+  const free = SMILE_CASE[level];
+  const sigma = TAIL_SIGMA[level];
+  const atmPct = free.vol ? gridPick(rand, free.vol, 0.5, NORMAL.vol, sigma) : SMILE_HELD.atmPct;
+  const slope = free.slope
+    ? gridPick(rand, free.slope, 0.01, NORMAL.slope, sigma)
+    : SMILE_HELD.slope;
+  const convexity = free.convexity
+    ? gridPick(rand, free.convexity, 0.05, NORMAL.convexity, sigma)
+    : SMILE_HELD.convexity;
+  const days = free.days ? gridPick(rand, free.days, 1) : SMILE_HELD.days;
+  return { level, atmPct, slope, convexity, days };
 }
 
-export function smileNow(atmPct: number, slope: number, convexity: number): { atm: number; skew90: number; rr: number } {
-  return smileReads(atmPct / 100, slope, convexity);
+type Band = { target: number; low: number; high: number };
+
+export type SmileQuiz = {
+  level: PriceLevel;
+  atm: Band;
+  skew90: Band;
+  rr: Band;
+  /** The reads this level asks for. A read no free lever can move is not asked. */
+  rows: ("atm" | "skew90" | "rr")[];
+  /** Levers the case holds, at these values. */
+  locks: { atmPct?: number; slope?: number; convexity?: number; days?: number };
+};
+
+export function smileCase(caseId: number): SmileQuiz {
+  const input = smileInputs(caseId);
+  const level = input.level;
+  const reads = smileReads(input.atmPct / 100, input.slope, input.convexity, input.days);
+  const band = SMILE_TOLERANCE[level];
+  const wrap = (target: number): Band => ({ target, low: target - band, high: target + band });
+  const free = SMILE_CASE[level];
+  const locks: SmileQuiz["locks"] = {};
+  if (!free.vol) locks.atmPct = SMILE_HELD.atmPct;
+  if (!free.slope) locks.slope = SMILE_HELD.slope;
+  if (!free.convexity) locks.convexity = SMILE_HELD.convexity;
+  if (!free.days) locks.days = SMILE_HELD.days;
+  return {
+    level,
+    atm: wrap(reads.atm),
+    skew90: wrap(reads.skew90),
+    rr: wrap(reads.rr),
+    rows: SMILE_ROWS[level],
+    locks,
+  };
+}
+
+export function smileNow(
+  atmPct: number,
+  slope: number,
+  convexity: number,
+  days: number,
+): { atm: number; skew90: number; rr: number } {
+  return smileReads(atmPct / 100, slope, convexity, days);
 }

@@ -42,7 +42,7 @@ describe("lever definitions", () => {
         assert.ok(id && id in LEVER_DEFINITIONS, `${file}: slider without a known definition: ${m[0].slice(0, 60)}`);
       }
     }
-    assert.equal(sliders, 5 + 4 + 3 + 3 + 1);
+    assert.equal(sliders, 5 + 4 + 3 + 4 + 1);
   });
 
   it("defines a lever as a changeable input value in the page's equation", () => {
