@@ -96,3 +96,11 @@ input[type="range"]::-moz-range-thumb {
   border: 3px solid var(--color-bg);
   box-shadow: 0 0 0 1px var(--color-brass);
 }
+
+/* On a phone the chart dock (nav 3.75rem + chart 38svh + readout) is pinned over the top of the
+   page. Keep anything that gets scrolled into view (a focused slider or number box) below it. */
+@media (max-width: 767px) {
+  html {
+    scroll-padding-top: calc(3.75rem + 38svh + 3rem + env(safe-area-inset-top));
+  }
+}

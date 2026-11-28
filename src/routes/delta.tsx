@@ -1,5 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, DeltaChart, Guide, CaseSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import {
+  CaseMark,
+  ChartDock,
+  DeltaChart,
+  Guide,
+  CaseSwitch,
+  PageShell,
+  SliderField,
+  num,
+  pct,
+  useDeskModel,
+} from "@/components/desk-ui";
 import { DELTA_TRAVEL, travelOf } from "@/lib/case-ranges";
 import { DELTA_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
@@ -33,7 +44,11 @@ function DeltaPage() {
   const moneyness = model.marks.putStrike / model.forward;
 
   return (
-    <PageShell kicker="How far the strike sits" title="Delta" formula="Call Δ = N(d1) · Put Δ = −N(−d1)">
+    <PageShell
+      kicker="How far the strike sits"
+      title="Delta"
+      formula="Call Δ = N(d1) · Put Δ = −N(−d1)"
+    >
       <div className="mb-3">
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("delta", !caseOn)} />
       </div>
@@ -53,14 +68,50 @@ function DeltaPage() {
           ]}
         />
       ) : null}
-      <DeltaChart />
-      <p className="mt-2 text-sm text-muted">
-        25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
-      </p>
-      <div className="mt-2">
-        <SliderField label="Days" definition="days" reason={caseOn ? DELTA_WHY.days : undefined} hint="Shorter expiry steepens delta." value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
-        <SliderField label="ATM vol" definition="vol" reason={caseOn ? DELTA_WHY.vol : undefined} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Slope α" definition="slope" reason={caseOn ? DELTA_WHY.slope : undefined} hint="Skew moves the 25Δ strikes." value={slope} min={slopeRange.min} max={slopeRange.max} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
+      <div>
+        <ChartDock>
+          <DeltaChart />
+          <p className="mt-1 text-sm text-muted">
+            25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
+          </p>
+        </ChartDock>
+        <div className="mt-2">
+          <SliderField
+            label="Days"
+            definition="days"
+            reason={caseOn ? DELTA_WHY.days : undefined}
+            hint="Shorter expiry steepens delta."
+            value={days}
+            min={daysRange.min}
+            max={daysRange.max}
+            step={1}
+            display={`${days}d`}
+            onChange={setDays}
+          />
+          <SliderField
+            label="ATM vol"
+            definition="vol"
+            reason={caseOn ? DELTA_WHY.vol : undefined}
+            value={atmPct}
+            min={volRange.min}
+            max={volRange.max}
+            step={0.5}
+            display={pct(atmPct / 100)}
+            onChange={setAtmPct}
+          />
+          <SliderField
+            label="Slope α"
+            definition="slope"
+            reason={caseOn ? DELTA_WHY.slope : undefined}
+            hint="Skew moves the 25Δ strikes."
+            value={slope}
+            min={slopeRange.min}
+            max={slopeRange.max}
+            step={0.01}
+            display={slope.toFixed(2)}
+            onChange={setSlope}
+          />
+        </div>
       </div>
       <Guide
         purpose={[
@@ -75,10 +126,19 @@ function DeltaPage() {
           "A more negative slope α does not rewrite the delta formula. It changes which strike has 25 delta, because that strike’s own vol changed.",
         ]}
         terms={[
-          { term: "Forward call delta", def: "N(d1). The Black-76 weight on the forward, before dividend discount." },
+          {
+            term: "Forward call delta",
+            def: "N(d1). The Black-76 weight on the forward, before dividend discount.",
+          },
           { term: "Forward put delta", def: "−N(−d1). Same distance below zero." },
-          { term: "Spot delta", def: "Forward delta times exp(−qT). That is the change in price for a one-point move in the spot." },
-          { term: "25Δ put", def: "The strike where put forward delta is −0.25. It sits below the forward." },
+          {
+            term: "Spot delta",
+            def: "Forward delta times exp(−qT). That is the change in price for a one-point move in the spot.",
+          },
+          {
+            term: "25Δ put",
+            def: "The strike where put forward delta is −0.25. It sits below the forward.",
+          },
         ]}
         equations={PAGE_EQUATIONS.delta}
       />

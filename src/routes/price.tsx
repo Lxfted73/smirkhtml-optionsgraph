@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, CaseSwitch, Guide, HoldSwitch, PageShell, PriceChart, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import {
+  CaseMark,
+  ChartDock,
+  CaseSwitch,
+  Guide,
+  HoldSwitch,
+  PageShell,
+  PriceChart,
+  SliderField,
+  num,
+  pct,
+  useDeskModel,
+} from "@/components/desk-ui";
 import { priceCase, priceLevel, type PriceLevel } from "@/lib/cases";
 import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
 import { NORMAL, priceRange } from "@/lib/case-ranges";
@@ -107,7 +119,19 @@ function PricePage() {
     if (fixed.ratePct != null) setRatePct(fixed.ratePct);
     if (fixed.divPct != null) setDivPct(fixed.divPct);
     if (fixed.days != null) setDays(fixed.days);
-  }, [caseOn, caseId, quizLevel, fixed.spot, fixed.ratePct, fixed.divPct, fixed.days, setSpot, setRatePct, setDivPct, setDays]);
+  }, [
+    caseOn,
+    caseId,
+    quizLevel,
+    fixed.spot,
+    fixed.ratePct,
+    fixed.divPct,
+    fixed.days,
+    setSpot,
+    setRatePct,
+    setDivPct,
+    setDays,
+  ]);
 
   function pickLevel(id: PriceLevel) {
     if (!caseOn) {
@@ -125,11 +149,17 @@ function PricePage() {
 
   function toggleHold(key: HoldKey) {
     if (caseOn && levelHolds.includes(key)) return;
-    setHolds((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
+    setHolds((current) =>
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
+    );
   }
 
   return (
-    <PageShell kicker="What the option costs" title="Price" formula="C = e^(−rT) [F N(d1) − K N(d2)]">
+    <PageShell
+      kicker="What the option costs"
+      title="Price"
+      formula="C = e^(−rT) [F N(d1) − K N(d2)]"
+    >
       <div className="mb-3">
         <CaseSwitch on={caseOn} onToggle={toggleCase} />
       </div>
@@ -151,12 +181,50 @@ function PricePage() {
           );
         })}
       </div>
-      <p className="mb-2 text-sm text-muted">Held levers stay where they are while you move the others. Tap one to hold or free it.</p>
+      <p className="mb-2 text-sm text-muted">
+        Held levers stay where they are while you move the others. Tap one to hold or free it.
+      </p>
       <div className="mb-3 grid grid-cols-2 gap-2">
-        <HoldSwitch label="Spot" on={held.spot} locked={caseOn && levelHolds.includes("spot")} onToggle={() => toggleHold("spot")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds spot at its value. Turn Case off to free it." />
-        <HoldSwitch label="Days" on={held.days} locked={caseOn && levelHolds.includes("days")} onToggle={() => toggleHold("days")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds days at its value. Turn Case off to free it." />
-        <HoldSwitch label="Rate" on={held.rate} locked={caseOn && levelHolds.includes("rate")} onToggle={() => toggleHold("rate")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds rate at its value. Turn Case off to free it." />
-        <HoldSwitch label="Div" on={held.div} locked={caseOn && levelHolds.includes("div")} onToggle={() => toggleHold("div")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds div at its value. Turn Case off to free it." />
+        <HoldSwitch
+          label="Spot"
+          on={held.spot}
+          locked={caseOn && levelHolds.includes("spot")}
+          onToggle={() => toggleHold("spot")}
+          onText="Held"
+          offText="Free"
+          lockedText="Held by case"
+          lockedNote="This case holds spot at its value. Turn Case off to free it."
+        />
+        <HoldSwitch
+          label="Days"
+          on={held.days}
+          locked={caseOn && levelHolds.includes("days")}
+          onToggle={() => toggleHold("days")}
+          onText="Held"
+          offText="Free"
+          lockedText="Held by case"
+          lockedNote="This case holds days at its value. Turn Case off to free it."
+        />
+        <HoldSwitch
+          label="Rate"
+          on={held.rate}
+          locked={caseOn && levelHolds.includes("rate")}
+          onToggle={() => toggleHold("rate")}
+          onText="Held"
+          offText="Free"
+          lockedText="Held by case"
+          lockedNote="This case holds rate at its value. Turn Case off to free it."
+        />
+        <HoldSwitch
+          label="Div"
+          on={held.div}
+          locked={caseOn && levelHolds.includes("div")}
+          onToggle={() => toggleHold("div")}
+          onText="Held"
+          offText="Free"
+          lockedText="Held by case"
+          lockedNote="This case holds div at its value. Turn Case off to free it."
+        />
       </div>
       <div className="mb-3 grid grid-cols-2 gap-2">
         <Choice on={tale === "mill"} onClick={() => setTale("mill")} label="Feed mill" />
@@ -176,19 +244,91 @@ function PricePage() {
           caseId={caseId}
           onNew={() => rerollPrice(level)}
           task={TASK[level]}
-          rows={[{ label: "ATM call", yours: model.atmCall, low: band.low, high: band.high, format: (value) => num(value) }]}
+          rows={[
+            {
+              label: "ATM call",
+              yours: model.atmCall,
+              low: band.low,
+              high: band.high,
+              format: (value) => num(value),
+            },
+          ]}
         />
       ) : null}
-      <PriceChart />
-      <p className="mt-2 text-sm text-muted">
-        Forward {num(model.forward)} · call at probe {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
-      </p>
-      <div className="mt-2">
-        <SliderField label="Spot" definition="spot" reason={freeReason("spot", "spot")} hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} disabled={held.spot} />
-        <SliderField label="ATM vol" definition="vol" reason={freeReason("vol")} hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Days" definition="days" reason={freeReason("days", "days")} hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} disabled={held.days} />
-        <SliderField label="Rate" definition="rate" reason={freeReason("rate", "rate")} hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={held.rate} />
-        <SliderField label="Dividend yield" definition="div" reason={freeReason("div", "div")} hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={held.div} />
+      <div>
+        <ChartDock>
+          <PriceChart />
+          <p className="mt-1 text-sm text-muted">
+            Forward {num(model.forward)} · call at probe {num(model.probe.call, 2)} · put{" "}
+            {num(model.probe.put, 2)}
+          </p>
+        </ChartDock>
+        <div className="mt-2">
+          <SliderField
+            label="Spot"
+            definition="spot"
+            reason={freeReason("spot", "spot")}
+            hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))}
+            value={spot}
+            min={spotRange.min}
+            max={spotRange.max}
+            step={1}
+            display={num(spot, 0)}
+            onChange={setSpot}
+            disabled={held.spot}
+          />
+          <SliderField
+            label="ATM vol"
+            definition="vol"
+            reason={freeReason("vol")}
+            hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)}
+            value={atmPct}
+            min={volRange.min}
+            max={volRange.max}
+            step={0.5}
+            display={pct(atmPct / 100)}
+            onChange={setAtmPct}
+          />
+          <SliderField
+            label="Days"
+            definition="days"
+            reason={freeReason("days", "days")}
+            hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))}
+            value={days}
+            min={daysRange.min}
+            max={daysRange.max}
+            step={1}
+            display={`${days}d`}
+            onChange={setDays}
+            disabled={held.days}
+          />
+          <SliderField
+            label="Rate"
+            definition="rate"
+            reason={freeReason("rate", "rate")}
+            hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))}
+            value={ratePct}
+            min={rateRange.min}
+            max={rateRange.max}
+            step={0.1}
+            display={pct(ratePct / 100)}
+            onChange={setRatePct}
+            disabled={held.rate}
+          />
+          <SliderField
+            label="Dividend yield"
+            definition="div"
+            reason={freeReason("div", "div")}
+            hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))}
+            value={divPct}
+            min={divRange.min}
+            max={divRange.max}
+            step={0.1}
+            display={pct(divPct / 100)}
+            onChange={setDivPct}
+            disabled={held.div}
+          />
+        </div>
       </div>
       <Guide
         purpose={[
@@ -203,11 +343,20 @@ function PricePage() {
           "The vertical gold line is the strike being read. The prices under the chart are that strike.",
         ]}
         terms={[
-          { term: "Forward", def: "F = S·exp((r−q)T). The no-arbitrage price at expiry after rates and dividends." },
-          { term: "Black-76", def: "Prices a European option from F, K, T, and one volatility. Here each strike uses its own σ(K)." },
+          {
+            term: "Forward",
+            def: "F = S·exp((r−q)T). The no-arbitrage price at expiry after rates and dividends.",
+          },
+          {
+            term: "Black-76",
+            def: "Prices a European option from F, K, T, and one volatility. Here each strike uses its own σ(K).",
+          },
           { term: "Call", def: "The right to buy at K. Worth more when K is below the forward." },
           { term: "Put", def: "The right to sell at K. Worth more when K is above the forward." },
-          { term: "Hard levels", def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points, and an ATM vol of ${NORMAL.vol.mean}% give or take ${NORMAL.vol.sd} points. Think a vol spike, a very high or very low rate, or a big dividend.` },
+          {
+            term: "Hard levels",
+            def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points, and an ATM vol of ${NORMAL.vol.mean}% give or take ${NORMAL.vol.sd} points. Think a vol spike, a very high or very low rate, or a big dividend.`,
+          },
         ]}
         equations={PAGE_EQUATIONS.price}
       />
@@ -220,7 +369,10 @@ function Choice({ on, onClick, label }: { on: boolean; onClick: () => void; labe
     <button
       type="button"
       onClick={onClick}
-      className={"min-h-11 rounded-full border text-sm " + (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")}
+      className={
+        "min-h-11 rounded-full border text-sm " +
+        (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+      }
     >
       {label}
     </button>

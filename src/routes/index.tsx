@@ -1,7 +1,26 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, CaseSwitch, ForwardChart, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
-import { FORWARD_CASE, FORWARD_HELD, NORMAL, forwardRange, type ForwardLeverKey, type PriceLevelId } from "@/lib/case-ranges";
+import {
+  CaseMark,
+  ChartDock,
+  CaseSwitch,
+  ForwardChart,
+  Guide,
+  HoldSwitch,
+  PageShell,
+  SliderField,
+  num,
+  pct,
+  useDeskModel,
+} from "@/components/desk-ui";
+import {
+  FORWARD_CASE,
+  FORWARD_HELD,
+  NORMAL,
+  forwardRange,
+  type ForwardLeverKey,
+  type PriceLevelId,
+} from "@/lib/case-ranges";
 import { forwardWhy } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { forwardCase } from "@/lib/cases";
@@ -48,7 +67,8 @@ function ForwardPage() {
   // Case on: a lever the case does not free is held. Case off: only what you hold yourself.
   const heldByCase = (key: ForwardLeverKey) => caseOn && !FORWARD_CASE[level][key];
   const isHeld = (key: ForwardLeverKey) => (caseOn ? heldByCase(key) : manual.includes(key));
-  const range = (key: ForwardLeverKey) => (heldByCase(key) ? forwardRange(level, key, false) : forwardRange(level, key, caseOn));
+  const range = (key: ForwardLeverKey) =>
+    heldByCase(key) ? forwardRange(level, key, false) : forwardRange(level, key, caseOn);
 
   useCaseClamp(caseOn, [
     { value: spot, range: range("spot"), set: setSpot },
@@ -67,7 +87,9 @@ function ForwardPage() {
 
   function toggleHold(key: ForwardLeverKey) {
     if (caseOn) return;
-    setManual((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
+    setManual((current) =>
+      current.includes(key) ? current.filter((k) => k !== key) : [...current, key],
+    );
   }
 
   const why = (key: ForwardLeverKey) => (caseOn ? forwardWhy(level, key) : undefined);
@@ -94,7 +116,9 @@ function ForwardPage() {
           ))}
         </div>
       ) : null}
-      <p className="mb-2 text-sm text-muted">Held levers stay where they are while you move the others. Tap one to hold or free it.</p>
+      <p className="mb-2 text-sm text-muted">
+        Held levers stay where they are while you move the others. Tap one to hold or free it.
+      </p>
       <div className="mb-3 grid grid-cols-2 gap-2">
         {SWITCHES.map(({ key, label }) => (
           <HoldSwitch
@@ -115,14 +139,73 @@ function ForwardPage() {
           caseId={caseId}
           onNew={() => reroll(level)}
           task={TASK[level]}
-          rows={[{ label: "Your forward", yours: model.forward, low: band.low, high: band.high, format: (v) => num(v) }]}
+          rows={[
+            {
+              label: "Your forward",
+              yours: model.forward,
+              low: band.low,
+              high: band.high,
+              format: (v) => num(v),
+            },
+          ]}
         />
       ) : null}
-      <ForwardChart band={caseOn ? band : undefined} />
-      <SliderField label="Spot" definition="spot" reason={why("spot")} value={spot} min={range("spot").min} max={range("spot").max} step={1} display={num(spot, 0)} onChange={setSpot} disabled={isHeld("spot")} />
-      <SliderField label="Rate" definition="rate" reason={why("rate")} value={ratePct} min={range("rate").min} max={range("rate").max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={isHeld("rate")} />
-      <SliderField label="Dividend yield" definition="div" reason={why("div")} value={divPct} min={range("div").min} max={range("div").max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={isHeld("div")} />
-      <SliderField label="Days" definition="days" reason={why("days")} value={days} min={range("days").min} max={range("days").max} step={1} display={`${days}d`} onChange={setDays} disabled={isHeld("days")} />
+      <div>
+        <ChartDock>
+          <ForwardChart band={caseOn ? band : undefined} />
+          <p className="mt-1 text-sm text-muted">
+            Forward {num(model.forward)} · spot {num(spot, 0)} · carry {num(model.forward - spot)}
+          </p>
+        </ChartDock>
+        <SliderField
+          label="Spot"
+          definition="spot"
+          reason={why("spot")}
+          value={spot}
+          min={range("spot").min}
+          max={range("spot").max}
+          step={1}
+          display={num(spot, 0)}
+          onChange={setSpot}
+          disabled={isHeld("spot")}
+        />
+        <SliderField
+          label="Rate"
+          definition="rate"
+          reason={why("rate")}
+          value={ratePct}
+          min={range("rate").min}
+          max={range("rate").max}
+          step={0.1}
+          display={pct(ratePct / 100)}
+          onChange={setRatePct}
+          disabled={isHeld("rate")}
+        />
+        <SliderField
+          label="Dividend yield"
+          definition="div"
+          reason={why("div")}
+          value={divPct}
+          min={range("div").min}
+          max={range("div").max}
+          step={0.1}
+          display={pct(divPct / 100)}
+          onChange={setDivPct}
+          disabled={isHeld("div")}
+        />
+        <SliderField
+          label="Days"
+          definition="days"
+          reason={why("days")}
+          value={days}
+          min={range("days").min}
+          max={range("days").max}
+          step={1}
+          display={`${days}d`}
+          onChange={setDays}
+          disabled={isHeld("days")}
+        />
+      </div>
       <Guide
         purpose={[
           "This page computes the forward price, F = S·exp((r−q)T). That is the price for delivering the stock at expiry that leaves nobody with a free profit, once you count what the rate earns and what dividends pay out.",
@@ -136,10 +219,19 @@ function ForwardPage() {
           "The shaded strip is the case band. Move days, rate, and dividend until the gold line meets the curve inside the strip.",
         ]}
         terms={[
-          { term: "Forward", def: "F = S·exp((r−q)T). Where the at-the-money strike lives. Not the spot." },
+          {
+            term: "Forward",
+            def: "F = S·exp((r−q)T). Where the at-the-money strike lives. Not the spot.",
+          },
           { term: "Case", def: "A numbered target. The same number is always the same target." },
-          { term: "Band", def: "Close enough. Land in it and the gold word shows under your number. Step back out and the word goes away." },
-          { term: "Hard levels", def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points. Think of a very high or very low rate, or a big dividend.` },
+          {
+            term: "Band",
+            def: "Close enough. Land in it and the gold word shows under your number. Step back out and the word goes away.",
+          },
+          {
+            term: "Hard levels",
+            def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points. Think of a very high or very low rate, or a big dividend.`,
+          },
         ]}
         equations={PAGE_EQUATIONS.forward}
       />

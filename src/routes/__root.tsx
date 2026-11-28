@@ -17,7 +17,11 @@ const noopSubscribe = () => () => {};
  * snapshot is "not ready" in Pages mode and "ready" otherwise, so the normal build renders as before.
  */
 function AfterHydration({ children }: { children: ReactNode }) {
-  const ready = useSyncExternalStore(noopSubscribe, () => true, () => !STATIC_PAGES);
+  const ready = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => !STATIC_PAGES,
+  );
   return ready ? children : null;
 }
 

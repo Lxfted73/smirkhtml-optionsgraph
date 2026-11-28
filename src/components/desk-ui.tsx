@@ -279,7 +279,9 @@ function LeverDefinitionNote({ id, label }: { id: LeverId; label: string }) {
         aria-label={`Definition of ${label}`}
         className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-brass select-none [&::-webkit-details-marker]:hidden"
       >
-        <span className="inline-block w-3 text-xs transition-transform group-open:rotate-90">▸</span>
+        <span className="inline-block w-3 text-xs transition-transform group-open:rotate-90">
+          ▸
+        </span>
         Definition
       </summary>
       <dl className="mb-2 space-y-2 rounded-card border border-line bg-surface p-3 text-sm">
@@ -323,7 +325,13 @@ export function CaseMark({
   onNew: () => void;
   task: string;
   note?: string;
-  rows: { label: string; yours: number; low: number; high: number; format: (value: number) => string }[];
+  rows: {
+    label: string;
+    yours: number;
+    low: number;
+    high: number;
+    format: (value: number) => string;
+  }[];
 }) {
   const inside = rows.every((row) => row.yours >= row.low && row.yours <= row.high);
   return (
@@ -338,7 +346,9 @@ export function CaseMark({
           New case
         </button>
       </div>
-      {note ? <p className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">Synthesized</p> : null}
+      {note ? (
+        <p className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">Synthesized</p>
+      ) : null}
       {note
         ? note.split("\n\n").map((paragraph) => (
             <p key={paragraph.slice(0, 48)} className="mt-3 text-sm text-fg">
@@ -354,7 +364,11 @@ export function CaseMark({
             <div key={row.label}>
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-sm text-muted">{row.label}</span>
-                <span className={"font-serif text-2xl tabular-nums " + (rowInside ? "text-brass" : "text-fg")}>
+                <span
+                  className={
+                    "font-serif text-2xl tabular-nums " + (rowInside ? "text-brass" : "text-fg")
+                  }
+                >
                   {row.format(row.yours)}
                 </span>
               </div>
@@ -394,7 +408,10 @@ function BandTrack({
   return (
     <div className="relative mt-2 h-3 rounded-full bg-line" aria-hidden="true">
       <div
-        className={"absolute inset-y-0 rounded-full transition-colors duration-200 " + (inside ? "bg-brass" : "bg-raised")}
+        className={
+          "absolute inset-y-0 rounded-full transition-colors duration-200 " +
+          (inside ? "bg-brass" : "bg-raised")
+        }
         style={{ left: `${bandLeft}%`, width: `${bandWidth}%` }}
       />
       <div
@@ -428,7 +445,8 @@ export function Guide({
         </p>
       ))}
       <p className="mt-2 text-sm text-fg">
-        {LEVER_MEANING} Tap Definition under a slider to see which variable it is and where it enters.
+        {LEVER_MEANING} Tap Definition under a slider to see which variable it is and where it
+        enters.
       </p>
       <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Reading the graph</h3>
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
@@ -445,7 +463,7 @@ export function Guide({
           </div>
         ))}
       </dl>
-    <EquationBlock equations={equations} />
+      <EquationBlock equations={equations} />
     </section>
   );
 }
@@ -453,7 +471,9 @@ export function Guide({
 function EquationBlock({ equations }: { equations: PageEquations }) {
   return (
     <div data-testid="equations" className="mt-6 border-t border-line pt-5">
-      <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Equation{equations.equations.length > 1 ? "s" : ""}</h3>
+      <h3 className="text-xs tracking-[0.16em] text-brass uppercase">
+        Equation{equations.equations.length > 1 ? "s" : ""}
+      </h3>
       <div className="mt-3 space-y-2 rounded-card border border-line bg-surface p-3">
         {equations.equations.map((eq) => (
           <p key={eq.formula} className="font-serif text-lg text-fg">
@@ -480,8 +500,33 @@ function EquationBlock({ equations }: { equations: PageEquations }) {
   );
 }
 
+/**
+ * Phone: the chart takes ~38svh (the small viewport, so it never grows when Safari's toolbar hides)
+ * and is pinned under the nav by ChartDock. Desktop and tablet: the same fixed 14rem as before.
+ */
 export function ChartFrame({ children }: { children: ReactNode }) {
-  return <div className="h-56 w-full">{children}</div>;
+  return (
+    <div className="h-[38svh] max-h-[26rem] min-h-44 w-full md:h-56 md:max-h-none md:min-h-0">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Keeps the graph (and its one-line readout) in view on a phone while the levers under it scroll.
+ * Wrap the dock and the lever panel in one parent: the dock sticks inside that parent and lets go
+ * when the levers end, so the explainer below scrolls normally. At md and wider it is a plain block.
+ * The nav above is 61px tall and z-10; the dock sits just under it with a solid background.
+ */
+export function ChartDock({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-testid="chart-dock"
+      className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-[5] -mx-4 border-b border-line bg-bg px-4 pt-2 pb-1 [touch-action:pan-y] md:static md:mx-0 md:border-0 md:px-0 md:pt-0 md:pb-0"
+    >
+      {children}
+    </div>
+  );
 }
 
 export function SmileChart() {
@@ -491,12 +536,26 @@ export function SmileChart() {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={GRID.stroke} vertical={false} />
-          <XAxis dataKey="strike" type="number" domain={["dataMin", "dataMax"]} tick={AXIS} stroke={AXIS.stroke} tickFormatter={(v: number) => v.toFixed(0)} />
+          <XAxis
+            dataKey="strike"
+            type="number"
+            domain={["dataMin", "dataMax"]}
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            tickFormatter={(v: number) => v.toFixed(0)}
+          />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} unit="%" />
           <Tooltip content={<ChartTip suffix="%" />} />
           <ReferenceLine x={model.forward} stroke="var(--color-muted)" strokeDasharray="4 4" />
           <ReferenceLine x={model.probeStrike} stroke="var(--color-brass)" />
-          <Line type="monotone" dataKey="iv" name="IV" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
+          <Line
+            type="monotone"
+            dataKey="iv"
+            name="IV"
+            stroke="var(--color-brass)"
+            strokeWidth={2}
+            dot={false}
+          />
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -515,7 +574,10 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
   const points = useMemo(() => {
     const out = [];
     for (let d = 0; d <= 365; d += 5) {
-      out.push({ days: d, forward: Number(forwardPrice(spot, ratePct / 100, divPct / 100, d / 365).toFixed(3)) });
+      out.push({
+        days: d,
+        forward: Number(forwardPrice(spot, ratePct / 100, divPct / 100, d / 365).toFixed(3)),
+      });
     }
     return out;
   }, [spot, ratePct, divPct]);
@@ -538,10 +600,19 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
             tickFormatter={(v: number) => v.toFixed(1)}
           />
           <Tooltip content={<ChartTip labelPrefix="Day " digits={2} />} />
-          {low != null && high != null ? <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.2} /> : null}
+          {low != null && high != null ? (
+            <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.2} />
+          ) : null}
           <ReferenceLine y={spot} stroke="var(--color-muted)" strokeDasharray="4 4" />
           <ReferenceLine x={days} stroke="var(--color-brass)" />
-          <Line type="monotone" dataKey="forward" name="Forward" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
+          <Line
+            type="monotone"
+            dataKey="forward"
+            name="Forward"
+            stroke="var(--color-brass)"
+            strokeWidth={2}
+            dot={false}
+          />
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -555,12 +626,33 @@ export function PriceChart() {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={GRID.stroke} vertical={false} />
-          <XAxis dataKey="strike" type="number" domain={["dataMin", "dataMax"]} tick={AXIS} stroke={AXIS.stroke} tickFormatter={(v: number) => v.toFixed(0)} />
+          <XAxis
+            dataKey="strike"
+            type="number"
+            domain={["dataMin", "dataMax"]}
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            tickFormatter={(v: number) => v.toFixed(0)}
+          />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} />
           <Tooltip content={<ChartTip />} />
           <ReferenceLine x={model.probeStrike} stroke="var(--color-brass)" />
-          <Line type="monotone" dataKey="call" name="Call" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="put" name="Put" stroke="var(--color-fg)" strokeWidth={2} dot={false} />
+          <Line
+            type="monotone"
+            dataKey="call"
+            name="Call"
+            stroke="var(--color-brass)"
+            strokeWidth={2}
+            dot={false}
+          />
+          <Line
+            type="monotone"
+            dataKey="put"
+            name="Put"
+            stroke="var(--color-fg)"
+            strokeWidth={2}
+            dot={false}
+          />
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -574,14 +666,35 @@ export function DeltaChart() {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={GRID.stroke} vertical={false} />
-          <XAxis dataKey="strike" type="number" domain={["dataMin", "dataMax"]} tick={AXIS} stroke={AXIS.stroke} tickFormatter={(v: number) => v.toFixed(0)} />
+          <XAxis
+            dataKey="strike"
+            type="number"
+            domain={["dataMin", "dataMax"]}
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            tickFormatter={(v: number) => v.toFixed(0)}
+          />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} domain={[-1, 1]} />
           <Tooltip content={<ChartTip digits={3} />} />
           <ReferenceLine y={0.25} stroke="var(--color-line)" />
           <ReferenceLine y={-0.25} stroke="var(--color-line)" />
           <ReferenceLine y={0} stroke="var(--color-muted)" strokeDasharray="3 3" />
-          <Line type="monotone" dataKey="callDelta" name="Call Δ" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="putDelta" name="Put Δ" stroke="var(--color-fg)" strokeWidth={2} dot={false} />
+          <Line
+            type="monotone"
+            dataKey="callDelta"
+            name="Call Δ"
+            stroke="var(--color-brass)"
+            strokeWidth={2}
+            dot={false}
+          />
+          <Line
+            type="monotone"
+            dataKey="putDelta"
+            name="Put Δ"
+            stroke="var(--color-fg)"
+            strokeWidth={2}
+            dot={false}
+          />
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -602,7 +715,8 @@ export function PresetRow({
   return (
     <div className="mt-2 flex flex-wrap gap-2">
       {PRESETS.map((preset) => {
-        const active = Math.abs(slope - preset.slope) < 1e-9 && Math.abs(convexity - preset.convexity) < 1e-9;
+        const active =
+          Math.abs(slope - preset.slope) < 1e-9 && Math.abs(convexity - preset.convexity) < 1e-9;
         const blocked = fits ? !fits(preset) : false;
         return (
           <button
@@ -613,7 +727,11 @@ export function PresetRow({
             onClick={() => setSmile(preset.slope, preset.convexity)}
             className={
               "min-h-11 rounded-full border px-3 text-sm " +
-              (blocked ? "border-line bg-raised text-muted opacity-50" : active ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+              (blocked
+                ? "border-line bg-raised text-muted opacity-50"
+                : active
+                  ? "border-brass bg-brass text-bg"
+                  : "border-line bg-raised text-fg")
             }
           >
             {preset.name}
@@ -642,7 +760,10 @@ function ChartTip({
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-md border border-line bg-raised px-3 py-2 text-sm">
-      <p className="mb-1 text-muted">{labelPrefix}{typeof label === "number" ? label.toFixed(1) : label}</p>
+      <p className="mb-1 text-muted">
+        {labelPrefix}
+        {typeof label === "number" ? label.toFixed(1) : label}
+      </p>
       {payload.map((row) => (
         <p key={row.name} className="tabular-nums text-fg">
           {row.name} {typeof row.value === "number" ? row.value.toFixed(digits) : row.value}
@@ -703,10 +824,13 @@ export function HoldSwitch({
           <span className={on ? "text-fg" : "text-muted"}>{label}</span>
           <span className="text-xs text-muted">{state}</span>
         </span>
-        <span className={"relative h-6 w-11 shrink-0 rounded-full " + (on ? "bg-brass" : "bg-line")}>
+        <span
+          className={"relative h-6 w-11 shrink-0 rounded-full " + (on ? "bg-brass" : "bg-line")}
+        >
           <span
             className={
-              "absolute top-0.5 left-0.5 size-5 rounded-full bg-bg transition-transform " + (on ? "translate-x-5" : "translate-x-0")
+              "absolute top-0.5 left-0.5 size-5 rounded-full bg-bg transition-transform " +
+              (on ? "translate-x-5" : "translate-x-0")
             }
           />
         </span>
