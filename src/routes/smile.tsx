@@ -1,0 +1,61 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { CaseMark, Guide, PageShell, PresetRow, SliderField, SmileChart, pct, useDeskModel } from "@/components/desk-ui";
+import { smileCase, smileNow } from "@/lib/cases";
+import { useDeskStore } from "@/lib/desk-store";
+
+export const Route = createFileRoute("/smile")({ component: SmilePage });
+
+function SmilePage() {
+  const model = useDeskModel();
+  const caseId = useDeskStore((s) => s.smileCase);
+  const reroll = useDeskStore((s) => s.rerollSmile);
+  const atmPct = useDeskStore((s) => s.atmPct);
+  const slope = useDeskStore((s) => s.slope);
+  const convexity = useDeskStore((s) => s.convexity);
+  const setAtmPct = useDeskStore((s) => s.setAtmPct);
+  const setSlope = useDeskStore((s) => s.setSlope);
+  const setConvexity = useDeskStore((s) => s.setConvexity);
+  const target = smileCase(caseId);
+  const now = smileNow(atmPct, slope, convexity);
+
+  return (
+    <PageShell kicker="The shape" title="Implied vol" formula="σ(k) = σATM + α·k + β·k²">
+      <CaseMark
+        caseId={caseId}
+        onNew={reroll}
+        task="Match the level, the 90% skew, and the 25-delta gap. Read at 30 days, so days do not count."
+        rows={[
+          { label: "ATM vol", yours: now.atm, low: target.atm.low, high: target.atm.high, format: pct },
+          { label: "90% skew", yours: now.skew90, low: target.skew90.low, high: target.skew90.high, format: pct },
+          { label: "25Δ gap", yours: now.rr, low: target.rr.low, high: target.rr.high, format: pct },
+        ]}
+      />
+      <SmileChart />
+      <p className="mt-2 text-sm text-muted">
+        Live, at your days: 90% skew {pct(model.skew90)} · 25Δ gap {pct(model.riskReversal)}
+      </p>
+      <div className="mt-2">
+        <PresetRow />
+        <SliderField label="ATM vol" value={atmPct} min={5} max={80} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
+        <SliderField label="Slope α" hint="Negative lifts the put wing." value={slope} min={-1.2} max={0.6} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
+        <SliderField label="Convexity β" hint="Positive lifts both wings." value={convexity} min={0} max={8} step={0.05} display={convexity.toFixed(2)} onChange={setConvexity} />
+      </div>
+      <Guide
+        steps={[
+          "The horizontal axis is the strike. The dashed line is the forward, not the spot.",
+          "The vertical axis is implied volatility. Higher means that strike’s option is richer in vol.",
+          "A curve that rises as you move left is equity skew. Downside strikes cost more vol.",
+          "Drag α more negative and the left wing lifts. Drag β up and both wings lift off the middle.",
+        ]}
+        terms={[
+          { term: "ATM", def: "The strike at the forward. Its vol, σATM, is the level of the whole curve." },
+          { term: "Log-moneyness k", def: "k = ln(K/F). Zero at the forward, negative for strikes below it." },
+          { term: "Slope α", def: "Vol added per unit of k. Negative α is a smirk: puts richer than calls." },
+          { term: "Convexity β", def: "The smile. Both wings rise even when the slope is zero." },
+          { term: "90% skew", def: "IV at 0.90×F minus ATM vol. Extra vol paid for a 10% drop from the forward." },
+          { term: "25Δ gap", def: "IV of the 25-delta put minus IV of the 25-delta call." },
+        ]}
+      />
+    </PageShell>
+  );
+}

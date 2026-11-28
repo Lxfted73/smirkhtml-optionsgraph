@@ -21,9 +21,10 @@ const PRESETS = [
 ] as const;
 
 const NAV = [
-  { to: "/", label: "Smile" },
+  { to: "/", label: "Forward" },
   { to: "/price", label: "Price" },
   { to: "/delta", label: "Delta" },
+  { to: "/smile", label: "Smile" },
   { to: "/probe", label: "Probe" },
 ] as const;
 
@@ -95,6 +96,7 @@ export function useDeskModel() {
       skew90: vol90 - atm,
       riskReversal: putVol - callVol,
       butterfly: 0.5 * (putVol + callVol) - atm,
+      atmCall: quoteAt(forward, forward, time, rate, dividend, atm).call,
       points,
     };
   }, [spot, ratePct, divPct, days, atmPct, slope, convexity, probePct]);
@@ -114,7 +116,7 @@ export function PageShell({
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pt-4 pb-8">
-      <nav className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-4 gap-1 border-b border-line bg-bg px-4 py-2">
+      <nav className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-5 gap-1 border-b border-line bg-bg px-2 py-2">
         {NAV.map((item) => {
           const active = path === item.to;
           return (
@@ -122,7 +124,7 @@ export function PageShell({
               key={item.to}
               to={item.to}
               className={
-                "flex min-h-11 items-center justify-center rounded-full text-sm " +
+                "flex min-h-11 items-center justify-center rounded-full px-1 text-xs whitespace-nowrap sm:text-sm " +
                 (active ? "bg-brass text-bg" : "text-muted")
               }
             >
@@ -150,6 +152,7 @@ export function SliderField({
   step,
   display,
   onChange,
+  disabled,
 }: {
   label: string;
   hint?: string;
@@ -159,24 +162,177 @@ export function SliderField({
   step: number;
   display: string;
   onChange: (value: number) => void;
+  disabled?: boolean;
 }) {
+  function stepBy(direction: number) {
+    if (disabled) return;
+    onChange(snap(value + direction * step, min, max, step));
+  }
   return (
-    <label className="block">
+    <div className={disabled ? "opacity-50" : ""}>
       <span className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-fg">{label}</span>
         <span className="font-medium tabular-nums text-brass">{display}</span>
       </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        aria-label={label}
-        onChange={(event) => onChange(Number(event.target.value))}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={`Decrease ${label}`}
+          disabled={disabled}
+          onClick={() => stepBy(-1)}
+          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg"
+        >
+          −
+        </button>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          aria-label={label}
+          disabled={disabled}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+        <button
+          type="button"
+          aria-label={`Increase ${label}`}
+          disabled={disabled}
+          onClick={() => stepBy(1)}
+          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg"
+        >
+          +
+        </button>
+      </div>
+      {hint ? <p className="text-sm text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+function snap(raw: number, min: number, max: number, step: number): number {
+  const places = (step.toString().split(".")[1] || "").length;
+  const next = min + Math.round((raw - min) / step) * step;
+  return Number(Math.min(max, Math.max(min, next)).toFixed(places));
+}
+
+export function CaseMark({
+  caseId,
+  onNew,
+  task,
+  note,
+  rows,
+}: {
+  caseId: number;
+  onNew: () => void;
+  task: string;
+  note?: string;
+  rows: { label: string; yours: number; low: number; high: number; format: (value: number) => string }[];
+}) {
+  const inside = rows.every((row) => row.yours >= row.low && row.yours <= row.high);
+  return (
+    <section className="mb-4 rounded-card border border-line bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-fg">Case {caseId}</p>
+        <button
+          type="button"
+          onClick={onNew}
+          className="min-h-11 rounded-full border border-line bg-raised px-3 text-sm text-fg"
+        >
+          New case
+        </button>
+      </div>
+      {note ? <p className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">Synthesized</p> : null}
+      {note
+        ? note.split("\n\n").map((paragraph) => (
+            <p key={paragraph.slice(0, 48)} className="mt-3 text-sm text-fg">
+              {paragraph}
+            </p>
+          ))
+        : null}
+      <p className="mt-3 text-sm text-muted">{task}</p>
+      <div className="mt-3 space-y-4">
+        {rows.map((row) => {
+          const rowInside = row.yours >= row.low && row.yours <= row.high;
+          return (
+            <div key={row.label}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm text-muted">{row.label}</span>
+                <span className={"font-serif text-2xl tabular-nums " + (rowInside ? "text-brass" : "text-fg")}>
+                  {row.format(row.yours)}
+                </span>
+              </div>
+              <p className="text-xs text-muted">
+                Band {row.format(row.low)} to {row.format(row.high)}
+              </p>
+              <BandTrack yours={row.yours} low={row.low} high={row.high} inside={rowInside} />
+            </div>
+          );
+        })}
+      </div>
+      {inside ? <p className="mt-3 text-sm font-medium text-brass">Inside</p> : null}
+    </section>
+  );
+}
+
+function BandTrack({
+  yours,
+  low,
+  high,
+  inside,
+}: {
+  yours: number;
+  low: number;
+  high: number;
+  inside: boolean;
+}) {
+  const span = Math.max(high - low, 1e-9);
+  const viewLow = low - span;
+  const viewHigh = high + span;
+  const place = (value: number) => {
+    const t = (value - viewLow) / (viewHigh - viewLow);
+    return Math.min(1, Math.max(0, t)) * 100;
+  };
+  const bandLeft = place(low);
+  const bandWidth = Math.max(place(high) - bandLeft, 0);
+  return (
+    <div className="relative mt-2 h-3 rounded-full bg-line" aria-hidden="true">
+      <div
+        className={"absolute inset-y-0 rounded-full transition-colors duration-200 " + (inside ? "bg-brass" : "bg-raised")}
+        style={{ left: `${bandLeft}%`, width: `${bandWidth}%` }}
       />
-      {hint ? <span className="-mt-1 block text-xs text-muted">{hint}</span> : null}
-    </label>
+      <div
+        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg bg-brass"
+        style={{ left: `${place(yours)}%` }}
+      />
+    </div>
+  );
+}
+
+export function Guide({
+  steps,
+  terms,
+}: {
+  steps: string[];
+  terms: { term: string; def: string }[];
+}) {
+  return (
+    <section className="mt-8 border-t border-line pt-5">
+      <h2 className="font-serif text-xl">How to read this</h2>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
+      <dl className="mt-3 space-y-3">
+        {terms.map((item) => (
+          <div key={item.term}>
+            <dt className="text-sm text-fg">{item.term}</dt>
+            <dd className="text-sm text-muted">{item.def}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

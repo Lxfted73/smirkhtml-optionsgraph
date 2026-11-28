@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { rollCase, rollPriceCase, type PriceLevel } from "@/lib/cases";
 
 export type DeskState = {
   spot: number;
@@ -18,6 +19,14 @@ export type DeskState = {
   setConvexity: (value: number) => void;
   setProbePct: (value: number) => void;
   setSmile: (slope: number, convexity: number) => void;
+  forwardCase: number;
+  priceCase: number;
+  deltaCase: number;
+  smileCase: number;
+  rerollForward: () => void;
+  rerollPrice: (level: PriceLevel) => void;
+  rerollDelta: () => void;
+  rerollSmile: () => void;
 };
 
 export const useDeskStore = create<DeskState>((set) => ({
@@ -38,4 +47,12 @@ export const useDeskStore = create<DeskState>((set) => ({
   setConvexity: (convexity) => set({ convexity }),
   setProbePct: (probePct) => set({ probePct }),
   setSmile: (slope, convexity) => set({ slope, convexity }),
+  forwardCase: 1842,
+  priceCase: 10003,
+  deltaCase: 3630,
+  smileCase: 4188,
+  rerollForward: () => set({ forwardCase: rollCase() }),
+  rerollPrice: (level) => set({ priceCase: rollPriceCase(level) }),
+  rerollDelta: () => set({ deltaCase: rollCase() }),
+  rerollSmile: () => set({ smileCase: rollCase() }),
 }));

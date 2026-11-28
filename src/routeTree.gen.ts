@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DeltaRouteImport } from './routes/delta'
 import { Route as PriceRouteImport } from './routes/price'
 import { Route as ProbeRouteImport } from './routes/probe'
+import { Route as SmileRouteImport } from './routes/smile'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const ProbeRoute = ProbeRouteImport.update({
   path: '/probe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SmileRoute = SmileRouteImport.update({
+  id: '/smile',
+  path: '/smile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/delta': typeof DeltaRoute
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
+  '/smile': typeof SmileRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/delta': typeof DeltaRoute
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
+  '/smile': typeof SmileRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/delta': typeof DeltaRoute
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
+  '/smile': typeof SmileRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/delta' | '/price' | '/probe'
+  fullPaths: '/' | '/delta' | '/price' | '/probe' | '/smile'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/delta' | '/price' | '/probe'
-  id: '__root__' | '/' | '/delta' | '/price' | '/probe'
+  to: '/' | '/delta' | '/price' | '/probe' | '/smile'
+  id: '__root__' | '/' | '/delta' | '/price' | '/probe' | '/smile'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   DeltaRoute: typeof DeltaRoute
   PriceRoute: typeof PriceRoute
   ProbeRoute: typeof ProbeRoute
+  SmileRoute: typeof SmileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProbeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/smile': {
+      id: '/smile'
+      path: '/smile'
+      fullPath: '/smile'
+      preLoaderRoute: typeof SmileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   DeltaRoute: DeltaRoute,
   PriceRoute: PriceRoute,
   ProbeRoute: ProbeRoute,
+  SmileRoute: SmileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

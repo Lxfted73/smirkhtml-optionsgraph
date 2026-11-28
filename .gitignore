@@ -3,3 +3,8 @@ node_modules/
 .github_repo
 .env
 .env.*
+
+.DS_Store
+node_modules/
+.vercel/
+.tanstack/
