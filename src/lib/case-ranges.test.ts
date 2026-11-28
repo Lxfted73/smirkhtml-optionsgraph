@@ -2,9 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { deltaCase, forwardCase, forwardInputs, priceCase, priceInputs, smileCase } from "./cases.ts";
 import { forwardWhy } from "./case-reasons.ts";
+import { sigmaFrom } from "./cases.ts";
 import {
   DELTA_TRAVEL,
   FORWARD_CASE,
+  NORMAL,
+  TAIL_SIGMA,
   FORWARD_HELD,
   FORWARD_OPEN,
   FORWARD_TOLERANCE,
@@ -217,6 +220,52 @@ describe("forward levels", () => {
         }
         assert.ok(!/higher rate (makes|raises)/i.test(text));
       }
+    }
+  });
+});
+
+describe("harder levels draw rare but plausible tails", () => {
+  it("sigma by level: nothing before 4, 2 at level 4, 3 at level 5", () => {
+    assert.deepEqual(TAIL_SIGMA, { 1: 0, 2: 0, 3: 0, 4: 2, 5: 3 });
+  });
+
+  it("Forward level 4 and 5: rate and dividend sit at least 2 and 3 sd from normal", () => {
+    for (const [level, k] of [[4, 2], [5, 3]] as const) {
+      const seen = { rateHigh: false, rateLow: false, divHigh: false };
+      for (let n = 0; n < 2000; n++) {
+        const i = forwardInputs(level * 10000 + n * 4);
+        assert.ok(sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9, `L${level} rate ${i.ratePct}`);
+        assert.ok(sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9, `L${level} div ${i.divPct}`);
+        if (i.ratePct > NORMAL.rate.mean) seen.rateHigh = true; else seen.rateLow = true;
+        if (i.divPct > NORMAL.div.mean) seen.divHigh = true;
+      }
+      assert.ok(seen.rateHigh && seen.rateLow && seen.divHigh, `L${level} covers both tails`);
+    }
+  });
+
+  it("Forward levels 1-3 are not pushed into the tails", () => {
+    let near = 0;
+    for (let n = 0; n < 1000; n++) if (sigmaFrom(forwardInputs(30000 + n).ratePct, NORMAL.rate) < 2) near++;
+    assert.ok(near > 400);
+  });
+
+  it("Price level 4 and 5: free rate, dividend and vol sit in the tails, inside the travel ranges", () => {
+    for (const [level, k] of [[4, 2], [5, 3]] as const) {
+      for (let n = 0; n < 2000; n++) {
+        const i = priceInputs(level * 10000 + n * 4);
+        assert.ok(sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9, `L${level} rate ${i.ratePct}`);
+        assert.ok(sigmaFrom(i.atmPct, NORMAL.vol) >= k - 1e-9, `L${level} vol ${i.atmPct}`);
+        if (level === 5) assert.ok(sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9, `L5 div ${i.divPct}`);
+      }
+    }
+  });
+
+  it("Price levels 1-3 outputs did not change", () => {
+    // spot-check: level 1-3 still draw uniformly, with the dividend and rate held
+    for (let n = 0; n < 300; n++) {
+      const i = priceInputs(10000 + n);
+      assert.equal(i.ratePct, 4);
+      assert.equal(i.divPct, 1.5);
     }
   });
 });

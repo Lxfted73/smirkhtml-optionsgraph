@@ -46,6 +46,21 @@ export const PRICE_CASE: Record<PriceLevelId, Partial<Record<PriceLeverKey, Rang
   5: { spot: r(40, 200), days: r(10, 180), rate: r(0, 8), div: r(0, 4), vol: r(10, 50) },
 };
 
+/**
+ * What "normal" means, so the harder levels can say how far out they are. Levels 4 and 5 draw their
+ * targets from the tails: 2 standard deviations from normal at level 4, 3 at level 5. The travel
+ * ranges above do not change. The tail only decides where the target is drawn inside them.
+ * Rare but plausible: a vol spike, very high or very low rates, a big dividend or none.
+ */
+export const NORMAL = {
+  vol: { mean: 25, sd: 5 },
+  rate: { mean: 4, sd: 1 },
+  div: { mean: 1.5, sd: 0.5 },
+} as const;
+
+/** Minimum distance from normal, in standard deviations, for the statistical levers. 0 means draw anywhere in range. */
+export const TAIL_SIGMA: Record<PriceLevelId, number> = { 1: 0, 2: 0, 3: 0, 4: 2, 5: 3 };
+
 export function priceRange(level: PriceLevelId, lever: PriceLeverKey, caseOn: boolean): Range {
   if (!caseOn) return PRICE_OPEN[lever];
   return PRICE_CASE[level][lever] ?? PRICE_OPEN[lever];

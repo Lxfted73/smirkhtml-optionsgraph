@@ -1,5 +1,5 @@
 import { deltaStrikes, forwardPrice, quoteAt, smileVol } from "./black76.ts";
-import { DELTA_TRAVEL, FORWARD_CASE, FORWARD_HELD, FORWARD_TOLERANCE, PRICE_CASE, PRICE_HELD, SMILE_TRAVEL, type PriceLeverKey, type Range } from "./case-ranges.ts";
+import { DELTA_TRAVEL, NORMAL, TAIL_SIGMA, FORWARD_CASE, FORWARD_HELD, FORWARD_TOLERANCE, PRICE_CASE, PRICE_HELD, SMILE_TRAVEL, type PriceLeverKey, type Range } from "./case-ranges.ts";
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -41,9 +41,9 @@ export function rollForwardCase(level: PriceLevel): number {
   return level * 10000 + Math.floor(Math.random() * 10000);
 }
 
-function gridPick(rand: () => number, range: Range, step: number): number {
-  const steps = Math.round((range.max - range.min) / step);
-  return Number((range.min + Math.floor(rand() * (steps + 1)) * step).toFixed(2));
+function gridPick(rand: () => number, range: Range, step: number, normal?: Normal, minSigma = 0): number {
+  const v = normal ? onGridTail(rand, range, step, normal, minSigma) : onGrid(rand, range.min, range.max, step);
+  return Number(v.toFixed(2));
 }
 
 /** What the Forward generator draws. Spot is never drawn. Only levers free at this level are. */
@@ -52,8 +52,9 @@ export function forwardInputs(caseId: number): ForwardInputs {
   const rand = rng(caseId * 1000 + 1);
   const free = FORWARD_CASE[level];
   const days = gridPick(rand, free.days!, 1);
-  const ratePct = free.rate ? gridPick(rand, free.rate, 0.1) : FORWARD_HELD.ratePct;
-  const divPct = free.div ? gridPick(rand, free.div, 0.1) : FORWARD_HELD.divPct;
+  const sigma = TAIL_SIGMA[level];
+  const ratePct = free.rate ? gridPick(rand, free.rate, 0.1, NORMAL.rate, sigma) : FORWARD_HELD.ratePct;
+  const divPct = free.div ? gridPick(rand, free.div, 0.1, NORMAL.div, sigma) : FORWARD_HELD.divPct;
   return { level, spot: FORWARD_HELD.spot, ratePct, divPct, days };
 }
 
@@ -92,6 +93,29 @@ export function rollPriceCase(level: PriceLevel): number {
 function onGrid(rand: () => number, min: number, max: number, step: number): number {
   const steps = Math.round((max - min) / step);
   return min + Math.floor(rand() * (steps + 1)) * step;
+}
+
+type Normal = { mean: number; sd: number };
+
+/**
+ * Like onGrid, but when minSigma > 0 only grid values at least that many standard deviations from
+ * normal are eligible. It always spends exactly one random draw, so the easy levels are unchanged.
+ */
+function onGridTail(rand: () => number, range: Range, step: number, normal: Normal, minSigma: number): number {
+  const steps = Math.round((range.max - range.min) / step);
+  if (minSigma <= 0) return range.min + Math.floor(rand() * (steps + 1)) * step;
+  const eligible: number[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const v = Number((range.min + i * step).toFixed(6));
+    if (Math.abs(v - normal.mean) / normal.sd >= minSigma - 1e-9) eligible.push(v);
+  }
+  if (eligible.length === 0) throw new Error(`No value in ${range.min}-${range.max} is ${minSigma} sd from normal`);
+  return eligible[Math.floor(rand() * eligible.length)];
+}
+
+/** Distance from normal in standard deviations. */
+export function sigmaFrom(value: number, normal: Normal): number {
+  return Math.abs(value - normal.mean) / normal.sd;
 }
 
 function atmCall(spot: number, ratePct: number, divPct: number, days: number, atmPct: number): number {
@@ -140,15 +164,15 @@ export function priceInputs(caseId: number): PriceInputs {
   if (level === 4) {
     const spot = onGrid(rand, free(4, "spot").min, free(4, "spot").max, 1);
     const days = onGrid(rand, free(4, "days").min, free(4, "days").max, 1);
-    const ratePct = onGrid(rand, free(4, "rate").min, free(4, "rate").max, 0.1);
-    const atmPct = onGrid(rand, free(4, "vol").min, free(4, "vol").max, 0.5);
+    const ratePct = onGridTail(rand, free(4, "rate"), 0.1, NORMAL.rate, TAIL_SIGMA[4]);
+    const atmPct = onGridTail(rand, free(4, "vol"), 0.5, NORMAL.vol, TAIL_SIGMA[4]);
     return { level, spot, ratePct, divPct: held.divPct, days, atmPct };
   }
   const spot = onGrid(rand, free(5, "spot").min, free(5, "spot").max, 1);
-  const ratePct = onGrid(rand, free(5, "rate").min, free(5, "rate").max, 0.1);
-  const divPct = onGrid(rand, free(5, "div").min, free(5, "div").max, 0.1);
+  const ratePct = onGridTail(rand, free(5, "rate"), 0.1, NORMAL.rate, TAIL_SIGMA[5]);
+  const divPct = onGridTail(rand, free(5, "div"), 0.1, NORMAL.div, TAIL_SIGMA[5]);
   const days = onGrid(rand, free(5, "days").min, free(5, "days").max, 1);
-  const atmPct = onGrid(rand, free(5, "vol").min, free(5, "vol").max, 0.5);
+  const atmPct = onGridTail(rand, free(5, "vol"), 0.5, NORMAL.vol, TAIL_SIGMA[5]);
   return { level, spot, ratePct, divPct, days, atmPct };
 }
 

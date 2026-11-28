@@ -92,3 +92,10 @@ Open travel stays: spot 20–400, days 1–365, rate 0–10, div 0–8.
 - Every Price target in `priceCase` is still reachable with the clipped sliders.
 - The other four pages use the same open-versus-case split, with the ranges in the table above.
 - No new industries. Mill and stock stay the only Price stories.
+
+
+## Hard levels: rare but plausible
+
+Levels 4 and 5, on Price and Forward, draw their targets from the tails. Level 4 is at least 2 standard deviations from normal, level 5 at least 3. The travel ranges above do not change. The tail only decides where inside them the target is drawn. Levels 1 to 3 draw anywhere in range.
+
+Normal, from `NORMAL` in `src/lib/case-ranges.ts`: rate 4% (sd 1 point), dividend yield 1.5% (sd 0.5 point), ATM vol 25% (sd 5 points). Spot and days are not statistical levers and are not tailed. Examples: a vol spike, a very high or very low rate, a big dividend or none.
