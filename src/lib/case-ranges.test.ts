@@ -1,9 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { deltaCase, forwardCase, priceCase, priceInputs, smileCase } from "./cases.ts";
+import { deltaCase, forwardCase, forwardInputs, priceCase, priceInputs, smileCase } from "./cases.ts";
+import { forwardWhy } from "./case-reasons.ts";
 import {
   DELTA_TRAVEL,
-  FORWARD_TRAVEL,
+  FORWARD_CASE,
+  FORWARD_HELD,
+  FORWARD_OPEN,
+  FORWARD_TOLERANCE,
+  forwardRange,
   PRICE_CASE,
   PRICE_HELD,
   PRICE_OPEN,
@@ -98,18 +103,6 @@ describe("price case ranges match the spec table", () => {
 });
 
 describe("other pages: generator draws stay inside the case travel", () => {
-  it("forward", () => {
-    // forwardCase draws spot, rate, div and days from FORWARD_TRAVEL case ranges, so the
-    // forward it targets can be built from the clipped sliders.
-    for (let id = 1000; id < 4000; id++) {
-      const band = forwardCase(id);
-      const t = FORWARD_TRAVEL;
-      const lo = t.spot.case.min * Math.exp((t.rate.case.min - t.div.case.max) / 100 * (t.days.case.min / 365));
-      const hi = t.spot.case.max * Math.exp((t.rate.case.max - t.div.case.min) / 100 * (t.days.case.max / 365));
-      assert.ok(band.target >= lo - 1e-9 && band.target <= hi + 1e-9, `${id} ${band.target}`);
-    }
-  });
-
   it("delta and smile targets exist for the whole range", () => {
     for (let id = 1000; id < 2000; id++) {
       const d = deltaCase(id);
@@ -124,12 +117,106 @@ describe("other pages: generator draws stay inside the case travel", () => {
 
 describe("travel helpers", () => {
   it("travelOf picks open or case", () => {
-    assert.deepEqual(travelOf(FORWARD_TRAVEL.spot, true), { min: 50, max: 200 });
-    assert.deepEqual(travelOf(FORWARD_TRAVEL.spot, false), { min: 20, max: 400 });
+    assert.deepEqual(travelOf(DELTA_TRAVEL.days, true), { min: 14, max: 160 });
+    assert.deepEqual(travelOf(DELTA_TRAVEL.days, false), { min: 1, max: 365 });
   });
   it("clamps to the nearest edge", () => {
     assert.equal(clampToRange(30, { min: 70, max: 150 }), 70);
     assert.equal(clampToRange(300, { min: 70, max: 150 }), 150);
     assert.equal(clampToRange(100, { min: 70, max: 150 }), 100);
+  });
+});
+
+describe("forward levels", () => {
+  const step = { days: 1, rate: 0.1, div: 0.1 } as const;
+  const LV: PriceLevelId[] = [1, 2, 3, 4, 5];
+
+  it("holds spot at every level and frees more of the other levers as the level rises", () => {
+    let freeBefore = 0;
+    for (const level of LV) {
+      assert.equal(FORWARD_CASE[level].spot, undefined, `level ${level} frees spot`);
+      const free = Object.keys(FORWARD_CASE[level]);
+      assert.ok(free.includes("days"));
+      assert.ok(free.length >= freeBefore, `level ${level}`);
+      freeBefore = free.length;
+    }
+    assert.deepEqual(Object.keys(FORWARD_CASE[1]), ["days"]);
+    assert.deepEqual(Object.keys(FORWARD_CASE[2]).sort(), ["days", "rate"]);
+    assert.deepEqual(Object.keys(FORWARD_CASE[3]).sort(), ["days", "div", "rate"]);
+  });
+
+  it("ranges only widen from level to level", () => {
+    for (const lever of ["days", "rate", "div"] as const) {
+      let prev: { min: number; max: number } | undefined;
+      for (const level of LV) {
+        const range = FORWARD_CASE[level][lever];
+        if (!range) continue;
+        if (prev) assert.ok(range.min <= prev.min && range.max >= prev.max, `${lever} level ${level}`);
+        prev = range;
+      }
+    }
+    assert.ok(FORWARD_TOLERANCE[1] < FORWARD_TOLERANCE[5]);
+  });
+
+  it("every case input sits inside the clipped slider and on its grid; spot is always 100", () => {
+    for (const level of LV) {
+      for (let n = 0; n < 1500; n++) {
+        const input = forwardInputs(level * 10000 + n * 6);
+        assert.equal(input.level, level);
+        assert.equal(input.spot, FORWARD_HELD.spot);
+        const vals = { days: input.days, rate: input.ratePct, div: input.divPct };
+        for (const lever of ["days", "rate", "div"] as const) {
+          const range = forwardRange(level, lever, true);
+          assert.ok(vals[lever] >= range.min && vals[lever] <= range.max, `${level} ${lever} ${vals[lever]}`);
+          if (FORWARD_CASE[level][lever]) assert.ok(onSliderGrid(vals[lever], range.min, step[lever]), `${level} ${lever} grid`);
+        }
+        if (!FORWARD_CASE[level].rate) assert.equal(input.ratePct, FORWARD_HELD.ratePct);
+        if (!FORWARD_CASE[level].div) assert.equal(input.divPct, FORWARD_HELD.divPct);
+      }
+    }
+  });
+
+  it("every target is reachable: the sampled inputs land inside their own band", () => {
+    for (const level of LV) {
+      for (let n = 0; n < 500; n++) {
+        const id = level * 10000 + n * 17;
+        const q = forwardCase(id);
+        const i = forwardInputs(id);
+        const f = i.spot * Math.exp(((i.ratePct - i.divPct) / 100) * (i.days / 365));
+        assert.ok(f >= q.low && f <= q.high);
+        assert.equal(q.locks.spot, 100);
+        assert.equal(q.locks.ratePct !== undefined, !FORWARD_CASE[level].rate);
+        assert.equal(q.locks.divPct !== undefined, !FORWARD_CASE[level].div);
+      }
+    }
+  });
+
+  it("the band is tight enough that days alone matter at level 1", () => {
+    const a = forwardCase(10001), spread = new Set<number>();
+    for (let n = 0; n < 200; n++) spread.add(Math.round(forwardCase(10000 + n).target * 100));
+    assert.ok(spread.size > 20);
+    assert.ok(a.high - a.low < 0.1);
+  });
+
+  it("open travel is unchanged", () => {
+    assert.deepEqual(FORWARD_OPEN, { spot: { min: 20, max: 400 }, days: { min: 1, max: 365 }, rate: { min: 0, max: 10 }, div: { min: 0, max: 8 } });
+    assert.deepEqual(forwardRange(3, "spot", false), { min: 20, max: 400 });
+  });
+
+  it("refusal and held sentences name the exact table values", () => {
+    for (const level of LV) {
+      for (const lever of ["spot", "days", "rate", "div"] as const) {
+        const text = forwardWhy(level, lever);
+        const range = FORWARD_CASE[level][lever];
+        if (range) {
+          assert.ok(text.includes(String(range.min)) && text.includes(String(range.max)), `${level} ${lever}: ${text}`);
+        } else if (lever === "spot") {
+          assert.match(text, /held at 100/);
+        } else {
+          assert.match(text, lever === "rate" ? /held at 4%/ : /held at 1\.5%/);
+        }
+        assert.ok(!/higher rate (makes|raises)/i.test(text));
+      }
+    }
   });
 });

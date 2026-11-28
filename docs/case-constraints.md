@@ -64,12 +64,26 @@ Do not paste the mill onto Delta or Smile. Each page gets its own one-sentence r
 
 | Page | File | Levers | Case range, from the generator | Refusal, in one line |
 |---|---|---|---|---|
-| Forward | `src/routes/index.tsx` | spot, rate, div, days | spot 50–200, rate 0–8, div 0–4, days 7–180 | The forward is a financing identity. 400 and a 10% rate are not a quote. |
+| Forward | `src/routes/index.tsx` | rate, div, days (spot is always held at 100) | Five levels, see "Forward levels" below | The forward is a financing identity. 400 and a 10% rate are not a quote. |
 | Delta | `src/routes/delta.tsx` | days, ATM vol, slope | days 14–160, vol 15–45, slope −0.9–0 | This is an equity book. Downside is richer. A positive slope is a different market. |
 | Smile | `src/routes/smile.tsx` | ATM vol, slope, convexity | vol 16–40, slope −0.85–−0.05, convexity 0–1.6 | An equity smirk. Not a smile that lifts the call wing, and not a wing so curved it is not a book. |
 | Probe | `src/routes/probe.tsx` | strike, percent of forward | 80–120 while the case is on. Open stays 70–130 | You are reading around the forward, not a penny option. |
 
-Forward, Delta, Smile, and Probe do not have the five Price levels. Do not add 10k–50k there unless a later note says so. One case range is enough.
+Delta, Smile, and Probe do not have the five Price levels. One case range is enough.
+
+## Forward levels
+
+A lever is a changeable input value in the page's equation: one variable of the formula. On Forward the equation is F = S·exp((r−q)T). Spot is held at 100 in every level. Difficulty rises by freeing more of the other levers and by widening their ranges. Case ids use the Price scheme (10k–50k). The ranges live in `FORWARD_CASE` in `src/lib/case-ranges.ts`, and `forwardCase` samples exactly those ranges.
+
+| Level | Case ids | Held | Free, and the case range | Band (half-width) |
+|---|---|---|---|---|
+| 1 | 10k | spot 100, rate 4%, div 1.5% | days 7–90 | 0.03 |
+| 2 | 20k | spot 100, div 1.5% | days 7–120, rate 0–4 | 0.05 |
+| 3 | 30k | spot 100 | days 7–150, rate 0–6, div 0–2 | 0.07 |
+| 4 | 40k | spot 100 | days 7–180, rate 0–8, div 0–3 | 0.09 |
+| 5 | 50k | spot 100 | days 7–180, rate 0–8, div 0–4 | 0.12 |
+
+Open travel stays: spot 20–400, days 1–365, rate 0–10, div 0–8.
 
 ## Done when
 

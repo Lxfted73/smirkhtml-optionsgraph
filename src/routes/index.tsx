@@ -1,12 +1,30 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, Guide, CaseSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
-import { FORWARD_TRAVEL, travelOf } from "@/lib/case-ranges";
-import { FORWARD_WHY } from "@/lib/case-reasons";
+import { CaseMark, CaseSwitch, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { FORWARD_CASE, FORWARD_HELD, forwardRange, type ForwardLeverKey, type PriceLevelId } from "@/lib/case-ranges";
+import { forwardWhy } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { forwardCase } from "@/lib/cases";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/")({ component: ForwardPage });
+
+const LEVELS: PriceLevelId[] = [1, 2, 3, 4, 5];
+
+const TASK: Record<PriceLevelId, string> = {
+  1: "Only days move. Spot, rate, and dividend are held.",
+  2: "Days and rate move. Spot and dividend are held.",
+  3: "Days, rate, and dividend move. Spot is held.",
+  4: "Days, rate, and dividend move, over wider ranges. Spot is held.",
+  5: "Days, rate, and dividend move over their widest case ranges. Spot is held.",
+};
+
+const SWITCHES: { key: ForwardLeverKey; label: string }[] = [
+  { key: "spot", label: "Spot" },
+  { key: "days", label: "Days" },
+  { key: "rate", label: "Rate" },
+  { key: "div", label: "Div" },
+];
 
 function ForwardPage() {
   const model = useDeskModel();
@@ -21,18 +39,37 @@ function ForwardPage() {
   const setDivPct = useDeskStore((s) => s.setDivPct);
   const setDays = useDeskStore((s) => s.setDays);
   const band = forwardCase(caseId);
+  const level = band.level;
   const caseOn = useDeskStore((s) => s.caseOn.forward);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
-  const spotRange = travelOf(FORWARD_TRAVEL.spot, caseOn);
-  const rateRange = travelOf(FORWARD_TRAVEL.rate, caseOn);
-  const divRange = travelOf(FORWARD_TRAVEL.div, caseOn);
-  const daysRange = travelOf(FORWARD_TRAVEL.days, caseOn);
+  const [manual, setManual] = useState<ForwardLeverKey[]>([]);
+
+  // Case on: a lever the case does not free is held. Case off: only what you hold yourself.
+  const heldByCase = (key: ForwardLeverKey) => caseOn && !FORWARD_CASE[level][key];
+  const isHeld = (key: ForwardLeverKey) => (caseOn ? heldByCase(key) : manual.includes(key));
+  const range = (key: ForwardLeverKey) => (heldByCase(key) ? forwardRange(level, key, false) : forwardRange(level, key, caseOn));
+
   useCaseClamp(caseOn, [
-    { value: spot, range: spotRange, set: setSpot },
-    { value: ratePct, range: rateRange, set: setRatePct },
-    { value: divPct, range: divRange, set: setDivPct },
-    { value: days, range: daysRange, set: setDays },
+    { value: spot, range: range("spot"), set: setSpot },
+    { value: ratePct, range: range("rate"), set: setRatePct },
+    { value: divPct, range: range("div"), set: setDivPct },
+    { value: days, range: range("days"), set: setDays },
   ]);
+
+  // Held levers sit at the case constants.
+  useEffect(() => {
+    if (!caseOn) return;
+    setSpot(FORWARD_HELD.spot);
+    if (band.locks.ratePct != null) setRatePct(band.locks.ratePct);
+    if (band.locks.divPct != null) setDivPct(band.locks.divPct);
+  }, [caseOn, caseId, band.locks.ratePct, band.locks.divPct, setSpot, setRatePct, setDivPct]);
+
+  function toggleHold(key: ForwardLeverKey) {
+    if (caseOn) return;
+    setManual((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
+  }
+
+  const why = (key: ForwardLeverKey) => (caseOn ? forwardWhy(level, key) : undefined);
 
   return (
     <PageShell kicker="Where the center sits" title="Forward" formula="F = S · exp((r − q) · T)">
@@ -40,26 +77,59 @@ function ForwardPage() {
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("forward", !caseOn)} />
       </div>
       {caseOn ? (
+        <div className="mb-3 grid grid-cols-5 gap-1">
+          {LEVELS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => reroll(id)}
+              className={
+                "min-h-11 rounded-full border text-sm " +
+                (id === level ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+              }
+            >
+              {id}0k
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <p className="mb-2 text-sm text-muted">Held levers stay where they are while you move the others. Tap one to hold or free it.</p>
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        {SWITCHES.map(({ key, label }) => (
+          <HoldSwitch
+            key={key}
+            label={label}
+            on={isHeld(key)}
+            locked={heldByCase(key)}
+            onToggle={() => toggleHold(key)}
+            onText="Held"
+            offText="Free"
+            lockedText="Held by case"
+            lockedNote={`This case holds ${label.toLowerCase()} at ${key === "spot" ? FORWARD_HELD.spot : key === "rate" ? `${FORWARD_HELD.ratePct}%` : `${FORWARD_HELD.divPct}%`}. Turn Case off to free it.`}
+          />
+        ))}
+      </div>
+      {caseOn ? (
         <CaseMark
           caseId={caseId}
-          onNew={reroll}
-          task="Move the levers until your forward sits in the band."
-          rows={[{ label: "Your forward", yours: model.forward, low: band.low, high: band.high, format: (value) => num(value) }]}
+          onNew={() => reroll(level)}
+          task={TASK[level]}
+          rows={[{ label: "Your forward", yours: model.forward, low: band.low, high: band.high, format: (v) => num(v) }]}
         />
       ) : null}
-      <SliderField label="Spot" definition="spot" reason={caseOn ? FORWARD_WHY.spot : undefined} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} />
-      <SliderField label="Rate" definition="rate" reason={caseOn ? FORWARD_WHY.rate : undefined} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} />
-      <SliderField label="Dividend yield" definition="div" reason={caseOn ? FORWARD_WHY.div : undefined} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} />
-      <SliderField label="Days" definition="days" reason={caseOn ? FORWARD_WHY.days : undefined} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
+      <SliderField label="Spot" definition="spot" reason={why("spot")} value={spot} min={range("spot").min} max={range("spot").max} step={1} display={num(spot, 0)} onChange={setSpot} disabled={isHeld("spot")} />
+      <SliderField label="Rate" definition="rate" reason={why("rate")} value={ratePct} min={range("rate").min} max={range("rate").max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={isHeld("rate")} />
+      <SliderField label="Dividend yield" definition="div" reason={why("div")} value={divPct} min={range("div").min} max={range("div").max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={isHeld("div")} />
+      <SliderField label="Days" definition="days" reason={why("days")} value={days} min={range("days").min} max={range("days").max} step={1} display={`${days}d`} onChange={setDays} disabled={isHeld("days")} />
       <Guide
         purpose={[
-          "This page computes the forward price, F = S·e^{(r−q)T}. That is the price for delivering the stock at expiry that leaves nobody with a free profit, once you count what the rate earns and what dividends pay out.",
-          "It matters because options are priced off the forward, not the spot. The at-the-money strike sits at F, and every other page measures its strikes against it. Here you see what moves F: the rate pushes it up, dividends pull it down, and more days give both more time to work.",
+          "This page computes the forward price, F = S·exp((r−q)T). That is the price for delivering the stock at expiry that leaves nobody with a free profit, once you count what the rate earns and what dividends pay out.",
+          "It matters because options are priced off the forward, not the spot. The at-the-money strike sits at F, and every other page measures its strikes against it. Here you see what moves F: the rate pushes it up, dividends pull it down, and more days give both more time to work. In a case, spot stays held. A harder level frees more of the other levers: days first, then rate, then dividend.",
         ]}
         steps={[
           "The forward is the stock price pulled forward by the rate and pushed back by dividends.",
           "Your number is on the right. The band under it is close enough.",
-          "Move spot first. Rate and dividends matter more when there are more days left.",
+          "Spot is held in the case. Days, rate, and dividends move the forward away from it, and rate and dividends matter more when there are more days left.",
         ]}
         terms={[
           { term: "Forward", def: "F = S·exp((r−q)T). Where the at-the-money strike lives. Not the spot." },

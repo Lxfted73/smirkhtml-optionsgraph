@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { LEVER_DEFINITIONS, type LeverId } from "./lever-definitions.ts";
+import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "./lever-definitions.ts";
 
 const IDS: LeverId[] = ["spot", "strike", "days", "rate", "div", "vol", "slope", "convexity"];
 
@@ -10,7 +10,7 @@ describe("lever definitions", () => {
     assert.deepEqual(Object.keys(LEVER_DEFINITIONS).sort(), [...IDS].sort());
     for (const id of IDS) {
       const d = LEVER_DEFINITIONS[id];
-      for (const field of ["term", "definition", "units", "role"] as const) {
+      for (const field of ["term", "variable", "definition", "units", "role"] as const) {
         assert.ok(d[field].trim().length > 10, `${id}.${field}`);
       }
     }
@@ -43,6 +43,14 @@ describe("lever definitions", () => {
       }
     }
     assert.equal(sliders, 5 + 4 + 3 + 3 + 1);
+  });
+
+  it("defines a lever as a changeable input value in the page's equation", () => {
+    assert.match(LEVER_MEANING, /changeable input value in the page’s equation/);
+    assert.match(LEVER_MEANING, /one variable of the formula/);
+    const ui = readFileSync(new URL("../components/desk-ui.tsx", import.meta.url), "utf8");
+    assert.match(ui, /LEVER_MEANING/);
+    assert.match(ui, /A changeable input value in this page’s equation\. This lever is/);
   });
 
   it("every page's guide has a purpose section", () => {

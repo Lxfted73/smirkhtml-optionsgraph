@@ -1,5 +1,5 @@
 import { deltaStrikes, forwardPrice, quoteAt, smileVol } from "./black76.ts";
-import { DELTA_TRAVEL, FORWARD_TRAVEL, PRICE_CASE, PRICE_HELD, SMILE_TRAVEL, type PriceLeverKey, type Range } from "./case-ranges.ts";
+import { DELTA_TRAVEL, FORWARD_CASE, FORWARD_HELD, FORWARD_TOLERANCE, PRICE_CASE, PRICE_HELD, SMILE_TRAVEL, type PriceLeverKey, type Range } from "./case-ranges.ts";
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -19,19 +19,54 @@ export function rollCase(): number {
   return 1000 + Math.floor(Math.random() * 9000);
 }
 
-export function forwardCase(caseId: number): { target: number; low: number; high: number } {
-  const rand = rng(caseId * 1000 + 1);
-  const t = FORWARD_TRAVEL;
-  const spot = between(rand, t.spot.case.min, t.spot.case.max);
-  const rate = between(rand, t.rate.case.min / 100, t.rate.case.max / 100);
-  const dividend = between(rand, t.div.case.min / 100, t.div.case.max / 100);
-  const days = Math.round(between(rand, t.days.case.min, t.days.case.max));
-  const target = forwardPrice(spot, rate, dividend, days / 365);
-  const tol = Math.max(Math.abs(target) * 0.005, 0.75);
-  return { target, low: target - tol, high: target + tol };
+export type PriceLevel = 1 | 2 | 3 | 4 | 5;
+
+export type ForwardQuiz = {
+  level: PriceLevel;
+  target: number;
+  low: number;
+  high: number;
+  /** Levers the case holds, at these values. Spot is always held. */
+  locks: { spot: number; ratePct?: number; divPct?: number };
+};
+
+export type ForwardInputs = { level: PriceLevel; spot: number; ratePct: number; divPct: number; days: number };
+
+/** Same id scheme as Price: 10k–50k ids are levels 1–5. Older four-digit ids read as level 1. */
+export function forwardLevel(caseId: number): PriceLevel {
+  return priceLevel(caseId);
 }
 
-export type PriceLevel = 1 | 2 | 3 | 4 | 5;
+export function rollForwardCase(level: PriceLevel): number {
+  return level * 10000 + Math.floor(Math.random() * 10000);
+}
+
+function gridPick(rand: () => number, range: Range, step: number): number {
+  const steps = Math.round((range.max - range.min) / step);
+  return Number((range.min + Math.floor(rand() * (steps + 1)) * step).toFixed(2));
+}
+
+/** What the Forward generator draws. Spot is never drawn. Only levers free at this level are. */
+export function forwardInputs(caseId: number): ForwardInputs {
+  const level = forwardLevel(caseId);
+  const rand = rng(caseId * 1000 + 1);
+  const free = FORWARD_CASE[level];
+  const days = gridPick(rand, free.days!, 1);
+  const ratePct = free.rate ? gridPick(rand, free.rate, 0.1) : FORWARD_HELD.ratePct;
+  const divPct = free.div ? gridPick(rand, free.div, 0.1) : FORWARD_HELD.divPct;
+  return { level, spot: FORWARD_HELD.spot, ratePct, divPct, days };
+}
+
+export function forwardCase(caseId: number): ForwardQuiz {
+  const input = forwardInputs(caseId);
+  const level = input.level;
+  const target = forwardPrice(input.spot, input.ratePct / 100, input.divPct / 100, input.days / 365);
+  const tol = FORWARD_TOLERANCE[level];
+  const locks: ForwardQuiz["locks"] = { spot: FORWARD_HELD.spot };
+  if (!FORWARD_CASE[level].rate) locks.ratePct = FORWARD_HELD.ratePct;
+  if (!FORWARD_CASE[level].div) locks.divPct = FORWARD_HELD.divPct;
+  return { level, target, low: target - tol, high: target + tol, locks };
+}
 
 export type PriceQuiz = {
   level: PriceLevel;

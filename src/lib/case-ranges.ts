@@ -51,12 +51,37 @@ export function priceRange(level: PriceLevelId, lever: PriceLeverKey, caseOn: bo
   return PRICE_CASE[level][lever] ?? PRICE_OPEN[lever];
 }
 
-export const FORWARD_TRAVEL = {
-  spot: { open: r(20, 400), case: r(50, 200) },
-  rate: { open: r(0, 10), case: r(0, 8) },
-  div: { open: r(0, 8), case: r(0, 4) },
-  days: { open: r(1, 365), case: r(7, 180) },
-} satisfies Record<string, Travel>;
+/**
+ * Forward, five levels. Spot is held in every level. Difficulty goes up by freeing more of the
+ * other levers in F = S·exp((r−q)T) and by widening their ranges.
+ * A lever that is missing from FORWARD_CASE[level] is held at FORWARD_HELD.
+ */
+export type ForwardLeverKey = "spot" | "days" | "rate" | "div";
+
+export const FORWARD_OPEN: Record<ForwardLeverKey, Range> = {
+  spot: r(20, 400),
+  days: r(1, 365),
+  rate: r(0, 10),
+  div: r(0, 8),
+};
+
+export const FORWARD_HELD = { spot: 100, ratePct: 4, divPct: 1.5 } as const;
+
+export const FORWARD_CASE: Record<PriceLevelId, Partial<Record<ForwardLeverKey, Range>>> = {
+  1: { days: r(7, 90) },
+  2: { days: r(7, 120), rate: r(0, 4) },
+  3: { days: r(7, 150), rate: r(0, 6), div: r(0, 2) },
+  4: { days: r(7, 180), rate: r(0, 8), div: r(0, 3) },
+  5: { days: r(7, 180), rate: r(0, 8), div: r(0, 4) },
+};
+
+/** Half-width of the band around the forward target, in dollars on a stock held at 100. */
+export const FORWARD_TOLERANCE: Record<PriceLevelId, number> = { 1: 0.03, 2: 0.05, 3: 0.07, 4: 0.09, 5: 0.12 };
+
+export function forwardRange(level: PriceLevelId, lever: ForwardLeverKey, caseOn: boolean): Range {
+  if (!caseOn) return FORWARD_OPEN[lever];
+  return FORWARD_CASE[level][lever] ?? FORWARD_OPEN[lever];
+}
 
 export const DELTA_TRAVEL = {
   days: { open: r(1, 365), case: r(14, 160) },

@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { deltaStrikes, discount, forwardPrice, quoteAt, smileVol } from "@/lib/black76";
 import { useDeskStore } from "@/lib/desk-store";
-import { LEVER_DEFINITIONS, type LeverId } from "@/lib/lever-definitions";
+import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
 
 const PRESETS = [
   { id: "flat", name: "Flat", slope: 0, convexity: 0 },
@@ -286,6 +286,12 @@ function LeverDefinitionNote({ id, label }: { id: LeverId; label: string }) {
           <dd className="text-muted">{def.definition}</dd>
         </div>
         <div>
+          <dt className="text-xs tracking-[0.16em] text-brass uppercase">Lever</dt>
+          <dd className="text-muted">
+            A changeable input value in this page’s equation. This lever is {def.variable}
+          </dd>
+        </div>
+        <div>
           <dt className="text-xs tracking-[0.16em] text-brass uppercase">Units</dt>
           <dd className="text-muted">{def.units}</dd>
         </div>
@@ -416,6 +422,9 @@ export function Guide({
           {paragraph}
         </p>
       ))}
+      <p className="mt-2 text-sm text-fg">
+        {LEVER_MEANING} Tap Definition under a slider to see which variable it is and where it enters.
+      </p>
       <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Reading the screen</h3>
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
         {steps.map((step) => (
