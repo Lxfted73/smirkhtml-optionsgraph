@@ -334,7 +334,7 @@ function CaseNumberEntry({ onEnter }: { onEnter: (caseNumber: number) => void })
     onEnter(parsed);
   }
   return (
-    <form onSubmit={submit} className="mt-3" aria-label="Enter a case number">
+    <form onSubmit={submit} className="mt-3" aria-label="Go to a case">
       <div className="flex items-center gap-2">
         <input
           value={text}

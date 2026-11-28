@@ -1,12 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  deltaCase,
   forwardCase,
   forwardInputs,
   priceCase,
   priceInputs,
-  smileCase,
 } from "./cases.ts";
 import { forwardWhy } from "./case-reasons.ts";
 import { sigmaFrom } from "./cases.ts";
