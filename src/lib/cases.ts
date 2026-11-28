@@ -29,10 +29,6 @@ function rng(seed: number): () => number {
   };
 }
 
-function between(rand: () => number, low: number, high: number): number {
-  return low + rand() * (high - low);
-}
-
 export type PriceLevel = 1 | 2 | 3 | 4 | 5;
 
 export type ForwardQuiz = {

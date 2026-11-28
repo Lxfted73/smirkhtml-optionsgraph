@@ -14,7 +14,6 @@ import {
 } from "@/components/desk-ui";
 import {
   DELTA_CASE,
-  DELTA_HELD,
   deltaRange,
   type DeltaLeverKey,
   type PriceLevelId,

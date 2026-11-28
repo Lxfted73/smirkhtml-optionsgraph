@@ -118,3 +118,55 @@ export function deltaStrikes(
     callStrike: strikeForForwardDelta(delta, "call", forward, time, atm, slope, convexity),
   };
 }
+
+export function normPdf(x: number): number {
+  return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+}
+
+export type Greeks = {
+  /** Call and put delta with respect to spot: exp(−qT)·N(d1) and exp(−qT)·(N(d1) − 1). */
+  callDelta: number;
+  putDelta: number;
+  /** Second derivative with respect to spot. Same for the call and the put. */
+  gamma: number;
+  /** Price change for a 1 vol point (0.01) rise in σ. Same for the call and the put. */
+  vega: number;
+  /** Price change per calendar day, spot and the rest held. */
+  callTheta: number;
+  putTheta: number;
+  /** Price change for a 1 percentage point (0.01) rise in r, spot and q held. */
+  callRho: number;
+  putRho: number;
+};
+
+/**
+ * Black-76 Greeks at one strike, written against spot S with F = S·exp((r−q)T). Vol is the vol at
+ * that strike and is held fixed while each Greek is taken (sticky strike), so none of these include
+ * the smile moving. Scaled for reading: vega per vol point, theta per day, rho per 1%.
+ */
+export function greeksAt(
+  spot: number,
+  strike: number,
+  time: number,
+  rate: number,
+  dividend: number,
+  vol: number,
+): Greeks {
+  const forward = forwardPrice(spot, rate, dividend, time);
+  const { d1, d2 } = d1d2(forward, strike, time, vol);
+  const df = discount(rate, time);
+  const carry = Math.exp(-dividend * time);
+  const pdf = normPdf(d1);
+  const root = Math.sqrt(time);
+  const decay = -(spot * carry * pdf * vol) / (2 * root);
+  return {
+    callDelta: carry * normCdf(d1),
+    putDelta: carry * (normCdf(d1) - 1),
+    gamma: (carry * pdf) / (spot * vol * root),
+    vega: (spot * carry * pdf * root) / 100,
+    callTheta: (decay - rate * strike * df * normCdf(d2) + dividend * spot * carry * normCdf(d1)) / 365,
+    putTheta: (decay + rate * strike * df * normCdf(-d2) - dividend * spot * carry * normCdf(-d1)) / 365,
+    callRho: (strike * time * df * normCdf(d2)) / 100,
+    putRho: (-strike * time * df * normCdf(-d2)) / 100,
+  };
+}

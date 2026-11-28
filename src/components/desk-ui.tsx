@@ -11,7 +11,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { deltaStrikes, discount, forwardPrice, quoteAt, smileVol } from "@/lib/black76";
+import { deltaStrikes, discount, forwardPrice, greeksAt, quoteAt, smileVol } from "@/lib/black76";
+import { READOUTS, READOUT_GROUPS, type ReadoutId } from "@/lib/readouts";
 import { describeCase, parseCaseNumber } from "@/lib/case-number";
 import { useDeskStore } from "@/lib/desk-store";
 import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
@@ -64,6 +65,7 @@ export function useDeskModel() {
     const probeK = Math.log(probeStrike / forward);
     const probeVol = smileVol(probeK, atm, slope, convexity);
     const probe = quoteAt(forward, probeStrike, time, rate, dividend, probeVol);
+    const greeks = greeksAt(spot, probeStrike, time, rate, dividend, probeVol);
     const parityRight = df * (forward - probeStrike);
     const parityLeft = probe.call - probe.put;
     const marks = deltaStrikes(forward, time, atm, slope, convexity, 0.25);
@@ -92,6 +94,8 @@ export function useDeskModel() {
       probeStrike,
       probeK,
       probe,
+      greeks,
+      time,
       parityLeft,
       parityRight,
       marks,
@@ -560,6 +564,56 @@ function EquationBlock({ equations }: { equations: PageEquations }) {
  * Phone: the chart takes ~38svh (the small viewport, so it never grows when Safari's toolbar hides)
  * and is pinned under the nav by ChartDock. Desktop and tablet: the same fixed 14rem as before.
  */
+/**
+ * Every Probe number, grouped, each row opening to its definition. One line per value so it stays
+ * readable on a phone under the pinned chart. values holds the text to show for each readout.
+ */
+export function ReadoutPanel({ values }: { values: Record<ReadoutId, { label?: string; text: string }[]> }) {
+  return (
+    <div data-testid="readouts" className="mt-4 space-y-5">
+      {READOUT_GROUPS.map((group) => (
+        <section key={group.title}>
+          <h3 className="text-xs tracking-[0.16em] text-brass uppercase">{group.title}</h3>
+          <div className="mt-2 divide-y divide-line border-y border-line">
+            {group.ids.map((id) => {
+              const def = READOUTS[id];
+              return (
+                <details key={id} data-testid={`readout-${id}`} className="group py-1">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+                    <span className="text-sm text-fg">
+                      {def.term} <span className="font-serif text-muted">{def.symbol}</span>
+                    </span>
+                    <span className="text-right font-serif text-base text-fg tabular-nums">
+                      {values[id].map((v, i) => (
+                        <span key={i} className="ml-3 whitespace-nowrap">
+                          {v.label ? <span className="mr-1 font-sans text-xs text-muted">{v.label}</span> : null}
+                          {v.text}
+                        </span>
+                      ))}
+                    </span>
+                  </summary>
+                  <div className="pb-3 text-sm">
+                    <p className="text-fg">{def.definition}</p>
+                    <p className="mt-1 text-muted">
+                      <span className="text-fg">Formula:</span> {def.formula}
+                    </p>
+                    <p className="mt-1 text-muted">
+                      <span className="text-fg">Units:</span> {def.units}
+                    </p>
+                    <p className="mt-1 text-muted">
+                      <span className="text-fg">Why it matters:</span> {def.why}
+                    </p>
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function ChartFrame({ children }: { children: ReactNode }) {
   return (
     <div className="h-[38svh] max-h-[26rem] min-h-44 w-full md:h-56 md:max-h-none md:min-h-0">

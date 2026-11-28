@@ -5,6 +5,7 @@
  * equation, the slider definition and the case sentences cannot disagree.
  */
 import { LEVER_DEFINITIONS, type LeverId } from "./lever-definitions.ts";
+import { READOUTS, type ReadoutId } from "./readouts.ts";
 
 export type SymbolDefinition = {
   symbol: string;
@@ -21,7 +22,51 @@ function fromLever(symbol: string, lever: LeverId, meaning?: string): SymbolDefi
   return { symbol, lever, meaning: meaning ?? def.definition, units: def.units };
 }
 
+function fromReadout(symbol: string, id: ReadoutId, meaning?: string): SymbolDefinition {
+  const def = READOUTS[id];
+  return { symbol, meaning: meaning ?? def.definition, units: def.units };
+}
+
 export const SYMBOLS: Record<string, SymbolDefinition> = {
+  ΔSc: fromReadout(
+    "ΔSc",
+    "delta",
+    "Call delta with respect to spot: how much the call price moves for a $1 move in S.",
+  ),
+  ΔSp: fromReadout(
+    "ΔSp",
+    "delta",
+    "Put delta with respect to spot: how much the put price moves for a $1 move in S.",
+  ),
+  Γ: fromReadout("Γ", "gamma"),
+  ν: fromReadout("ν", "vega"),
+  Θc: fromReadout(
+    "Θc",
+    "theta",
+    "Call theta: how much the call price changes in one calendar day, spot, vol and rates held still.",
+  ),
+  Θp: fromReadout(
+    "Θp",
+    "theta",
+    "Put theta: how much the put price changes in one calendar day, spot, vol and rates held still.",
+  ),
+  ρc: fromReadout(
+    "ρc",
+    "rho",
+    "Call rho: how much the call price moves when r rises by one percentage point.",
+  ),
+  ρp: fromReadout(
+    "ρp",
+    "rho",
+    "Put rho: how much the put price moves when r rises by one percentage point.",
+  ),
+  φ: {
+    symbol: "φ(·)",
+    meaning:
+      "The standard normal density: the height of the bell curve at the number inside, φ(x) = exp(−x²/2) / √(2π).",
+    units: "A density. About 0.399 at zero.",
+  },
+  π: { symbol: "π", meaning: "The circle constant, about 3.14159.", units: "No units." },
   S: fromLever("S", "spot"),
   T: fromLever("T", "days"),
   r: fromLever("r", "rate"),
@@ -36,17 +81,20 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   },
   F: {
     symbol: "F",
-    meaning: "The forward price: the price for delivery at expiry that leaves nobody a free profit. F = S·exp((r−q)T).",
+    meaning:
+      "The forward price: the price for delivery at expiry that leaves nobody a free profit. F = S·exp((r−q)T).",
     units: "Dollars per share.",
   },
   σ: {
     symbol: "σ",
-    meaning: "Annualized implied volatility used at the strike K, also written σ(K). At the money it is σATM.",
+    meaning:
+      "Annualized implied volatility used at the strike K, also written σ(K). At the money it is σATM.",
     units: "A decimal per year. 0.22 is 22%.",
   },
   k: {
     symbol: "k",
-    meaning: "Log-moneyness: how far the strike is from the forward, in log terms. Zero at the forward, negative below it.",
+    meaning:
+      "Log-moneyness: how far the strike is from the forward, in log terms. Zero at the forward, negative below it.",
     units: "No units.",
   },
   DF: {
@@ -56,7 +104,8 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   },
   d1: {
     symbol: "d1",
-    meaning: "How far the forward sits above the strike, in volatility units over the life of the option, plus half the variance.",
+    meaning:
+      "How far the forward sits above the strike, in volatility units over the life of the option, plus half the variance.",
     units: "No units. A count of standard deviations.",
   },
   d2: {
@@ -66,7 +115,8 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   },
   N: {
     symbol: "N(·)",
-    meaning: "The standard normal cumulative distribution function: the chance that a standard normal draw is below the number inside.",
+    meaning:
+      "The standard normal cumulative distribution function: the chance that a standard normal draw is below the number inside.",
     units: "A probability, between 0 and 1.",
   },
   exp: {
@@ -91,12 +141,14 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   },
   Δc: {
     symbol: "Δc",
-    meaning: "Forward call delta: how much the call price moves for a small move in the forward, per dollar.",
+    meaning:
+      "Forward call delta: how much the call price moves for a small move in the forward, per dollar.",
     units: "A number between 0 and 1.",
   },
   Δp: {
     symbol: "Δp",
-    meaning: "Forward put delta: how much the put price moves for a small move in the forward, per dollar.",
+    meaning:
+      "Forward put delta: how much the put price moves for a small move in the forward, per dollar.",
     units: "A number between −1 and 0.",
   },
 };
@@ -157,17 +209,64 @@ export const PAGE_EQUATIONS = {
   probe: {
     equations: [
       { label: "Put-call parity", formula: "C − P = DF·(F − K)" },
+      F_EQ,
       DF_EQ,
       D1_EQ,
       D2_EQ,
+      { label: "Call", formula: "C = DF·[F·N(d1) − K·N(d2)]" },
+      { label: "Put", formula: "P = DF·[K·N(−d2) − F·N(−d1)]" },
+      { label: "Normal density", formula: "φ(d1) = exp(−d1²/2) / √(2π)" },
+      { label: "Delta, call (spot)", formula: "ΔSc = exp(−qT)·N(d1)" },
+      { label: "Delta, put (spot)", formula: "ΔSp = exp(−qT)·[N(d1) − 1]" },
+      { label: "Gamma (call and put)", formula: "Γ = exp(−qT)·φ(d1) / (S·σ·√T)" },
+      { label: "Vega per vol point (call and put)", formula: "ν = S·exp(−qT)·φ(d1)·√T / 100" },
+      {
+        label: "Theta per day, call",
+        formula: "Θc = [−S·exp(−qT)·φ(d1)·σ / (2√T) − r·K·DF·N(d2) + q·S·exp(−qT)·N(d1)] / 365",
+      },
+      {
+        label: "Theta per day, put",
+        formula: "Θp = [−S·exp(−qT)·φ(d1)·σ / (2√T) + r·K·DF·N(−d2) − q·S·exp(−qT)·N(−d1)] / 365",
+      },
+      { label: "Rho per 1%, call", formula: "ρc = K·T·DF·N(d2) / 100" },
+      { label: "Rho per 1%, put", formula: "ρp = −K·T·DF·N(−d2) / 100" },
     ],
-    where: ["C", "P", "DF", "F", "K", "r", "T", "σ", "d1", "d2", "exp", "ln"],
+    where: [
+      "C",
+      "P",
+      "DF",
+      "F",
+      "S",
+      "K",
+      "r",
+      "q",
+      "T",
+      "σ",
+      "d1",
+      "d2",
+      "N",
+      "φ",
+      "π",
+      "ΔSc",
+      "ΔSp",
+      "Γ",
+      "ν",
+      "Θc",
+      "Θp",
+      "ρc",
+      "ρp",
+      "exp",
+      "ln",
+    ],
   },
 } satisfies Record<string, PageEquations>;
 
 /** Every symbol token in a formula. Function names are tokens too. */
 export function symbolsIn(formula: string): string[] {
   const found = new Set<string>();
-  for (const m of formula.matchAll(/σATM|Δc|Δp|exp|ln|DF|d1|d2|N|[A-Za-zαβσ]/g)) found.add(m[0]);
+  for (const m of formula.matchAll(
+    /σATM|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
+  ))
+    found.add(m[0]);
   return [...found];
 }

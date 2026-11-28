@@ -4,12 +4,15 @@ import {
   Guide,
   CaseSwitch,
   PageShell,
+  ReadoutPanel,
   SliderField,
   SmileChart,
   num,
   pct,
   useDeskModel,
 } from "@/components/desk-ui";
+import { normCdf } from "@/lib/black76";
+import type { ReadoutId } from "@/lib/readouts";
 import { PROBE_TRAVEL, travelOf } from "@/lib/case-ranges";
 import { PROBE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
@@ -27,6 +30,34 @@ function ProbePage() {
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
   const strikeRange = travelOf(PROBE_TRAVEL.strike, caseOn);
   useCaseClamp(caseOn, [{ value: probePct, range: strikeRange, set: setProbePct }]);
+
+  const p = model.probe;
+  const g = model.greeks;
+  const one = (text: string) => [{ text }];
+  const both = (call: string, put: string) => [
+    { label: "Call", text: call },
+    { label: "Put", text: put },
+  ];
+  const readouts: Record<ReadoutId, { label?: string; text: string }[]> = {
+    call: one(num(p.call, 3)),
+    put: one(num(p.put, 3)),
+    parity: one(num(model.parityLeft - model.parityRight, 4)),
+    delta: both(num(g.callDelta, 3), num(g.putDelta, 3)),
+    gamma: one(num(g.gamma, 4)),
+    vega: one(num(g.vega, 3)),
+    theta: both(num(g.callTheta, 3), num(g.putTheta, 3)),
+    rho: both(num(g.callRho, 3), num(g.putRho, 3)),
+    d1: one(num(p.d1, 3)),
+    d2: one(num(p.d2, 3)),
+    nd1: one(num(normCdf(p.d1), 3)),
+    nd2: one(num(normCdf(p.d2), 3)),
+    forward: one(num(model.forward)),
+    kOverF: one(`${num(model.probeStrike / model.forward, 3)} (${probePct.toFixed(1)}%)`),
+    logK: one(num(model.probeK, 3)),
+    iv: one(pct(p.vol)),
+    time: one(`${num(model.time, 3)} y (${num(model.time * 365, 0)}d)`),
+    df: one(num(model.df, 4)),
+  };
 
   return (
     <PageShell kicker="One strike" title="Probe" formula="C − P = e^(−rT) · (F − K)">
@@ -52,29 +83,16 @@ function ProbePage() {
           K {num(model.probeStrike)} · ln(K/F) {num(model.probeK, 3)} · K/S{" "}
           {num(model.probeStrike / spot, 3)}
         </p>
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4">
-          <Cell k="σ(K)" v={pct(model.probe.vol)} />
-          <Cell k="d1" v={num(model.probe.d1, 3)} />
-          <Cell k="d2" v={num(model.probe.d2, 3)} />
-          <Cell k="Call" v={num(model.probe.call, 3)} />
-          <Cell k="Put" v={num(model.probe.put, 3)} />
-          <Cell k="C − P" v={num(model.parityLeft, 3)} />
-          <Cell k="DF·(F−K)" v={num(model.parityRight, 3)} />
-          <Cell k="Parity gap" v={num(model.parityLeft - model.parityRight, 4)} />
-          <Cell k="Spot call Δ" v={num(model.probe.spotCallDelta, 3)} />
-          <Cell k="Spot put Δ" v={num(model.probe.spotPutDelta, 3)} />
-          <Cell k="Fwd call Δ" v={num(model.probe.forwardCallDelta, 3)} />
-          <Cell k="Fwd put Δ" v={num(model.probe.forwardPutDelta, 3)} />
-        </dl>
+        <ReadoutPanel values={readouts} />
       </div>
       <Guide
         purpose={[
-          "This page opens the formula at one strike. It shows every piece Black-76 uses to price that strike: its vol σ(K), d1, d2, the call and put prices, and the deltas.",
+          "This page opens the formula at one strike. It shows every piece Black-76 uses to price that strike: its vol σ(K), d1, d2, the call and put prices, and the Greeks (delta, gamma, vega, theta, rho), each of which says how that price will change when one input moves.",
           "It matters because you can watch the parts of a price, and check put-call parity, C − P = DF·(F − K). Parity must hold whatever the smile looks like, so a gap means the call and put are using different forwards. Moving the strike shows how far from the forward you are in volatility units, and how the smile changes the vol you pay.",
         ]}
         steps={[
           "The horizontal axis is the strike, in dollars. The vertical axis is implied volatility. The gold curve is the smile. The dashed line is the forward.",
-          "The vertical gold line is the strike you picked. Where it crosses the curve is σ(K), the vol Black-76 uses for that strike. The numbers below are the prices and deltas at that strike.",
+          "The vertical gold line is the strike you picked. Where it crosses the curve is σ(K), the vol Black-76 uses for that strike. The panel below lists the price, the Greeks, the pieces inside the formula, and where the strike sits. Tap a row to open its definition, formula, units, and why it matters.",
           "Slide the strike left and it moves toward the downside, where skew makes the vol higher. 100% is at the money.",
           "d1 and d2 say how far the strike sits from the forward, in volatility units. C−P and DF·(F−K) are the two sides of put-call parity. The gap should stay at zero. Parity does not care what the smile looks like.",
         ]}
@@ -84,6 +102,10 @@ function ProbePage() {
             def: "d1 = [ln(F/K) + ½σ²T] / (σ√T), and d2 = d1 − σ√T. A larger d1 means the call is further in the money.",
           },
           { term: "Discount", def: "DF = exp(−rT). One dollar paid at expiry is worth DF today." },
+          {
+            term: "Greeks",
+            def: "Delta, gamma, theta and rho are written against spot S, with the vol at this strike held fixed while each is taken (sticky strike). Vega is per vol point, theta per calendar day, rho per 1% of rate. The unit tests check each against a finite difference of the price.",
+          },
           {
             term: "Parity",
             def: "C − P = DF·(F − K). If the gap is not zero, the two prices are not using the same forward.",
@@ -96,14 +118,5 @@ function ProbePage() {
         equations={PAGE_EQUATIONS.probe}
       />
     </PageShell>
-  );
-}
-
-function Cell({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="border-b border-line pb-2">
-      <dt className="text-xs text-muted">{k}</dt>
-      <dd className="font-serif text-2xl tabular-nums text-fg">{v}</dd>
-    </div>
   );
 }
