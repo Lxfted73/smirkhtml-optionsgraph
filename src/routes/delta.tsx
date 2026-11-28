@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, DeltaChart, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, DeltaChart, Guide, CaseSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
 import { DELTA_TRAVEL, travelOf } from "@/lib/case-ranges";
 import { DELTA_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
@@ -34,7 +34,7 @@ function DeltaPage() {
   return (
     <PageShell kicker="How far the strike sits" title="Delta" formula="Call Δ = N(d1) · Put Δ = −N(−d1)">
       <div className="mb-3">
-        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("delta", !caseOn)} />
+        <CaseSwitch on={caseOn} onToggle={() => setCaseOn("delta", !caseOn)} />
       </div>
       {caseOn ? (
         <CaseMark

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, Guide, HoldSwitch, PageShell, PresetRow, SliderField, SmileChart, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, Guide, CaseSwitch, PageShell, PresetRow, SliderField, SmileChart, pct, useDeskModel } from "@/components/desk-ui";
 import { SMILE_TRAVEL, clampToRange, travelOf } from "@/lib/case-ranges";
 import { SMILE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
@@ -36,7 +36,7 @@ function SmilePage() {
   return (
     <PageShell kicker="The shape" title="Implied vol" formula="σ(k) = σATM + α·k + β·k²">
       <div className="mb-3">
-        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("smile", !caseOn)} />
+        <CaseSwitch on={caseOn} onToggle={() => setCaseOn("smile", !caseOn)} />
       </div>
       {caseOn ? (
         <CaseMark

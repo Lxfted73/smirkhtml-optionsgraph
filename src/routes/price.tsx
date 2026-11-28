@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, Guide, HoldSwitch, PageShell, PriceChart, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, CaseSwitch, Guide, HoldSwitch, PageShell, PriceChart, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
 import { priceCase, priceLevel, type PriceLevel } from "@/lib/cases";
 import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
 import { priceRange } from "@/lib/case-ranges";
@@ -130,7 +130,7 @@ function PricePage() {
   return (
     <PageShell kicker="What the option costs" title="Price" formula="C = e^(−rT) [F N(d1) − K N(d2)]">
       <div className="mb-3">
-        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={toggleCase} />
+        <CaseSwitch on={caseOn} onToggle={toggleCase} />
       </div>
       <div className="mb-3 grid grid-cols-5 gap-1">
         {LEVELS.map((item) => {
@@ -150,11 +150,12 @@ function PricePage() {
           );
         })}
       </div>
+      <p className="mb-2 text-sm text-muted">Held levers stay where they are while you move the others. Tap one to hold or free it.</p>
       <div className="mb-3 grid grid-cols-2 gap-2">
-        <HoldSwitch label="Spot" on={held.spot} locked={caseOn && levelHolds.includes("spot")} onToggle={() => toggleHold("spot")} />
-        <HoldSwitch label="Days" on={held.days} locked={caseOn && levelHolds.includes("days")} onToggle={() => toggleHold("days")} />
-        <HoldSwitch label="Rate" on={held.rate} locked={caseOn && levelHolds.includes("rate")} onToggle={() => toggleHold("rate")} />
-        <HoldSwitch label="Div" on={held.div} locked={caseOn && levelHolds.includes("div")} onToggle={() => toggleHold("div")} />
+        <HoldSwitch label="Spot" on={held.spot} locked={caseOn && levelHolds.includes("spot")} onToggle={() => toggleHold("spot")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds spot at its value. Turn Case off to free it." />
+        <HoldSwitch label="Days" on={held.days} locked={caseOn && levelHolds.includes("days")} onToggle={() => toggleHold("days")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds days at its value. Turn Case off to free it." />
+        <HoldSwitch label="Rate" on={held.rate} locked={caseOn && levelHolds.includes("rate")} onToggle={() => toggleHold("rate")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds rate at its value. Turn Case off to free it." />
+        <HoldSwitch label="Div" on={held.div} locked={caseOn && levelHolds.includes("div")} onToggle={() => toggleHold("div")} onText="Held" offText="Free" lockedText="Held by case" lockedNote="This case holds div at its value. Turn Case off to free it." />
       </div>
       <div className="mb-3 grid grid-cols-2 gap-2">
         <Choice on={tale === "mill"} onClick={() => setTale("mill")} label="Feed mill" />

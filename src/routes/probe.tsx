@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { Guide, CaseSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
 import { PROBE_TRAVEL, travelOf } from "@/lib/case-ranges";
 import { PROBE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
@@ -20,7 +20,7 @@ function ProbePage() {
   return (
     <PageShell kicker="One strike" title="Probe" formula="C − P = e^(−rT) · (F − K)">
       <div className="mb-3">
-        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("probe", !caseOn)} />
+        <CaseSwitch on={caseOn} onToggle={() => setCaseOn("probe", !caseOn)} />
       </div>
       <SliderField
         label="Strike, percent of forward"

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, Guide, CaseSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
 import { FORWARD_TRAVEL, travelOf } from "@/lib/case-ranges";
 import { FORWARD_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
@@ -37,7 +37,7 @@ function ForwardPage() {
   return (
     <PageShell kicker="Where the center sits" title="Forward" formula="F = S · exp((r − q) · T)">
       <div className="mb-3">
-        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("forward", !caseOn)} />
+        <CaseSwitch on={caseOn} onToggle={() => setCaseOn("forward", !caseOn)} />
       </div>
       {caseOn ? (
         <CaseMark
