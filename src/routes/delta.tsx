@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, DeltaChart, Guide, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, DeltaChart, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { DELTA_TRAVEL, travelOf } from "@/lib/case-ranges";
+import { DELTA_WHY } from "@/lib/case-reasons";
+import { useCaseClamp } from "@/lib/use-case-clamp";
 import { deltaCase } from "@/lib/cases";
 import { useDeskStore } from "@/lib/desk-store";
 
@@ -16,32 +19,47 @@ function DeltaPage() {
   const caseId = useDeskStore((s) => s.deltaCase);
   const reroll = useDeskStore((s) => s.rerollDelta);
   const band = deltaCase(caseId);
+  const caseOn = useDeskStore((s) => s.caseOn.delta);
+  const setCaseOn = useDeskStore((s) => s.setCaseOn);
+  const daysRange = travelOf(DELTA_TRAVEL.days, caseOn);
+  const volRange = travelOf(DELTA_TRAVEL.vol, caseOn);
+  const slopeRange = travelOf(DELTA_TRAVEL.slope, caseOn);
+  useCaseClamp(caseOn, [
+    { value: days, range: daysRange, set: setDays },
+    { value: atmPct, range: volRange, set: setAtmPct },
+    { value: slope, range: slopeRange, set: setSlope },
+  ]);
   const moneyness = model.marks.putStrike / model.forward;
 
   return (
     <PageShell kicker="How far the strike sits" title="Delta" formula="Call Δ = N(d1) · Put Δ = −N(−d1)">
-      <CaseMark
-        caseId={caseId}
-        onNew={reroll}
-        task="Put the 25-delta put on the band. The number is the strike divided by the forward."
-        rows={[
-          {
-            label: "25Δ put",
-            yours: moneyness,
-            low: band.low,
-            high: band.high,
-            format: (value) => pct(value, 1),
-          },
-        ]}
-      />
+      <div className="mb-3">
+        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("delta", !caseOn)} />
+      </div>
+      {caseOn ? (
+        <CaseMark
+          caseId={caseId}
+          onNew={reroll}
+          task="Put the 25-delta put on the band. The number is the strike divided by the forward."
+          rows={[
+            {
+              label: "25Δ put",
+              yours: moneyness,
+              low: band.low,
+              high: band.high,
+              format: (value) => pct(value, 1),
+            },
+          ]}
+        />
+      ) : null}
       <DeltaChart />
       <p className="mt-2 text-sm text-muted">
         25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
       </p>
       <div className="mt-2">
-        <SliderField label="Days" hint="Shorter expiry steepens delta." value={days} min={1} max={365} step={1} display={`${days}d`} onChange={setDays} />
-        <SliderField label="ATM vol" value={atmPct} min={5} max={80} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Slope α" hint="Skew moves the 25Δ strikes." value={slope} min={-1.2} max={0.6} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
+        <SliderField label="Days" reason={caseOn ? DELTA_WHY.days : undefined} hint="Shorter expiry steepens delta." value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
+        <SliderField label="ATM vol" reason={caseOn ? DELTA_WHY.vol : undefined} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
+        <SliderField label="Slope α" reason={caseOn ? DELTA_WHY.slope : undefined} hint="Skew moves the 25Δ strikes." value={slope} min={slopeRange.min} max={slopeRange.max} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
       </div>
       <Guide
         steps={[
