@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, Guide, PageShell, PresetRow, SliderField, SmileChart, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, Guide, HoldSwitch, PageShell, PresetRow, SliderField, SmileChart, pct, useDeskModel } from "@/components/desk-ui";
+import { SMILE_TRAVEL, clampToRange, travelOf } from "@/lib/case-ranges";
+import { SMILE_WHY } from "@/lib/case-reasons";
+import { useCaseClamp } from "@/lib/use-case-clamp";
 import { smileCase, smileNow } from "@/lib/cases";
 import { useDeskStore } from "@/lib/desk-store";
 
@@ -17,28 +20,46 @@ function SmilePage() {
   const setConvexity = useDeskStore((s) => s.setConvexity);
   const target = smileCase(caseId);
   const now = smileNow(atmPct, slope, convexity);
+  const caseOn = useDeskStore((s) => s.caseOn.smile);
+  const setCaseOn = useDeskStore((s) => s.setCaseOn);
+  const volRange = travelOf(SMILE_TRAVEL.vol, caseOn);
+  const slopeRange = travelOf(SMILE_TRAVEL.slope, caseOn);
+  const convexityRange = travelOf(SMILE_TRAVEL.convexity, caseOn);
+  useCaseClamp(caseOn, [
+    { value: atmPct, range: volRange, set: setAtmPct },
+    { value: slope, range: slopeRange, set: setSlope },
+    { value: convexity, range: convexityRange, set: setConvexity },
+  ]);
+  const presetFits = (preset: { slope: number; convexity: number }) =>
+    clampToRange(preset.slope, slopeRange) === preset.slope && clampToRange(preset.convexity, convexityRange) === preset.convexity;
 
   return (
     <PageShell kicker="The shape" title="Implied vol" formula="σ(k) = σATM + α·k + β·k²">
-      <CaseMark
-        caseId={caseId}
-        onNew={reroll}
-        task="Match the level, the 90% skew, and the 25-delta gap. Read at 30 days, so days do not count."
-        rows={[
-          { label: "ATM vol", yours: now.atm, low: target.atm.low, high: target.atm.high, format: pct },
-          { label: "90% skew", yours: now.skew90, low: target.skew90.low, high: target.skew90.high, format: pct },
-          { label: "25Δ gap", yours: now.rr, low: target.rr.low, high: target.rr.high, format: pct },
-        ]}
-      />
+      <div className="mb-3">
+        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("smile", !caseOn)} />
+      </div>
+      {caseOn ? (
+        <CaseMark
+          caseId={caseId}
+          onNew={reroll}
+          task="Match the level, the 90% skew, and the 25-delta gap. Read at 30 days, so days do not count."
+          rows={[
+            { label: "ATM vol", yours: now.atm, low: target.atm.low, high: target.atm.high, format: pct },
+            { label: "90% skew", yours: now.skew90, low: target.skew90.low, high: target.skew90.high, format: pct },
+            { label: "25Δ gap", yours: now.rr, low: target.rr.low, high: target.rr.high, format: pct },
+          ]}
+        />
+      ) : null}
       <SmileChart />
       <p className="mt-2 text-sm text-muted">
         Live, at your days: 90% skew {pct(model.skew90)} · 25Δ gap {pct(model.riskReversal)}
       </p>
       <div className="mt-2">
-        <PresetRow />
-        <SliderField label="ATM vol" value={atmPct} min={5} max={80} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Slope α" hint="Negative lifts the put wing." value={slope} min={-1.2} max={0.6} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
-        <SliderField label="Convexity β" hint="Positive lifts both wings." value={convexity} min={0} max={8} step={0.05} display={convexity.toFixed(2)} onChange={setConvexity} />
+        <PresetRow fits={caseOn ? presetFits : undefined} blockedReason={SMILE_WHY.presets} />
+        {caseOn ? <p className="mt-1 text-sm text-muted">{SMILE_WHY.presets}</p> : null}
+        <SliderField label="ATM vol" reason={caseOn ? SMILE_WHY.vol : undefined} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
+        <SliderField label="Slope α" reason={caseOn ? SMILE_WHY.slope : undefined} hint="Negative lifts the put wing." value={slope} min={slopeRange.min} max={slopeRange.max} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
+        <SliderField label="Convexity β" reason={caseOn ? SMILE_WHY.convexity : undefined} hint="Positive lifts both wings." value={convexity} min={convexityRange.min} max={convexityRange.max} step={0.05} display={convexity.toFixed(2)} onChange={setConvexity} />
       </div>
       <Guide
         steps={[
