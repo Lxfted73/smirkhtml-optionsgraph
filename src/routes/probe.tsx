@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Guide, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { PROBE_TRAVEL, travelOf } from "@/lib/case-ranges";
+import { PROBE_WHY } from "@/lib/case-reasons";
+import { useCaseClamp } from "@/lib/use-case-clamp";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/probe")({ component: ProbePage });
@@ -9,14 +12,22 @@ function ProbePage() {
   const probePct = useDeskStore((s) => s.probePct);
   const spot = useDeskStore((s) => s.spot);
   const setProbePct = useDeskStore((s) => s.setProbePct);
+  const caseOn = useDeskStore((s) => s.caseOn.probe);
+  const setCaseOn = useDeskStore((s) => s.setCaseOn);
+  const strikeRange = travelOf(PROBE_TRAVEL.strike, caseOn);
+  useCaseClamp(caseOn, [{ value: probePct, range: strikeRange, set: setProbePct }]);
 
   return (
     <PageShell kicker="One strike" title="Probe" formula="C − P = e^(−rT) · (F − K)">
+      <div className="mb-3">
+        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("probe", !caseOn)} />
+      </div>
       <SliderField
         label="Strike, percent of forward"
+        reason={caseOn ? PROBE_WHY.strike : undefined}
         value={probePct}
-        min={70}
-        max={130}
+        min={strikeRange.min}
+        max={strikeRange.max}
         step={0.5}
         display={`${probePct.toFixed(1)}% F`}
         onChange={setProbePct}
