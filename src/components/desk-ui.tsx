@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CartesianGrid,
@@ -167,15 +167,62 @@ export function SliderField({
   onChange: (value: number) => void;
   disabled?: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
   function stepBy(direction: number) {
     if (disabled) return;
     onChange(snap(value + direction * step, min, max, step));
   }
+
+  function startEdit() {
+    if (disabled) return;
+    setDraft(String(value));
+    setEditing(true);
+  }
+
+  function commitEdit() {
+    setEditing(false);
+    const parsed = Number(draft.replace(/[^0-9eE+.-]/g, ""));
+    if (draft.trim() === "" || !Number.isFinite(parsed)) return;
+    onChange(snap(parsed, min, max, step));
+  }
+
   return (
-    <div className={disabled ? "opacity-50" : ""}>
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-fg">{label}</span>
-        <span className="font-medium tabular-nums text-brass">{display}</span>
+    <div className={"py-1 " + (disabled ? "opacity-60" : "")}>
+      <span className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-sm text-fg">
+          {label}
+          {disabled ? (
+            <span className="rounded-full border border-line px-2 text-xs text-muted">Held</span>
+          ) : null}
+        </span>
+        {editing ? (
+          <input
+            autoFocus
+            aria-label={`${label} value`}
+            inputMode={min < 0 ? "text" : "decimal"}
+            enterKeyHint="done"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commitEdit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") setEditing(false);
+            }}
+            className="min-h-11 w-28 rounded-lg border border-brass bg-surface px-3 text-right text-base font-medium tabular-nums text-brass"
+          />
+        ) : (
+          <button
+            type="button"
+            aria-label={`Type ${label} value`}
+            disabled={disabled}
+            onClick={startEdit}
+            className="min-h-11 min-w-20 rounded-lg px-2 text-right font-medium tabular-nums text-brass underline decoration-dotted decoration-brass/50 underline-offset-4 disabled:no-underline"
+          >
+            {display}
+          </button>
+        )}
       </span>
       <div className="flex items-center gap-2">
         <button
@@ -183,7 +230,7 @@ export function SliderField({
           aria-label={`Decrease ${label}`}
           disabled={disabled}
           onClick={() => stepBy(-1)}
-          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg"
+          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg select-none active:bg-line disabled:opacity-50"
         >
           −
         </button>
@@ -202,7 +249,7 @@ export function SliderField({
           aria-label={`Increase ${label}`}
           disabled={disabled}
           onClick={() => stepBy(1)}
-          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg"
+          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg select-none active:bg-line disabled:opacity-50"
         >
           +
         </button>
@@ -470,31 +517,83 @@ function ChartTip({
   );
 }
 
+/**
+ * A labelled on/off switch. `onText` and `offText` show the state in words, so it never has to be
+ * guessed from the knob. A locked switch stays tappable: it explains why it cannot move instead of
+ * doing nothing (`lockedNote`, announced as a status).
+ */
 export function HoldSwitch({
   label,
   on,
   locked,
   onToggle,
+  onText = "On",
+  offText = "Off",
+  lockedText,
+  lockedNote,
 }: {
   label: string;
   on: boolean;
   locked: boolean;
   onToggle: () => void;
+  onText?: string;
+  offText?: string;
+  lockedText?: string;
+  lockedNote?: string;
 }) {
+  const [note, setNote] = useState(false);
+  const state = locked && lockedText ? lockedText : on ? onText : offText;
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={locked}
-      onClick={onToggle}
-      className="flex min-h-11 items-center justify-between gap-2 rounded-full border border-line bg-surface px-3 text-sm"
-    >
-      <span className={on ? "text-fg" : "text-muted"}>{label}</span>
-      <span className={"relative h-5 w-9 shrink-0 rounded-full " + (on ? "bg-brass" : "bg-line")}>
-        <span className={"absolute top-0.5 size-4 rounded-full bg-bg " + (on ? "translate-x-4" : "translate-x-0.5")} />
-      </span>
-    </button>
+    <div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-disabled={locked}
+        aria-label={label}
+        onClick={() => {
+          if (locked) {
+            setNote((shown) => !shown);
+            return;
+          }
+          onToggle();
+        }}
+        className={
+          "flex min-h-12 w-full items-center justify-between gap-2 rounded-full border bg-surface px-3 text-sm select-none " +
+          (locked ? "border-line opacity-70" : "border-line active:bg-raised")
+        }
+      >
+        <span className="flex min-w-0 flex-col items-start text-left leading-tight">
+          <span className={on ? "text-fg" : "text-muted"}>{label}</span>
+          <span className="text-xs text-muted">{state}</span>
+        </span>
+        <span className={"relative h-6 w-11 shrink-0 rounded-full " + (on ? "bg-brass" : "bg-line")}>
+          <span
+            className={
+              "absolute top-0.5 left-0.5 size-5 rounded-full bg-bg transition-transform " + (on ? "translate-x-5" : "translate-x-0")
+            }
+          />
+        </span>
+      </button>
+      {locked && note && lockedNote ? (
+        <p role="status" className="mt-1 px-3 text-xs text-muted">
+          {lockedNote}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The Case switch every page shares. Says what each state does, in words. */
+export function CaseSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <HoldSwitch
+      label="Case"
+      on={on}
+      locked={false}
+      onToggle={onToggle}
+      onText="On: levers limited to the case"
+      offText="Off: full travel, look around"
+    />
   );
 }
