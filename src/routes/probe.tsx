@@ -24,6 +24,7 @@ function ProbePage() {
       </div>
       <SliderField
         label="Strike, percent of forward"
+        definition="strike"
         reason={caseOn ? PROBE_WHY.strike : undefined}
         value={probePct}
         min={strikeRange.min}
@@ -50,6 +51,10 @@ function ProbePage() {
         <Cell k="Fwd put Δ" v={num(model.probe.forwardPutDelta, 3)} />
       </dl>
       <Guide
+        purpose={[
+          "This page opens the formula at one strike. It shows every piece Black-76 uses to price that strike: its vol σ(K), d1, d2, the call and put prices, and the deltas.",
+          "It matters because you can watch the parts of a price, and check put-call parity, C − P = DF·(F − K). Parity must hold whatever the smile looks like, so a gap means the call and put are using different forwards. Moving the strike shows how far from the forward you are in volatility units, and how the smile changes the vol you pay.",
+        ]}
         steps={[
           "The slider picks one strike as a percent of the forward. 100% is at the money. 90% is the downside strike used for skew.",
           "σ(K) is the smile at that strike. d1 and d2 say how far it sits from the forward, in volatility units.",

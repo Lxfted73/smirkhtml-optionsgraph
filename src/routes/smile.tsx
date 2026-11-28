@@ -57,11 +57,15 @@ function SmilePage() {
       <div className="mt-2">
         <PresetRow fits={caseOn ? presetFits : undefined} blockedReason={SMILE_WHY.presets} />
         {caseOn ? <p className="mt-1 text-sm text-muted">{SMILE_WHY.presets}</p> : null}
-        <SliderField label="ATM vol" reason={caseOn ? SMILE_WHY.vol : undefined} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Slope α" reason={caseOn ? SMILE_WHY.slope : undefined} hint="Negative lifts the put wing." value={slope} min={slopeRange.min} max={slopeRange.max} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
-        <SliderField label="Convexity β" reason={caseOn ? SMILE_WHY.convexity : undefined} hint="Positive lifts both wings." value={convexity} min={convexityRange.min} max={convexityRange.max} step={0.05} display={convexity.toFixed(2)} onChange={setConvexity} />
+        <SliderField label="ATM vol" definition="vol" reason={caseOn ? SMILE_WHY.vol : undefined} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
+        <SliderField label="Slope α" definition="slope" reason={caseOn ? SMILE_WHY.slope : undefined} hint="Negative lifts the put wing." value={slope} min={slopeRange.min} max={slopeRange.max} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
+        <SliderField label="Convexity β" definition="convexity" reason={caseOn ? SMILE_WHY.convexity : undefined} hint="Positive lifts both wings." value={convexity} min={convexityRange.min} max={convexityRange.max} step={0.05} display={convexity.toFixed(2)} onChange={setConvexity} />
       </div>
       <Guide
+        purpose={[
+          "This page computes implied volatility at every strike from three numbers: the level σATM, the slope α, and the convexity β, as σ(k) = σATM + α·k + β·k², with k = ln(K/F).",
+          "It matters because Black-76 uses one volatility, but the market gives each strike its own. The shape of that curve is how options price the chance of a big move. For equities, puts below the forward cost more vol than calls above it, which is the skew. A flat line is the Black-76 assumption. A tilted one shows what the market is paying to be protected from.",
+        ]}
         steps={[
           "The horizontal axis is the strike. The dashed line is the forward, not the spot.",
           "The vertical axis is implied volatility. Higher means that strike’s option is richer in vol.",

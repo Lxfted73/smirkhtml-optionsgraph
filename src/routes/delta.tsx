@@ -57,11 +57,15 @@ function DeltaPage() {
         25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
       </p>
       <div className="mt-2">
-        <SliderField label="Days" reason={caseOn ? DELTA_WHY.days : undefined} hint="Shorter expiry steepens delta." value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
-        <SliderField label="ATM vol" reason={caseOn ? DELTA_WHY.vol : undefined} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Slope α" reason={caseOn ? DELTA_WHY.slope : undefined} hint="Skew moves the 25Δ strikes." value={slope} min={slopeRange.min} max={slopeRange.max} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
+        <SliderField label="Days" definition="days" reason={caseOn ? DELTA_WHY.days : undefined} hint="Shorter expiry steepens delta." value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
+        <SliderField label="ATM vol" definition="vol" reason={caseOn ? DELTA_WHY.vol : undefined} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
+        <SliderField label="Slope α" definition="slope" reason={caseOn ? DELTA_WHY.slope : undefined} hint="Skew moves the 25Δ strikes." value={slope} min={slopeRange.min} max={slopeRange.max} step={0.01} display={slope.toFixed(2)} onChange={setSlope} />
       </div>
       <Guide
+        purpose={[
+          "This page computes delta: how much an option moves for a small move in the forward, N(d1) for a call and −N(−d1) for a put. It also finds the strike that has a given delta, here 25.",
+          "It matters because delta is the hedge ratio. It says how many shares offset one option, and it is a rough guide to the odds of finishing in the money. Desks name options by delta, not by strike, so the 25-delta put means a moderate downside put whatever the stock price is. Skew changes each strike’s own vol, so moving the slope moves which strike has 25 delta.",
+        ]}
         steps={[
           "Call delta starts near 1 on the left (deep in the money) and fades toward 0 on the right.",
           "Put delta is the negative curve, near 0 on the left and near −1 on the right.",

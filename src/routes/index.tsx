@@ -47,11 +47,15 @@ function ForwardPage() {
           rows={[{ label: "Your forward", yours: model.forward, low: band.low, high: band.high, format: (value) => num(value) }]}
         />
       ) : null}
-      <SliderField label="Spot" reason={caseOn ? FORWARD_WHY.spot : undefined} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} />
-      <SliderField label="Rate" reason={caseOn ? FORWARD_WHY.rate : undefined} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} />
-      <SliderField label="Dividend yield" reason={caseOn ? FORWARD_WHY.div : undefined} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} />
-      <SliderField label="Days" reason={caseOn ? FORWARD_WHY.days : undefined} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
+      <SliderField label="Spot" definition="spot" reason={caseOn ? FORWARD_WHY.spot : undefined} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} />
+      <SliderField label="Rate" definition="rate" reason={caseOn ? FORWARD_WHY.rate : undefined} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} />
+      <SliderField label="Dividend yield" definition="div" reason={caseOn ? FORWARD_WHY.div : undefined} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} />
+      <SliderField label="Days" definition="days" reason={caseOn ? FORWARD_WHY.days : undefined} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
       <Guide
+        purpose={[
+          "This page computes the forward price, F = S·e^{(r−q)T}. That is the price for delivering the stock at expiry that leaves nobody with a free profit, once you count what the rate earns and what dividends pay out.",
+          "It matters because options are priced off the forward, not the spot. The at-the-money strike sits at F, and every other page measures its strikes against it. Here you see what moves F: the rate pushes it up, dividends pull it down, and more days give both more time to work.",
+        ]}
         steps={[
           "The forward is the stock price pulled forward by the rate and pushed back by dividends.",
           "Your number is on the right. The band under it is close enough.",

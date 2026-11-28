@@ -183,13 +183,17 @@ function PricePage() {
         Forward {num(model.forward)} · call at probe {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
       </p>
       <div className="mt-2">
-        <SliderField label="Spot" reason={freeReason("spot", "spot")} hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} disabled={held.spot} />
-        <SliderField label="ATM vol" reason={freeReason("vol")} hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Days" reason={freeReason("days", "days")} hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} disabled={held.days} />
-        <SliderField label="Rate" reason={freeReason("rate", "rate")} hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={held.rate} />
-        <SliderField label="Dividend yield" reason={freeReason("div", "div")} hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={held.div} />
+        <SliderField label="Spot" definition="spot" reason={freeReason("spot", "spot")} hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} disabled={held.spot} />
+        <SliderField label="ATM vol" definition="vol" reason={freeReason("vol")} hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
+        <SliderField label="Days" definition="days" reason={freeReason("days", "days")} hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} disabled={held.days} />
+        <SliderField label="Rate" definition="rate" reason={freeReason("rate", "rate")} hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={held.rate} />
+        <SliderField label="Dividend yield" definition="div" reason={freeReason("div", "div")} hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={held.div} />
       </div>
       <Guide
+        purpose={[
+          "This page computes the fee for a call and a put at every strike, using Black-76. The inputs are the forward, the time left, the discount, and one volatility for each strike. The case asks you to find the inputs that give a fee a manager would accept.",
+          "It matters because the fee is the quote: five inputs turn into one dollar number, and moving one lever at a time shows which ones the fee actually leans on. The strike is redrawn at the forward, so dragging spot prices a new at-the-money option on a more or less expensive stock. It does not show an old option sliding into the money. On an at-the-money call the rate lifts the forward and the discount pulls the fee back by the same amount, so those two cancel.",
+        ]}
         steps={[
           "The gold line is the call. The light line is the put. The horizontal axis is still the strike.",
           "The call falls as the strike rises. The put rises. They meet near the forward.",
