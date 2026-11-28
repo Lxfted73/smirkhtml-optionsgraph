@@ -1,0 +1,297 @@
+import { useMemo, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { deltaStrikes, discount, forwardPrice, quoteAt, smileVol } from "@/lib/black76";
+import { useDeskStore } from "@/lib/desk-store";
+
+const PRESETS = [
+  { id: "flat", name: "Flat", slope: 0, convexity: 0 },
+  { id: "smirk", name: "Equity smirk", slope: -0.45, convexity: 0.35 },
+  { id: "steep", name: "Steep fear", slope: -0.9, convexity: 0.8 },
+  { id: "smile", name: "FX smile", slope: 0, convexity: 3.2 },
+] as const;
+
+const NAV = [
+  { to: "/", label: "Smile" },
+  { to: "/price", label: "Price" },
+  { to: "/delta", label: "Delta" },
+  { to: "/probe", label: "Probe" },
+] as const;
+
+const AXIS = { stroke: "var(--color-muted)", fontSize: 12 };
+const GRID = { stroke: "var(--color-line)" };
+
+export function pct(value: number, digits = 1): string {
+  return `${(value * 100).toFixed(digits)}%`;
+}
+
+export function num(value: number, digits = 2): string {
+  return value.toFixed(digits);
+}
+
+export function useDeskModel() {
+  const spot = useDeskStore((s) => s.spot);
+  const ratePct = useDeskStore((s) => s.ratePct);
+  const divPct = useDeskStore((s) => s.divPct);
+  const days = useDeskStore((s) => s.days);
+  const atmPct = useDeskStore((s) => s.atmPct);
+  const slope = useDeskStore((s) => s.slope);
+  const convexity = useDeskStore((s) => s.convexity);
+  const probePct = useDeskStore((s) => s.probePct);
+
+  return useMemo(() => {
+    const rate = ratePct / 100;
+    const dividend = divPct / 100;
+    const time = Math.max(days, 1) / 365;
+    const atm = atmPct / 100;
+    const forward = forwardPrice(spot, rate, dividend, time);
+    const df = discount(rate, time);
+    const probeStrike = (probePct / 100) * forward;
+    const probeK = Math.log(probeStrike / forward);
+    const probeVol = smileVol(probeK, atm, slope, convexity);
+    const probe = quoteAt(forward, probeStrike, time, rate, dividend, probeVol);
+    const parityRight = df * (forward - probeStrike);
+    const parityLeft = probe.call - probe.put;
+    const marks = deltaStrikes(forward, time, atm, slope, convexity, 0.25);
+    const putVol = smileVol(Math.log(marks.putStrike / forward), atm, slope, convexity);
+    const callVol = smileVol(Math.log(marks.callStrike / forward), atm, slope, convexity);
+    const vol90 = smileVol(Math.log(0.9), atm, slope, convexity);
+    const points = [];
+    for (let i = 0; i <= 60; i++) {
+      const moneyness = 0.7 + (0.6 * i) / 60;
+      const strike = moneyness * forward;
+      const vol = smileVol(Math.log(moneyness), atm, slope, convexity);
+      const quote = quoteAt(forward, strike, time, rate, dividend, vol);
+      points.push({
+        strike: Number(strike.toFixed(2)),
+        iv: Number((vol * 100).toFixed(2)),
+        call: Number(quote.call.toFixed(3)),
+        put: Number(quote.put.toFixed(3)),
+        callDelta: Number(quote.forwardCallDelta.toFixed(4)),
+        putDelta: Number(quote.forwardPutDelta.toFixed(4)),
+      });
+    }
+    return {
+      spot,
+      forward,
+      df,
+      probeStrike,
+      probeK,
+      probe,
+      parityLeft,
+      parityRight,
+      marks,
+      putVol,
+      callVol,
+      skew90: vol90 - atm,
+      riskReversal: putVol - callVol,
+      butterfly: 0.5 * (putVol + callVol) - atm,
+      points,
+    };
+  }, [spot, ratePct, divPct, days, atmPct, slope, convexity, probePct]);
+}
+
+export function PageShell({
+  kicker,
+  title,
+  formula,
+  children,
+}: {
+  kicker: string;
+  title: string;
+  formula: string;
+  children: ReactNode;
+}) {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  return (
+    <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pt-4 pb-8">
+      <nav className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-4 gap-1 border-b border-line bg-bg px-4 py-2">
+        {NAV.map((item) => {
+          const active = path === item.to;
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={
+                "flex min-h-11 items-center justify-center rounded-full text-sm " +
+                (active ? "bg-brass text-bg" : "text-muted")
+              }
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <header className="mb-3">
+        <p className="text-xs tracking-[0.16em] text-brass uppercase">{kicker}</p>
+        <h1 className="font-serif text-3xl text-fg">{title}</h1>
+        <p className="mt-1 font-serif text-base text-muted">{formula}</p>
+      </header>
+      {children}
+    </div>
+  );
+}
+
+export function SliderField({
+  label,
+  hint,
+  value,
+  min,
+  max,
+  step,
+  display,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  display: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-fg">{label}</span>
+        <span className="font-medium tabular-nums text-brass">{display}</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={label}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      {hint ? <span className="-mt-1 block text-xs text-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+export function ChartFrame({ children }: { children: ReactNode }) {
+  return <div className="h-56 w-full">{children}</div>;
+}
+
+export function SmileChart() {
+  const model = useDeskModel();
+  return (
+    <ChartFrame>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={GRID.stroke} vertical={false} />
+          <XAxis dataKey="strike" type="number" domain={["dataMin", "dataMax"]} tick={AXIS} stroke={AXIS.stroke} tickFormatter={(v: number) => v.toFixed(0)} />
+          <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} unit="%" />
+          <Tooltip content={<ChartTip suffix="%" />} />
+          <ReferenceLine x={model.forward} stroke="var(--color-muted)" strokeDasharray="4 4" />
+          <ReferenceLine x={model.probeStrike} stroke="var(--color-brass)" />
+          <Line type="monotone" dataKey="iv" name="IV" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  );
+}
+
+export function PriceChart() {
+  const model = useDeskModel();
+  return (
+    <ChartFrame>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={GRID.stroke} vertical={false} />
+          <XAxis dataKey="strike" type="number" domain={["dataMin", "dataMax"]} tick={AXIS} stroke={AXIS.stroke} tickFormatter={(v: number) => v.toFixed(0)} />
+          <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} />
+          <Tooltip content={<ChartTip />} />
+          <ReferenceLine x={model.probeStrike} stroke="var(--color-brass)" />
+          <Line type="monotone" dataKey="call" name="Call" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="put" name="Put" stroke="var(--color-fg)" strokeWidth={2} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  );
+}
+
+export function DeltaChart() {
+  const model = useDeskModel();
+  return (
+    <ChartFrame>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={GRID.stroke} vertical={false} />
+          <XAxis dataKey="strike" type="number" domain={["dataMin", "dataMax"]} tick={AXIS} stroke={AXIS.stroke} tickFormatter={(v: number) => v.toFixed(0)} />
+          <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} domain={[-1, 1]} />
+          <Tooltip content={<ChartTip digits={3} />} />
+          <ReferenceLine y={0.25} stroke="var(--color-line)" />
+          <ReferenceLine y={-0.25} stroke="var(--color-line)" />
+          <ReferenceLine y={0} stroke="var(--color-muted)" strokeDasharray="3 3" />
+          <Line type="monotone" dataKey="callDelta" name="Call Δ" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="putDelta" name="Put Δ" stroke="var(--color-fg)" strokeWidth={2} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  );
+}
+
+export function PresetRow() {
+  const slope = useDeskStore((s) => s.slope);
+  const convexity = useDeskStore((s) => s.convexity);
+  const setSmile = useDeskStore((s) => s.setSmile);
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {PRESETS.map((preset) => {
+        const active = Math.abs(slope - preset.slope) < 1e-9 && Math.abs(convexity - preset.convexity) < 1e-9;
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => setSmile(preset.slope, preset.convexity)}
+            className={
+              "min-h-11 rounded-full border px-3 text-sm " +
+              (active ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+            }
+          >
+            {preset.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ChartTip({
+  active,
+  payload,
+  label,
+  suffix = "",
+  digits = 2,
+}: {
+  active?: boolean;
+  payload?: Array<{ name?: string; value?: number }>;
+  label?: number | string;
+  suffix?: string;
+  digits?: number;
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-md border border-line bg-raised px-3 py-2 text-sm">
+      <p className="mb-1 text-muted">K {typeof label === "number" ? label.toFixed(1) : label}</p>
+      {payload.map((row) => (
+        <p key={row.name} className="tabular-nums text-fg">
+          {row.name} {typeof row.value === "number" ? row.value.toFixed(digits) : row.value}
+          {suffix}
+        </p>
+      ))}
+    </div>
+  );
+}
