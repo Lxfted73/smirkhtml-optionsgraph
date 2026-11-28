@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, CaseSwitch, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
-import { FORWARD_CASE, FORWARD_HELD, forwardRange, type ForwardLeverKey, type PriceLevelId } from "@/lib/case-ranges";
+import { CaseMark, CaseSwitch, ForwardChart, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { FORWARD_CASE, FORWARD_HELD, NORMAL, forwardRange, type ForwardLeverKey, type PriceLevelId } from "@/lib/case-ranges";
 import { forwardWhy } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { forwardCase } from "@/lib/cases";
+import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/")({ component: ForwardPage });
@@ -15,8 +16,8 @@ const TASK: Record<PriceLevelId, string> = {
   1: "Only days move. Spot, rate, and dividend are held.",
   2: "Days and rate move. Spot and dividend are held.",
   3: "Days, rate, and dividend move. Spot is held.",
-  4: "Days, rate, and dividend move, over wider ranges. Spot is held.",
-  5: "Days, rate, and dividend move over their widest case ranges. Spot is held.",
+  4: "Days, rate, and dividend move, over wider ranges. Spot is held. A rare but plausible setup: rate and dividend sit about 2 standard deviations from normal.",
+  5: "Days, rate, and dividend move over their widest case ranges. Spot is held. A rarer but plausible setup: rate and dividend sit about 3 standard deviations from normal.",
 };
 
 const SWITCHES: { key: ForwardLeverKey; label: string }[] = [
@@ -117,6 +118,7 @@ function ForwardPage() {
           rows={[{ label: "Your forward", yours: model.forward, low: band.low, high: band.high, format: (v) => num(v) }]}
         />
       ) : null}
+      <ForwardChart band={caseOn ? band : undefined} />
       <SliderField label="Spot" definition="spot" reason={why("spot")} value={spot} min={range("spot").min} max={range("spot").max} step={1} display={num(spot, 0)} onChange={setSpot} disabled={isHeld("spot")} />
       <SliderField label="Rate" definition="rate" reason={why("rate")} value={ratePct} min={range("rate").min} max={range("rate").max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={isHeld("rate")} />
       <SliderField label="Dividend yield" definition="div" reason={why("div")} value={divPct} min={range("div").min} max={range("div").max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={isHeld("div")} />
@@ -127,15 +129,19 @@ function ForwardPage() {
           "It matters because options are priced off the forward, not the spot. The at-the-money strike sits at F, and every other page measures its strikes against it. Here you see what moves F: the rate pushes it up, dividends pull it down, and more days give both more time to work. In a case, spot stays held. A harder level frees more of the other levers: days first, then rate, then dividend.",
         ]}
         steps={[
-          "The forward is the stock price pulled forward by the rate and pushed back by dividends.",
-          "Your number is on the right. The band under it is close enough.",
-          "Spot is held in the case. Days, rate, and dividends move the forward away from it, and rate and dividends matter more when there are more days left.",
+          "The horizontal axis is days to expiry. The vertical axis is the forward price F, in dollars.",
+          "The gold curve is F = S·exp((r−q)T) at every expiry. The dashed line is spot. The gap between the curve and the dashed line is carry.",
+          "The vertical gold line is your days. Where it crosses the curve is the forward you are quoting. At zero days the curve starts on spot.",
+          "Raise the rate and the curve bends up and away from spot. Raise the dividend yield and it bends down. More days make either bend larger. Raising spot lifts the whole curve in proportion, but the case holds spot.",
+          "The shaded strip is the case band. Move days, rate, and dividend until the gold line meets the curve inside the strip.",
         ]}
         terms={[
           { term: "Forward", def: "F = S·exp((r−q)T). Where the at-the-money strike lives. Not the spot." },
           { term: "Case", def: "A numbered target. The same number is always the same target." },
           { term: "Band", def: "Close enough. Land in it and the gold word shows under your number. Step back out and the word goes away." },
+          { term: "Hard levels", def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points. Think of a very high or very low rate, or a big dividend.` },
         ]}
+        equations={PAGE_EQUATIONS.forward}
       />
     </PageShell>
   );

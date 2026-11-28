@@ -3,8 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CaseMark, CaseSwitch, Guide, HoldSwitch, PageShell, PriceChart, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
 import { priceCase, priceLevel, type PriceLevel } from "@/lib/cases";
 import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
-import { priceRange } from "@/lib/case-ranges";
+import { NORMAL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
+import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/price")({ component: PricePage });
@@ -21,8 +22,8 @@ const TASK: Record<PriceLevel, string> = {
   1: "Only ATM vol moves. The other switches are held.",
   2: "Spot is free. Days, rate, and dividend stay held.",
   3: "Spot and days are free. Rate and dividend stay held.",
-  4: "Dividend stays held. The other levers move.",
-  5: "No switch is held. All five levers move, each inside its level-5 range, because the book still has to be one a manager would look at.",
+  4: "Dividend stays held. The other levers move. A rare but plausible setup: rate and vol sit about 2 standard deviations from normal.",
+  5: "No switch is held. All five levers move, each inside its level-5 range, because the book still has to be one a manager would look at. A rarer but plausible setup: rate, dividend, and vol sit about 3 standard deviations from normal.",
 };
 
 type HoldKey = "spot" | "days" | "rate" | "div";
@@ -195,10 +196,10 @@ function PricePage() {
           "It matters because the fee is the quote: five inputs turn into one dollar number, and moving one lever at a time shows which ones the fee actually leans on. The strike is redrawn at the forward, so dragging spot prices a new at-the-money option on a more or less expensive stock. It does not show an old option sliding into the money. On an at-the-money call the rate lifts the forward and the discount pulls the fee back by the same amount, so those two cancel.",
         ]}
         steps={[
-          "The gold line is the call. The light line is the put. The horizontal axis is still the strike.",
-          "The call falls as the strike rises. The put rises. They meet near the forward.",
-          "Raise ATM vol and both curves lift. Vol prices uncertainty, not a direction.",
-          "Raise spot and the picture slides right, because the forward moved with the spot.",
+          "The horizontal axis is the strike, in dollars. The vertical axis is the option price, in dollars. The gold curve is the call. The light curve is the put.",
+          "The call falls as the strike rises. The put rises. They cross near the forward.",
+          "Raise ATM vol and both curves lift. Vol prices uncertainty, not a direction. Raise days and both curves lift too, because more time means more room for a large move.",
+          "Raise spot and the picture slides right, because the forward moved with the spot. Raise the rate and it slides right too, but the at-the-money fee barely changes, because the discount pulls it back. Raise the dividend yield and it slides left and the at-the-money fee falls.",
           "The vertical gold line is the strike being read. The prices under the chart are that strike.",
         ]}
         terms={[
@@ -206,7 +207,9 @@ function PricePage() {
           { term: "Black-76", def: "Prices a European option from F, K, T, and one volatility. Here each strike uses its own σ(K)." },
           { term: "Call", def: "The right to buy at K. Worth more when K is below the forward." },
           { term: "Put", def: "The right to sell at K. Worth more when K is above the forward." },
+          { term: "Hard levels", def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points, and an ATM vol of ${NORMAL.vol.mean}% give or take ${NORMAL.vol.sd} points. Think a vol spike, a very high or very low rate, or a big dividend.` },
         ]}
+        equations={PAGE_EQUATIONS.price}
       />
     </PageShell>
   );

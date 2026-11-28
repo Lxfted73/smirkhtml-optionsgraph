@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CartesianGrid,
   Line,
+  ReferenceArea,
   LineChart,
   ReferenceLine,
   ResponsiveContainer,
@@ -13,6 +14,7 @@ import {
 import { deltaStrikes, discount, forwardPrice, quoteAt, smileVol } from "@/lib/black76";
 import { useDeskStore } from "@/lib/desk-store";
 import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
+import { SYMBOLS, type PageEquations } from "@/lib/equations";
 
 const PRESETS = [
   { id: "flat", name: "Flat", slope: 0, convexity: 0 },
@@ -407,7 +409,10 @@ export function Guide({
   purpose,
   steps,
   terms,
+  equations,
 }: {
+  /** The page's equation(s) with a "where" list of every symbol, shown last. */
+  equations: PageEquations;
   /** What the page computes and why it matters for understanding options. */
   purpose: string[];
   steps: string[];
@@ -415,7 +420,7 @@ export function Guide({
 }) {
   return (
     <section className="mt-8 border-t border-line pt-5">
-      <h2 className="font-serif text-xl">How to read this</h2>
+      <h2 className="font-serif text-xl">How to read the graph</h2>
       <h3 className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">What this page is for</h3>
       {purpose.map((paragraph) => (
         <p key={paragraph.slice(0, 48)} className="mt-2 text-sm text-fg">
@@ -425,7 +430,7 @@ export function Guide({
       <p className="mt-2 text-sm text-fg">
         {LEVER_MEANING} Tap Definition under a slider to see which variable it is and where it enters.
       </p>
-      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Reading the screen</h3>
+      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Reading the graph</h3>
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
         {steps.map((step) => (
           <li key={step}>{step}</li>
@@ -440,7 +445,38 @@ export function Guide({
           </div>
         ))}
       </dl>
+    <EquationBlock equations={equations} />
     </section>
+  );
+}
+
+function EquationBlock({ equations }: { equations: PageEquations }) {
+  return (
+    <div data-testid="equations" className="mt-6 border-t border-line pt-5">
+      <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Equation{equations.equations.length > 1 ? "s" : ""}</h3>
+      <div className="mt-3 space-y-2 rounded-card border border-line bg-surface p-3">
+        {equations.equations.map((eq) => (
+          <p key={eq.formula} className="font-serif text-lg text-fg">
+            {eq.formula}
+            <span className="ml-2 font-sans text-xs text-muted">{eq.label}</span>
+          </p>
+        ))}
+      </div>
+      <h4 className="mt-3 text-sm text-fg">where</h4>
+      <dl className="mt-2 space-y-2">
+        {equations.where.map((id) => {
+          const def = SYMBOLS[id];
+          return (
+            <div key={id} className="grid grid-cols-[3.5rem_1fr] gap-x-3">
+              <dt className="font-serif text-base text-brass">{def.symbol}</dt>
+              <dd className="text-sm text-muted">
+                {def.meaning} <span className="text-fg">Units:</span> {def.units}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
   );
 }
 
@@ -461,6 +497,51 @@ export function SmileChart() {
           <ReferenceLine x={model.forward} stroke="var(--color-muted)" strokeDasharray="4 4" />
           <ReferenceLine x={model.probeStrike} stroke="var(--color-brass)" />
           <Line type="monotone" dataKey="iv" name="IV" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  );
+}
+
+/**
+ * The forward for every expiry: F(T) = S·exp((r−q)T) against days. Spot is the dashed line, your
+ * days is the gold vertical line, and the case band (when the case is on) is the shaded strip.
+ */
+export function ForwardChart({ band }: { band?: { low: number; high: number } }) {
+  const spot = useDeskStore((s) => s.spot);
+  const ratePct = useDeskStore((s) => s.ratePct);
+  const divPct = useDeskStore((s) => s.divPct);
+  const days = useDeskStore((s) => s.days);
+  const points = useMemo(() => {
+    const out = [];
+    for (let d = 0; d <= 365; d += 5) {
+      out.push({ days: d, forward: Number(forwardPrice(spot, ratePct / 100, divPct / 100, d / 365).toFixed(3)) });
+    }
+    return out;
+  }, [spot, ratePct, divPct]);
+  const low = band?.low;
+  const high = band?.high;
+  return (
+    <ChartFrame>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={GRID.stroke} vertical={false} />
+          <XAxis dataKey="days" type="number" domain={[0, 365]} tick={AXIS} stroke={AXIS.stroke} />
+          <YAxis
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            width={44}
+            domain={[
+              (min: number) => Math.floor(Math.min(min, low ?? min, spot) * 10) / 10,
+              (max: number) => Math.ceil(Math.max(max, high ?? max, spot) * 10) / 10,
+            ]}
+            tickFormatter={(v: number) => v.toFixed(1)}
+          />
+          <Tooltip content={<ChartTip labelPrefix="Day " digits={2} />} />
+          {low != null && high != null ? <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.2} /> : null}
+          <ReferenceLine y={spot} stroke="var(--color-muted)" strokeDasharray="4 4" />
+          <ReferenceLine x={days} stroke="var(--color-brass)" />
+          <Line type="monotone" dataKey="forward" name="Forward" stroke="var(--color-brass)" strokeWidth={2} dot={false} />
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -549,7 +630,9 @@ function ChartTip({
   label,
   suffix = "",
   digits = 2,
+  labelPrefix = "K ",
 }: {
+  labelPrefix?: string;
   active?: boolean;
   payload?: Array<{ name?: string; value?: number }>;
   label?: number | string;
@@ -559,7 +642,7 @@ function ChartTip({
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-md border border-line bg-raised px-3 py-2 text-sm">
-      <p className="mb-1 text-muted">K {typeof label === "number" ? label.toFixed(1) : label}</p>
+      <p className="mb-1 text-muted">{labelPrefix}{typeof label === "number" ? label.toFixed(1) : label}</p>
       {payload.map((row) => (
         <p key={row.name} className="tabular-nums text-fg">
           {row.name} {typeof row.value === "number" ? row.value.toFixed(digits) : row.value}

@@ -4,6 +4,7 @@ import { SMILE_TRAVEL, clampToRange, travelOf } from "@/lib/case-ranges";
 import { SMILE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { smileCase, smileNow } from "@/lib/cases";
+import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/smile")({ component: SmilePage });
@@ -67,10 +68,10 @@ function SmilePage() {
           "It matters because Black-76 uses one volatility, but the market gives each strike its own. The shape of that curve is how options price the chance of a big move. For equities, puts below the forward cost more vol than calls above it, which is the skew. A flat line is the Black-76 assumption. A tilted one shows what the market is paying to be protected from.",
         ]}
         steps={[
-          "The horizontal axis is the strike. The dashed line is the forward, not the spot.",
-          "The vertical axis is implied volatility. Higher means that strike’s option is richer in vol.",
-          "A curve that rises as you move left is equity skew. Downside strikes cost more vol.",
-          "Drag α more negative and the left wing lifts. Drag β up and both wings lift off the middle.",
+          "The horizontal axis is the strike, in dollars. The vertical axis is implied volatility. The dashed vertical line is the forward, not the spot.",
+          "Higher on the chart means that strike’s option is richer in vol. The gold vertical line is the strike being read.",
+          "A curve that rises as you move left is equity skew: downside strikes cost more vol.",
+          "Raise ATM vol and the whole curve lifts. Drag the slope α more negative and the left wing lifts and the right wing sinks. Drag the convexity β up and both wings lift off the middle.",
         ]}
         terms={[
           { term: "ATM", def: "The strike at the forward. Its vol, σATM, is the level of the whole curve." },
@@ -80,6 +81,7 @@ function SmilePage() {
           { term: "90% skew", def: "IV at 0.90×F minus ATM vol. Extra vol paid for a 10% drop from the forward." },
           { term: "25Δ gap", def: "IV of the 25-delta put minus IV of the 25-delta call." },
         ]}
+        equations={PAGE_EQUATIONS.smile}
       />
     </PageShell>
   );

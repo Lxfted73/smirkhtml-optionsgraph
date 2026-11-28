@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Guide, CaseSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { Guide, CaseSwitch, PageShell, SliderField, SmileChart, num, pct, useDeskModel } from "@/components/desk-ui";
 import { PROBE_TRAVEL, travelOf } from "@/lib/case-ranges";
 import { PROBE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
+import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/probe")({ component: ProbePage });
@@ -22,6 +23,7 @@ function ProbePage() {
       <div className="mb-3">
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("probe", !caseOn)} />
       </div>
+      <SmileChart />
       <SliderField
         label="Strike, percent of forward"
         definition="strike"
@@ -56,10 +58,10 @@ function ProbePage() {
           "It matters because you can watch the parts of a price, and check put-call parity, C − P = DF·(F − K). Parity must hold whatever the smile looks like, so a gap means the call and put are using different forwards. Moving the strike shows how far from the forward you are in volatility units, and how the smile changes the vol you pay.",
         ]}
         steps={[
-          "The slider picks one strike as a percent of the forward. 100% is at the money. 90% is the downside strike used for skew.",
-          "σ(K) is the smile at that strike. d1 and d2 say how far it sits from the forward, in volatility units.",
-          "Call and put are the Black-76 prices using that one σ(K).",
-          "C−P and DF·(F−K) are the two sides of put-call parity. The gap should stay at zero. Parity does not care what the smile looks like.",
+          "The horizontal axis is the strike, in dollars. The vertical axis is implied volatility. The gold curve is the smile. The dashed line is the forward.",
+          "The vertical gold line is the strike you picked. Where it crosses the curve is σ(K), the vol Black-76 uses for that strike. The numbers below are the prices and deltas at that strike.",
+          "Slide the strike left and it moves toward the downside, where skew makes the vol higher. 100% is at the money.",
+          "d1 and d2 say how far the strike sits from the forward, in volatility units. C−P and DF·(F−K) are the two sides of put-call parity. The gap should stay at zero. Parity does not care what the smile looks like.",
         ]}
         terms={[
           { term: "d1 and d2", def: "d1 = [ln(F/K) + ½σ²T] / (σ√T), and d2 = d1 − σ√T. A larger d1 means the call is further in the money." },
@@ -67,6 +69,7 @@ function ProbePage() {
           { term: "Parity", def: "C − P = DF·(F − K). If the gap is not zero, the two prices are not using the same forward." },
           { term: "K/S versus K/F", def: "Spot moneyness uses today’s price. Forward moneyness uses F. This page’s slider is K/F." },
         ]}
+        equations={PAGE_EQUATIONS.probe}
       />
     </PageShell>
   );

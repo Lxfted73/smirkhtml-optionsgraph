@@ -4,6 +4,7 @@ import { DELTA_TRAVEL, travelOf } from "@/lib/case-ranges";
 import { DELTA_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { deltaCase } from "@/lib/cases";
+import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/delta")({ component: DeltaPage });
@@ -67,11 +68,11 @@ function DeltaPage() {
           "It matters because delta is the hedge ratio. It says how many shares offset one option, and it is a rough guide to the odds of finishing in the money. Desks name options by delta, not by strike, so the 25-delta put means a moderate downside put whatever the stock price is. Skew changes each strike’s own vol, so moving the slope moves which strike has 25 delta.",
         ]}
         steps={[
-          "Call delta starts near 1 on the left (deep in the money) and fades toward 0 on the right.",
-          "Put delta is the negative curve, near 0 on the left and near −1 on the right.",
-          "The horizontal lines at +0.25 and −0.25 mark the strikes a desk calls 25-delta.",
-          "Shorten the expiry or cut vol and the curves get steeper. Those 25-delta strikes move closer to the forward.",
-          "A more negative α does not rewrite the delta formula. It changes which strike has 25 delta, because that strike’s own vol changed.",
+          "The horizontal axis is the strike, in dollars. The vertical axis is delta, from −1 to +1. The gold curve is call delta. The light curve is put delta.",
+          "Call delta starts near 1 on the left (deep in the money) and fades toward 0 on the right. Put delta is near 0 on the left and near −1 on the right.",
+          "The horizontal lines at +0.25 and −0.25 mark the strikes a desk calls 25-delta. Where the light curve crosses −0.25 is the 25-delta put.",
+          "Shorten the days or cut vol and both curves get steeper. The 25-delta strikes move closer to the forward.",
+          "A more negative slope α does not rewrite the delta formula. It changes which strike has 25 delta, because that strike’s own vol changed.",
         ]}
         terms={[
           { term: "Forward call delta", def: "N(d1). The Black-76 weight on the forward, before dividend discount." },
@@ -79,6 +80,7 @@ function DeltaPage() {
           { term: "Spot delta", def: "Forward delta times exp(−qT). That is the change in price for a one-point move in the spot." },
           { term: "25Δ put", def: "The strike where put forward delta is −0.25. It sits below the forward." },
         ]}
+        equations={PAGE_EQUATIONS.delta}
       />
     </PageShell>
   );
