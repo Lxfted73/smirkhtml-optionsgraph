@@ -63,6 +63,17 @@ describe("synthetic records", () => {
   it("the shipped example validates", () => {
     assert.deepEqual(validateFile(read("case-synthetic-example.json")), []);
   });
+  it("the shipped sector-profile cases validate and match the generator", () => {
+    const file = read("sector-cases.json");
+    assert.deepEqual(validateFile(file), []);
+    const sectors = new Set((file.cases as { profile: string }[]).map((c) => c.profile));
+    assert.equal(file.cases.length, 14);
+    assert.equal(sectors.size, 7);
+    for (const rec of file.cases as { profile: string; origin: string }[]) {
+      assert.equal(rec.origin, "synthetic");
+      assert.match(rec.profile, /^sector:/);
+    }
+  });
 });
 
 describe("real records", () => {

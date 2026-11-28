@@ -64,17 +64,19 @@ Held values: Price spot 100, days 30, rate 4%, dividend 1.5%. Forward spot 100, 
 | 4 | 12–45 | −1.0 to 0.1 | 0–3 | 7–120 | all three |
 | 5 | 10–50 | −1.1 to 0.2 | 0–4 | 7–180 | all three |
 
-Grid steps (every drawn value sits on its slider's step, so a player can hit it exactly): days 1, spot 1, rate 0.1, dividend 0.1, vol 0.5, slope 0.01, convexity 0.05.
+Grid steps (every drawn value sits on its slider's step, so a player can hit it exactly): days 1, spot 1, vol 0.5, slope 0.01, convexity 0.05. Rate and dividend step by 0.1, except on Forward at levels 4 and 5, where they step by 0.01.
 
 Tolerance (the band around the target that counts as a match) tightens with the level. It is set by the app from the level. Do not put it in the file.
 
 | Level | Price: max(share × price, floor) | Forward ± $ | Delta ± ratio | Smile ± vol |
 | --- | --- | --- | --- | --- |
-| 1 | 10%, floor 0.35 | 0.03 | 0.020 | 0.008 |
-| 2 | 6%, floor 0.25 | 0.05 | 0.015 | 0.007 |
-| 3 | 5%, floor 0.22 | 0.07 | 0.012 | 0.006 |
-| 4 | 4.5%, floor 0.20 | 0.09 | 0.010 | 0.005 |
-| 5 | 4%, floor 0.20 | 0.12 | 0.008 | 0.004 |
+| 1 | 10%, floor 0.35 | 0.25 | 0.020 | 0.008 |
+| 2 | 6%, floor 0.25 | 0.12 | 0.015 | 0.007 |
+| 3 | 5%, floor 0.22 | 0.05 | 0.012 | 0.006 |
+| 4 | 4.5%, floor 0.20 | 0.02 | 0.010 | 0.005 |
+| 5 | 4%, floor 0.20 | 0.01 | 0.008 | 0.004 |
+
+Forward's band used to widen with the level; it now tightens, like the other pages, so a higher level needs a closer match and, at L4 and L5, 0.01-point rate and dividend steps.
 
 ## 3. How the hard levels reach 2σ and 3σ
 
@@ -124,6 +126,7 @@ A record:
 | `inputs` | object | exactly the keys below, in app units |
 | `target` | object | exactly the keys below, recomputed from `inputs` |
 | `tailSigma` | object | `|z|` from NORMAL for each tail lever on the page, 2 decimals |
+| `profile` | string, optional | A label such as `sector:Utilities`. Not used by the generator. See §8. |
 
 `inputs` keys: forward `spot, days, ratePct, divPct`. price `spot, days, ratePct, divPct, atmPct`. delta `days, atmPct, slope`. smile `atmPct, slope, convexity, days`.
 
@@ -181,7 +184,33 @@ node --experimental-strip-types scripts/validate-cases.mts cases.json
 
 Also check by eye: at levels 4 and 5, every tail lever on the page is 2 to 3 sd (L4) or 3 to 4 sd (L5) out. The unit tests assert this for thousands of numbers, so a failure means the file was not made by the generator.
 
-## 8. Do not
+
+## 8. Sector-profile cases (illustrative)
+
+A small set of synthetic cases is tagged with a `profile` field such as `"sector:Utilities"`. The field is optional in `smirk-cases/1`. It does not change the generator. Each record still has to equal what the generator draws for that case number (validation rule 4). The cases were found by searching seeds, not by editing numbers.
+
+**These profiles are stylized teaching assumptions, not sourced market data.** No yield, vol or skew number below is taken from an index, a vendor or a paper. They are qualitative regimes you might use in a classroom: utilities pay more than technology, energy vol is jumpy, financials carry a put skew. Treat every band as UNCONFIRMED until someone replaces it with a cited series.
+
+| Sector | Vol % | Div % | Slope α | Convexity β | Stylized idea |
+| --- | --- | --- | --- | --- | --- |
+| Utilities | 12–20 | 2.5–4.0 | −0.35 to −0.10 | 0.1–0.7 | Low vol, high yield, milder skew |
+| Consumer Staples | 14–22 | 2.0–3.5 | −0.40 to −0.15 | 0.1–0.8 | Defensive, steady yield, quieter vol |
+| Information Technology | 22–40 | 0.0–1.0 | −0.55 to −0.20 | 0.2–1.2 | Growth: higher vol, little or no dividend |
+| Energy | 25–45 | 1.5–4.0 | −0.55 to −0.15 | 0.5–2.0 | Commodity-like vol and fatter wings |
+| Financials | 18–32 | 1.5–3.0 | −0.90 to −0.45 | 0.3–1.2 | Left-tail / credit-like put skew |
+| Health Care | 18–30 | 0.8–2.0 | −0.50 to −0.20 | 0.2–1.0 | Mid vol, modest yield |
+| Real Estate | 16–28 | 2.5–4.0 | −0.40 to −0.15 | 0.2–0.9 | High yield (REIT-like), mid vol |
+
+A record is a match only when the *free* levers on that page sit in the profile. Held classroom defaults (Forward dividend 1.5% until level 3, Price dividend until level 5) are not treated as a sector signal. So a high-yield Forward case is level 4 or 5 (where dividend is free and, at those levels, drawn in the tails). A level-5 Forward case also has a tail rate; that rate is a property of the hard level, not of the sector.
+
+Two cases per sector, typically one Forward and one Smile, are in `docs/examples/sector-cases.json` and `docs/examples/sector-cases.csv`. Check them with:
+
+```
+node --experimental-strip-types scripts/validate-cases.mts docs/examples/sector-cases.json
+```
+
+## 9. Do not
+
 
 - Do not change a value to make it "look better". The number decides the case.
 - Do not reuse a case number on the same page.

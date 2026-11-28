@@ -17,6 +17,7 @@ import {
   FORWARD_CASE,
   FORWARD_HELD,
   NORMAL,
+  forwardSteps,
   forwardRange,
   type ForwardLeverKey,
   type PriceLevelId,
@@ -36,8 +37,8 @@ const TASK: Record<PriceLevelId, string> = {
   1: "Only days move. Spot, rate, and dividend are held.",
   2: "Days and rate move. Spot and dividend are held.",
   3: "Days, rate, and dividend move. Spot is held.",
-  4: "Days, rate, and dividend move, over wider ranges. Spot is held. A rare but plausible setup: rate and dividend sit about 2 standard deviations from normal.",
-  5: "Days, rate, and dividend move over their widest case ranges. Spot is held. A rarer but plausible setup: rate and dividend sit about 3 standard deviations from normal.",
+  4: "Days, rate, and dividend move, over wider ranges. Spot is held. Rate and dividend step by 0.01 points. The match window is tighter. A rare but plausible setup: rate and dividend sit about 2 standard deviations from normal.",
+  5: "Days, rate, and dividend move over their widest case ranges. Spot is held. Rate and dividend step by 0.01 points. The match window is the tightest. A rarer but plausible setup: rate and dividend sit about 3 standard deviations from normal.",
 };
 
 const SWITCHES: { key: ForwardLeverKey; label: string }[] = [
@@ -72,6 +73,8 @@ function ForwardPage() {
   const isHeld = (key: ForwardLeverKey) => (caseOn ? heldByCase(key) : manual.includes(key));
   const range = (key: ForwardLeverKey) =>
     heldByCase(key) ? forwardRange(level, key, false) : forwardRange(level, key, caseOn);
+  const steps = forwardSteps(level, caseOn);
+  const rateDigits = steps.rate < 0.1 ? 2 : 1;
 
   useCaseClamp(caseOn, [
     { value: spot, range: range("spot"), set: setSpot },
@@ -180,8 +183,8 @@ function ForwardPage() {
           value={ratePct}
           min={range("rate").min}
           max={range("rate").max}
-          step={0.1}
-          display={pct(ratePct / 100)}
+          step={steps.rate}
+          display={pct(ratePct / 100, rateDigits)}
           onChange={setRatePct}
           disabled={isHeld("rate")}
         />
@@ -192,8 +195,8 @@ function ForwardPage() {
           value={divPct}
           min={range("div").min}
           max={range("div").max}
-          step={0.1}
-          display={pct(divPct / 100)}
+          step={steps.div}
+          display={pct(divPct / 100, rateDigits)}
           onChange={setDivPct}
           disabled={isHeld("div")}
         />
@@ -204,7 +207,7 @@ function ForwardPage() {
           value={days}
           min={range("days").min}
           max={range("days").max}
-          step={1}
+          step={steps.days}
           display={`${days}d`}
           onChange={setDays}
           disabled={isHeld("days")}

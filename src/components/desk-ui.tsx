@@ -308,6 +308,10 @@ function LeverDefinitionNote({ id, label }: { id: LeverId; label: string }) {
           <dt className="text-xs tracking-[0.16em] text-brass uppercase">In the formula</dt>
           <dd className="text-muted">{def.role}</dd>
         </div>
+        <div>
+          <dt className="text-xs tracking-[0.16em] text-brass uppercase">Trend</dt>
+          <dd className="text-muted">{def.trend}</dd>
+        </div>
       </dl>
     </details>
   );

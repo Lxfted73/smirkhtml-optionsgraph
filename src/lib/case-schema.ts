@@ -157,6 +157,8 @@ export type CaseRecord = {
   target: Record<string, number>;
   /** |z| from NORMAL for each tail lever on the page. Rounded to 2 places. */
   tailSigma: Record<string, number>;
+  /** Optional label, for example "sector:Utilities". Not used by the generator. */
+  profile?: string;
   real?: RealSource;
 };
 

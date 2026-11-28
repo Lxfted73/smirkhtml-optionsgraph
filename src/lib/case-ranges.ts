@@ -70,7 +70,8 @@ export function priceRange(level: PriceLevelId, lever: PriceLeverKey, caseOn: bo
 
 /**
  * Forward, five levels. Spot is held in every level. Difficulty goes up by freeing more of the
- * other levers in F = S·exp((r−q)T) and by widening their ranges.
+ * other levers in F = S·exp((r−q)T), widening their ranges, tightening the match band, and
+ * (at levels 4 and 5) using finer rate and dividend steps.
  * A lever that is missing from FORWARD_CASE[level] is held at FORWARD_HELD.
  */
 export type ForwardLeverKey = "spot" | "days" | "rate" | "div";
@@ -92,14 +93,41 @@ export const FORWARD_CASE: Record<PriceLevelId, Partial<Record<ForwardLeverKey, 
   5: { days: r(7, 180), rate: r(0, 8), div: r(0, 4) },
 };
 
-/** Half-width of the band around the forward target, in dollars on a stock held at 100. */
+/**
+ * Half-width of the band around the forward target, in dollars on a stock held at 100.
+ * Tightens as the level rises, so a harder case needs a closer match and finer lever work.
+ *
+ * Why these widths: at held carry (r=4%, q=1.5%) one day moves F by about $0.007. A 0.1%
+ * rate or dividend step moves F by about $0.008 at 30 days and $0.049 at 180 days; a 0.01%
+ * step is a tenth of that. L1 (±$0.25, days only) is a neighborhood of about a month. L2
+ * (±$0.12) still leaves room on days and a 0.1% rate grid. L3 (±$0.05) is about one 0.1%
+ * carry step at 90 days, so rate and dividend both have to be close. L4 (±$0.02) and L5
+ * (±$0.01) are tighter than a 0.1% step at most tenors in the range, so a coarse rate or
+ * dividend move overshoots and the 0.01% steps are what land you in the band.
+ */
 export const FORWARD_TOLERANCE: Record<PriceLevelId, number> = {
-  1: 0.03,
-  2: 0.05,
-  3: 0.07,
-  4: 0.09,
-  5: 0.12,
+  1: 0.25,
+  2: 0.12,
+  3: 0.05,
+  4: 0.02,
+  5: 0.01,
 };
+
+/** Slider and generator steps for each Forward lever, by level. Days stay at 1. */
+export const FORWARD_STEPS: Record<PriceLevelId, { days: number; rate: number; div: number }> = {
+  1: { days: 1, rate: 0.1, div: 0.1 },
+  2: { days: 1, rate: 0.1, div: 0.1 },
+  3: { days: 1, rate: 0.1, div: 0.1 },
+  4: { days: 1, rate: 0.01, div: 0.01 },
+  5: { days: 1, rate: 0.01, div: 0.01 },
+};
+
+/** When the case is off, rate and dividend keep the fine 0.01 step so a typed value is not snapped away. */
+export const FORWARD_STEPS_OPEN = { days: 1, rate: 0.01, div: 0.01 } as const;
+
+export function forwardSteps(level: PriceLevelId, caseOn: boolean) {
+  return caseOn ? FORWARD_STEPS[level] : FORWARD_STEPS_OPEN;
+}
 
 export function forwardRange(level: PriceLevelId, lever: ForwardLeverKey, caseOn: boolean): Range {
   if (!caseOn) return FORWARD_OPEN[lever];

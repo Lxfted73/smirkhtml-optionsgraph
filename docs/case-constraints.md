@@ -73,15 +73,17 @@ Delta, Smile, and Probe do not have the five Price levels. One case range is eno
 
 ## Forward levels
 
-A lever is a changeable input value in the page's equation: one variable of the formula. On Forward the equation is F = S·exp((r−q)T). Spot is held at 100 in every level. Difficulty rises by freeing more of the other levers and by widening their ranges. Case ids use the Price scheme (10k–50k). The ranges live in `FORWARD_CASE` in `src/lib/case-ranges.ts`, and `forwardCase` samples exactly those ranges.
+A lever is a changeable input value in the page's equation: one variable of the formula. On Forward the equation is F = S·exp((r−q)T). Spot is held at 100 in every level. Difficulty rises by freeing more of the other levers, widening their ranges, tightening the match band, and (at levels 4 and 5) using finer rate and dividend steps. Case ids use the Price scheme (10k–50k). The ranges live in `FORWARD_CASE` in `src/lib/case-ranges.ts`, and `forwardCase` samples exactly those ranges.
 
-| Level | Case ids | Held | Free, and the case range | Band (half-width) |
-|---|---|---|---|---|
-| 1 | 10k | spot 100, rate 4%, div 1.5% | days 7–90 | 0.03 |
-| 2 | 20k | spot 100, div 1.5% | days 7–120, rate 0–4 | 0.05 |
-| 3 | 30k | spot 100 | days 7–150, rate 0–6, div 0–2 | 0.07 |
-| 4 | 40k | spot 100 | days 7–180, rate 0–8, div 0–3 | 0.09 |
-| 5 | 50k | spot 100 | days 7–180, rate 0–8, div 0–4 | 0.12 |
+| Level | Case ids | Held | Free, and the case range | Band ± $ | Rate/div step |
+|---|---|---|---|---|---|
+| 1 | 10k | spot 100, rate 4%, div 1.5% | days 7–90 | 0.25 | 0.1 (held) |
+| 2 | 20k | spot 100, div 1.5% | days 7–120, rate 0–4 | 0.12 | 0.1 |
+| 3 | 30k | spot 100 | days 7–150, rate 0–6, div 0–2 | 0.05 | 0.1 |
+| 4 | 40k | spot 100 | days 7–180, rate 0–8, div 0–3 | 0.02 | 0.01 |
+| 5 | 50k | spot 100 | days 7–180, rate 0–8, div 0–4 | 0.01 | 0.01 |
+
+The band tightens as the level rises, so a harder case needs a closer match and more precise lever work. Days always step by 1. At levels 4 and 5 a 0.1-point rate or dividend move usually overshoots the band, so the sliders step by 0.01. The plus and minus buttons and the typed value (tap the number) land on that step; dragging the slider alone is too coarse on a phone.
 
 Open travel stays: spot 20–400, days 1–365, rate 0–10, div 0–8.
 
@@ -122,15 +124,15 @@ Held values: Price spot 100, days 30, rate 4%, dividend 1.5%. Forward spot 100, 
 | 4 | 50–180 | 10–160 | 0–6 | held | 12–45 | 4.5%, floor 0.20 |
 | 5 | 40–200 | 10–180 | 0–8 | 0–4 | 10–50 | 4%, floor 0.20 |
 
-**Forward** (forward price, dollars; band ± dollars)
+**Forward** (forward price, dollars; band tightens with the level)
 
-| Level | Spot | Days | Rate % | Div % | Band ± |
-| --- | --- | --- | --- | --- | --- |
-| 1 | held | 7–90 | held | held | 0.03 |
-| 2 | held | 7–120 | 0–4 | held | 0.05 |
-| 3 | held | 7–150 | 0–6 | 0–2 | 0.07 |
-| 4 | held | 7–180 | 0–8 | 0–3 | 0.09 |
-| 5 | held | 7–180 | 0–8 | 0–4 | 0.12 |
+| Level | Spot | Days | Rate % | Div % | Band ± $ | Rate/div step |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | held | 7–90 | held | held | 0.25 | 0.1 (held) |
+| 2 | held | 7–120 | 0–4 | held | 0.12 | 0.1 |
+| 3 | held | 7–150 | 0–6 | 0–2 | 0.05 | 0.1 |
+| 4 | held | 7–180 | 0–8 | 0–3 | 0.02 | 0.01 |
+| 5 | held | 7–180 | 0–8 | 0–4 | 0.01 | 0.01 |
 
 **Delta** (25-delta put strike ÷ forward; band ± ratio)
 

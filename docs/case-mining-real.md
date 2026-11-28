@@ -63,7 +63,7 @@ Note the real-vs-synthetic difference: the generator draws *every* free tail lev
 
 - **Forward spot is always 100.** Scale: divide every dollar amount (spot, strike, bid, ask) by `spot / 100`. Set `scaledToSpot100: true`. Vols, rates, days and ratios do not change. The forward target is then F/S·100.
 - **Price spot** is free from level 2 (range per level). If the real spot is inside the level's range, keep it and set `scaledToSpot100: false`. Otherwise scale to 100 and note it. Level 1 holds spot at 100, so scale.
-- Round days to a whole number, rate and dividend to 0.1, vol to 0.5, slope to 0.01, convexity to 0.05 (the slider steps), and record the rounded values in `inputs`. Keep the unrounded raw values in `real.raw`. Rounding changes nothing a player can see.
+- Round days to a whole number, rate and dividend to 0.1 (0.01 for a Forward case at level 4 or 5, where those sliders step by 0.01), vol to 0.5, slope to 0.01, convexity to 0.05 (the slider steps), and record the rounded values in `inputs`. Keep the unrounded raw values in `real.raw`. Rounding changes nothing a player can see.
 
 ## 5. Flagging 2σ and 3σ real events
 

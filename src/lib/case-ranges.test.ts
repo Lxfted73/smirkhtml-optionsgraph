@@ -14,6 +14,7 @@ import {
   TAIL_SIGMA,
   FORWARD_HELD,
   FORWARD_OPEN,
+  FORWARD_STEPS,
   FORWARD_TOLERANCE,
   forwardRange,
   PRICE_CASE,
@@ -141,7 +142,6 @@ describe("travel helpers", () => {
 });
 
 describe("forward levels", () => {
-  const step = { days: 1, rate: 0.1, div: 0.1 } as const;
   const LV: PriceLevelId[] = [1, 2, 3, 4, 5];
 
   it("holds spot at every level and frees more of the other levers as the level rises", () => {
@@ -169,7 +169,15 @@ describe("forward levels", () => {
         prev = range;
       }
     }
-    assert.ok(FORWARD_TOLERANCE[1] < FORWARD_TOLERANCE[5]);
+    for (const level of [1, 2, 3, 4] as const)
+      assert.ok(
+        FORWARD_TOLERANCE[level] > FORWARD_TOLERANCE[(level + 1) as PriceLevelId],
+        `tolerance should tighten from ${level} to ${level + 1}`,
+      );
+    assert.deepEqual(FORWARD_TOLERANCE, { 1: 0.25, 2: 0.12, 3: 0.05, 4: 0.02, 5: 0.01 });
+    assert.equal(FORWARD_STEPS[1].rate, 0.1);
+    assert.equal(FORWARD_STEPS[4].rate, 0.01);
+    assert.equal(FORWARD_STEPS[5].div, 0.01);
   });
 
   it("every case input sits inside the clipped slider and on its grid; spot is always 100", () => {
@@ -186,7 +194,10 @@ describe("forward levels", () => {
             `${level} ${lever} ${vals[lever]}`,
           );
           if (FORWARD_CASE[level][lever])
-            assert.ok(onSliderGrid(vals[lever], range.min, step[lever]), `${level} ${lever} grid`);
+            assert.ok(
+              onSliderGrid(vals[lever], range.min, FORWARD_STEPS[level][lever]),
+              `${level} ${lever} grid ${vals[lever]} step ${FORWARD_STEPS[level][lever]}`,
+            );
         }
         if (!FORWARD_CASE[level].rate) assert.equal(input.ratePct, FORWARD_HELD.ratePct);
         if (!FORWARD_CASE[level].div) assert.equal(input.divPct, FORWARD_HELD.divPct);
@@ -209,12 +220,13 @@ describe("forward levels", () => {
     }
   });
 
-  it("the band is tight enough that days alone matter at level 1", () => {
+  it("level 1 still has a spread of targets, and its band is the widest", () => {
     const a = forwardCase(10001),
       spread = new Set<number>();
     for (let n = 0; n < 200; n++) spread.add(Math.round(forwardCase(10000 + n).target * 100));
     assert.ok(spread.size > 20);
-    assert.ok(a.high - a.low < 0.1);
+    assert.equal(a.high - a.low, 0.5);
+    assert.ok(forwardCase(50001).high - forwardCase(50001).low < a.high - a.low);
   });
 
   it("open travel is unchanged", () => {

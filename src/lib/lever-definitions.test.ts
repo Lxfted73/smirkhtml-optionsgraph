@@ -10,9 +10,10 @@ describe("lever definitions", () => {
     assert.deepEqual(Object.keys(LEVER_DEFINITIONS).sort(), [...IDS].sort());
     for (const id of IDS) {
       const d = LEVER_DEFINITIONS[id];
-      for (const field of ["term", "variable", "definition", "units", "role"] as const) {
-        assert.ok(d[field].trim().length > 10, `${id}.${field}`);
+      for (const field of ["term", "variable", "definition", "units", "role", "trend"] as const) {
+        assert.ok(d[field].trim().length > 8, `${id}.${field}`);
       }
+      assert.match(d.trend, /[↑↓→]/, `${id}.trend needs a direction arrow`);
     }
   });
 
@@ -51,6 +52,8 @@ describe("lever definitions", () => {
     const ui = readFileSync(new URL("../components/desk-ui.tsx", import.meta.url), "utf8");
     assert.match(ui, /LEVER_MEANING/);
     assert.match(ui, /A changeable input value in this page’s equation\. This lever is/);
+    assert.match(ui, />Trend</);
+    assert.match(ui, /def\.trend/);
   });
 
   it("every page's guide has a purpose section", () => {

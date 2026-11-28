@@ -8,6 +8,7 @@ import {
   TAIL_SIGMA,
   FORWARD_CASE,
   FORWARD_HELD,
+  FORWARD_STEPS,
   FORWARD_TOLERANCE,
   PRICE_CASE,
   PRICE_HELD,
@@ -78,12 +79,15 @@ export function forwardInputs(caseId: number): ForwardInputs {
   const level = forwardLevel(caseId);
   const rand = rng(caseId * 1000 + 1);
   const free = FORWARD_CASE[level];
-  const days = gridPick(rand, free.days!, 1);
+  const step = FORWARD_STEPS[level];
+  const days = gridPick(rand, free.days!, step.days);
   const sigma = TAIL_SIGMA[level];
   const ratePct = free.rate
-    ? gridPick(rand, free.rate, 0.1, NORMAL.rate, sigma)
+    ? gridPick(rand, free.rate, step.rate, NORMAL.rate, sigma)
     : FORWARD_HELD.ratePct;
-  const divPct = free.div ? gridPick(rand, free.div, 0.1, NORMAL.div, sigma) : FORWARD_HELD.divPct;
+  const divPct = free.div
+    ? gridPick(rand, free.div, step.div, NORMAL.div, sigma)
+    : FORWARD_HELD.divPct;
   return { level, spot: FORWARD_HELD.spot, ratePct, divPct, days };
 }
 

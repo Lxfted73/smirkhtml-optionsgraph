@@ -1,0 +1,15 @@
+page,caseNumber,level,origin,profile,days,spot,ratePct,divPct,atmPct,slope,convexity,target_forward,target_atmCall,target_putStrikeOverForward,target_atm,target_skew90,target_rr
+forward,50017,5,synthetic,sector:Utilities,123,100,7.9,3.05,,,,101.64781267107628,,,,,
+smile,30839,3,synthetic,sector:Utilities,30,,,,18,-0.18,0.7,,,,0.18,0.02673547960018688,0.012541463232728589
+forward,50154,5,synthetic,sector:Consumer Staples,34,100,0.7,3.26,,,,99.76181835027825,,,,,
+smile,31113,3,synthetic,sector:Consumer Staples,30,,,,17.5,-0.39,0.7,,,,0.175,0.04886118788833038,0.026563759159508843
+forward,50428,5,synthetic,sector:Information Technology,105,100,0.54,0,,,,100.1554631846629,,,,,
+smile,30976,3,synthetic,sector:Information Technology,30,,,,30,-0.33,0.9,,,,0.3,0.04475972460079747,0.038339642117783124
+forward,50291,5,synthetic,sector:Energy,45,100,0.7,3.41,,,,99.66644793595869,,,,,
+smile,43306,4,synthetic,sector:Energy,46,,,,39.5,-0.15,1.2,,,,0.395,0.029125083260293616,0.02553124649897376
+forward,55909,5,synthetic,sector:Financials,114,100,0.92,3,,,,99.35246178779768,,,,,
+smile,30291,3,synthetic,sector:Financials,30,,,,19.5,-0.67,1.1,,,,0.195,0.08280246757639498,0.051513731052465206
+forward,30017,3,synthetic,sector:Health Care,75,100,5.7,1.2,,,,100.92894569877969,,,,,
+smile,31250,3,synthetic,sector:Health Care,30,,,,26,-0.38,0.85,,,,0.26,0.04947270847070462,0.03840854469680785
+forward,50565,5,synthetic,sector:Real Estate,64,100,7.79,3.24,,,,100.80099918924672,,,,,
+smile,30154,3,synthetic,sector:Real Estate,30,,,,24.5,-0.18,0.25,,,,0.245,0.021740102383329518,0.016982503364393498

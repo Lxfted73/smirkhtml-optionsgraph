@@ -1,0 +1,306 @@
+{
+  "schema": "smirk-cases/1",
+  "cases": [
+    {
+      "page": "forward",
+      "caseNumber": 50017,
+      "level": 5,
+      "origin": "synthetic",
+      "inputs": {
+        "spot": 100,
+        "days": 123,
+        "ratePct": 7.9,
+        "divPct": 3.05
+      },
+      "target": {
+        "forward": 101.64781267107628
+      },
+      "tailSigma": {
+        "ratePct": 3.9,
+        "divPct": 3.1
+      },
+      "profile": "sector:Utilities"
+    },
+    {
+      "page": "smile",
+      "caseNumber": 30839,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "atmPct": 18,
+        "slope": -0.18,
+        "convexity": 0.7,
+        "days": 30
+      },
+      "target": {
+        "atm": 0.18,
+        "skew90": 0.02673547960018688,
+        "rr": 0.012541463232728589
+      },
+      "tailSigma": {
+        "atmPct": 1.4,
+        "slope": 1.8,
+        "convexity": 1
+      },
+      "profile": "sector:Utilities"
+    },
+    {
+      "page": "forward",
+      "caseNumber": 50154,
+      "level": 5,
+      "origin": "synthetic",
+      "inputs": {
+        "spot": 100,
+        "days": 34,
+        "ratePct": 0.7,
+        "divPct": 3.26
+      },
+      "target": {
+        "forward": 99.76181835027825
+      },
+      "tailSigma": {
+        "ratePct": 3.3,
+        "divPct": 3.52
+      },
+      "profile": "sector:Consumer Staples"
+    },
+    {
+      "page": "smile",
+      "caseNumber": 31113,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "atmPct": 17.5,
+        "slope": -0.39,
+        "convexity": 0.7,
+        "days": 30
+      },
+      "target": {
+        "atm": 0.175,
+        "skew90": 0.04886118788833038,
+        "rr": 0.026563759159508843
+      },
+      "tailSigma": {
+        "atmPct": 1.5,
+        "slope": 0.4,
+        "convexity": 1
+      },
+      "profile": "sector:Consumer Staples"
+    },
+    {
+      "page": "forward",
+      "caseNumber": 50428,
+      "level": 5,
+      "origin": "synthetic",
+      "inputs": {
+        "spot": 100,
+        "days": 105,
+        "ratePct": 0.54,
+        "divPct": 0
+      },
+      "target": {
+        "forward": 100.1554631846629
+      },
+      "tailSigma": {
+        "ratePct": 3.46,
+        "divPct": 3
+      },
+      "profile": "sector:Information Technology"
+    },
+    {
+      "page": "smile",
+      "caseNumber": 30976,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "atmPct": 30,
+        "slope": -0.33,
+        "convexity": 0.9,
+        "days": 30
+      },
+      "target": {
+        "atm": 0.3,
+        "skew90": 0.04475972460079747,
+        "rr": 0.038339642117783124
+      },
+      "tailSigma": {
+        "atmPct": 1,
+        "slope": 0.8,
+        "convexity": 1.67
+      },
+      "profile": "sector:Information Technology"
+    },
+    {
+      "page": "forward",
+      "caseNumber": 50291,
+      "level": 5,
+      "origin": "synthetic",
+      "inputs": {
+        "spot": 100,
+        "days": 45,
+        "ratePct": 0.7,
+        "divPct": 3.41
+      },
+      "target": {
+        "forward": 99.66644793595869
+      },
+      "tailSigma": {
+        "ratePct": 3.3,
+        "divPct": 3.82
+      },
+      "profile": "sector:Energy"
+    },
+    {
+      "page": "smile",
+      "caseNumber": 43306,
+      "level": 4,
+      "origin": "synthetic",
+      "inputs": {
+        "atmPct": 39.5,
+        "slope": -0.15,
+        "convexity": 1.2,
+        "days": 46
+      },
+      "target": {
+        "atm": 0.395,
+        "skew90": 0.029125083260293616,
+        "rr": 0.02553124649897376
+      },
+      "tailSigma": {
+        "atmPct": 2.9,
+        "slope": 2,
+        "convexity": 2.67
+      },
+      "profile": "sector:Energy"
+    },
+    {
+      "page": "forward",
+      "caseNumber": 55909,
+      "level": 5,
+      "origin": "synthetic",
+      "inputs": {
+        "spot": 100,
+        "days": 114,
+        "ratePct": 0.92,
+        "divPct": 3
+      },
+      "target": {
+        "forward": 99.35246178779768
+      },
+      "tailSigma": {
+        "ratePct": 3.08,
+        "divPct": 3
+      },
+      "profile": "sector:Financials"
+    },
+    {
+      "page": "smile",
+      "caseNumber": 30291,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "atmPct": 19.5,
+        "slope": -0.67,
+        "convexity": 1.1,
+        "days": 30
+      },
+      "target": {
+        "atm": 0.195,
+        "skew90": 0.08280246757639498,
+        "rr": 0.051513731052465206
+      },
+      "tailSigma": {
+        "atmPct": 1.1,
+        "slope": 1.47,
+        "convexity": 2.33
+      },
+      "profile": "sector:Financials"
+    },
+    {
+      "page": "forward",
+      "caseNumber": 30017,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "spot": 100,
+        "days": 75,
+        "ratePct": 5.7,
+        "divPct": 1.2
+      },
+      "target": {
+        "forward": 100.92894569877969
+      },
+      "tailSigma": {
+        "ratePct": 1.7,
+        "divPct": 0.6
+      },
+      "profile": "sector:Health Care"
+    },
+    {
+      "page": "smile",
+      "caseNumber": 31250,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "atmPct": 26,
+        "slope": -0.38,
+        "convexity": 0.85,
+        "days": 30
+      },
+      "target": {
+        "atm": 0.26,
+        "skew90": 0.04947270847070462,
+        "rr": 0.03840854469680785
+      },
+      "tailSigma": {
+        "atmPct": 0.2,
+        "slope": 0.47,
+        "convexity": 1.5
+      },
+      "profile": "sector:Health Care"
+    },
+    {
+      "page": "forward",
+      "caseNumber": 50565,
+      "level": 5,
+      "origin": "synthetic",
+      "inputs": {
+        "spot": 100,
+        "days": 64,
+        "ratePct": 7.79,
+        "divPct": 3.24
+      },
+      "target": {
+        "forward": 100.80099918924672
+      },
+      "tailSigma": {
+        "ratePct": 3.79,
+        "divPct": 3.48
+      },
+      "profile": "sector:Real Estate"
+    },
+    {
+      "page": "smile",
+      "caseNumber": 30154,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "atmPct": 24.5,
+        "slope": -0.18,
+        "convexity": 0.25,
+        "days": 30
+      },
+      "target": {
+        "atm": 0.245,
+        "skew90": 0.021740102383329518,
+        "rr": 0.016982503364393498
+      },
+      "tailSigma": {
+        "atmPct": 0.1,
+        "slope": 1.8,
+        "convexity": 0.5
+      },
+      "profile": "sector:Real Estate"
+    }
+  ]
+}
