@@ -19,6 +19,9 @@ import {
   type Range,
 } from "./case-ranges.ts";
 
+/** A tail draw lands between minSigma and minSigma + TAIL_WIDTH standard deviations: 2 to 3 at level 4, 3 to 4 at level 5. */
+const TAIL_WIDTH = 1;
+
 function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -148,10 +151,11 @@ function onGridTail(
   const eligible: number[] = [];
   for (let i = 0; i <= steps; i++) {
     const v = Number((range.min + i * step).toFixed(6));
-    if (Math.abs(v - normal.mean) / normal.sd >= minSigma - 1e-9) eligible.push(v);
+    const z = Math.abs(v - normal.mean) / normal.sd;
+    if (z >= minSigma - 1e-9 && z <= minSigma + TAIL_WIDTH + 1e-9) eligible.push(v);
   }
   if (eligible.length === 0)
-    throw new Error(`No value in ${range.min}-${range.max} is ${minSigma} sd from normal`);
+    throw new Error(`No value in ${range.min}-${range.max} is ${minSigma} to ${minSigma + TAIL_WIDTH} sd from normal`);
   return eligible[Math.floor(rand() * eligible.length)];
 }
 
@@ -160,7 +164,7 @@ export function sigmaFrom(value: number, normal: Normal): number {
   return Math.abs(value - normal.mean) / normal.sd;
 }
 
-function atmCall(
+export function atmCall(
   spot: number,
   ratePct: number,
   divPct: number,

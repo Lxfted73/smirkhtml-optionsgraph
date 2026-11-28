@@ -1,0 +1,51 @@
+{
+  "schema": "smirk-cases/1",
+  "cases": [
+    {
+      "page": "delta",
+      "caseNumber": 39001,
+      "level": 3,
+      "origin": "real",
+      "inputs": {
+        "days": 45,
+        "atmPct": 28,
+        "slope": -0.5
+      },
+      "target": {
+        "putStrikeOverForward": 0.9336246692987837
+      },
+      "tailSigma": {
+        "atmPct": 0.6,
+        "slope": 0.33
+      },
+      "real": {
+        "ticker": "EXAMPLE",
+        "asOf": "2026-01-02T15:30:00-05:00",
+        "sourceUrls": [
+          "https://example.invalid/option-chain",
+          "https://example.invalid/treasury-par-yield-curve"
+        ],
+        "fields": {
+          "spot": "FORMAT EXAMPLE, not market data: chain page, last trade at asOf",
+          "strike": "chain page",
+          "bid": "chain page",
+          "ask": "chain page",
+          "ratePct": "Treasury par yield curve, 1.5-month tenor interpolated, converted to continuous compounding",
+          "divPct": "implied from put-call parity across the chain"
+        },
+        "raw": {
+          "spot": 100,
+          "strike": 90,
+          "side": "put",
+          "bid": 0.88,
+          "ask": 0.9,
+          "days": 45,
+          "ratePct": 4.3,
+          "divPct": 1.2,
+          "ivPct": 31.5
+        },
+        "scaledToSpot100": false
+      }
+    }
+  ]
+}

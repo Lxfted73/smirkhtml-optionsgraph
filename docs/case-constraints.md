@@ -94,8 +94,70 @@ Open travel stays: spot 20–400, days 1–365, rate 0–10, div 0–8.
 - No new industries. Mill and stock stay the only Price stories.
 
 
+## Case numbers
+
+A case number is five digits, 10000 to 59999. **The leading digit is the level.**
+
+| Case numbers | Level | Label |
+| --- | --- | --- |
+| 10000–19999 | L1 | 10k |
+| 20000–29999 | L2 | 20k |
+| 30000–39999 | L3 | 30k |
+| 40000–49999 | L4 | 40k |
+| 50000–59999 | L5 | 50k |
+
+The last four digits are the seed. The same number always gives the same case. Picking a level rolls a number in its band. Typing a number sets the level. `?case=30421` in the address bar does the same, on Price, Forward, Delta and Smile. Code: `src/lib/case-number.ts`. Probe has no case number.
+
+## Level tables (case on; "held" means fixed at the held value)
+
+Held values: Price spot 100, days 30, rate 4%, dividend 1.5%. Forward spot 100, rate 4%, dividend 1.5%. Delta days 30, vol 22%, slope −0.45. Smile vol 22%, slope −0.45, convexity 0.35, days 30. Delta and Smile also use spot 100, rate 4%, dividend 1.5%, which are not on those pages.
+
+**Price** (ATM call; band = max(share × target, floor) dollars)
+
+| Level | Spot | Days | Rate % | Div % | Vol % | Band |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | held | held | held | held | 15–40 | 10%, floor 0.35 |
+| 2 | 70–150 | held | held | held | 15–40 | 6%, floor 0.25 |
+| 3 | 70–150 | 10–120 | held | held | 15–40 | 5%, floor 0.22 |
+| 4 | 50–180 | 10–160 | 0–6 | held | 12–45 | 4.5%, floor 0.20 |
+| 5 | 40–200 | 10–180 | 0–8 | 0–4 | 10–50 | 4%, floor 0.20 |
+
+**Forward** (forward price, dollars; band ± dollars)
+
+| Level | Spot | Days | Rate % | Div % | Band ± |
+| --- | --- | --- | --- | --- | --- |
+| 1 | held | 7–90 | held | held | 0.03 |
+| 2 | held | 7–120 | 0–4 | held | 0.05 |
+| 3 | held | 7–150 | 0–6 | 0–2 | 0.07 |
+| 4 | held | 7–180 | 0–8 | 0–3 | 0.09 |
+| 5 | held | 7–180 | 0–8 | 0–4 | 0.12 |
+
+**Delta** (25-delta put strike ÷ forward; band ± ratio)
+
+| Level | Days | ATM vol % | Slope α | Band ± |
+| --- | --- | --- | --- | --- |
+| 1 | held | 15–40 | held | 0.020 |
+| 2 | 14–90 | 15–40 | held | 0.015 |
+| 3 | 14–120 | 15–40 | −0.9 to 0 | 0.012 |
+| 4 | 10–160 | 12–45 | −1.0 to 0.1 | 0.010 |
+| 5 | 7–180 | 10–50 | −1.1 to 0.2 | 0.008 |
+
+**Smile** (reads at the page's days; band ± in vol, 0.005 is half a vol point)
+
+| Level | ATM vol % | Slope α | Convexity β | Days | Reads asked | Band ± |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 16–40 | held | held | held | ATM | 0.008 |
+| 2 | 16–40 | −0.85 to −0.05 | held | held | ATM, 90% skew | 0.007 |
+| 3 | 16–40 | −0.85 to −0.05 | 0–1.6 | held | ATM, 90% skew, 25Δ gap | 0.006 |
+| 4 | 12–45 | −1.0 to 0.1 | 0–3 | 7–120 | all three | 0.005 |
+| 5 | 10–50 | −1.1 to 0.2 | 0–4 | 7–180 | all three | 0.004 |
+
+Probe: one lever, strike as a percent of the forward, 80–120 with the case on, 70–130 off. No levels, no case number.
+
 ## Hard levels: rare but plausible
 
-Levels 4 and 5, on Price and Forward, draw their targets from the tails. Level 4 is at least 2 standard deviations from normal, level 5 at least 3. The travel ranges above do not change. The tail only decides where inside them the target is drawn. Levels 1 to 3 draw anywhere in range.
+Levels 4 and 5 draw their tail levers **2 to 3 standard deviations** (L4) and **3 to 4 standard deviations** (L5) from normal, one-sided or two-sided, whichever side the range allows. The travel ranges above do not change. The tail only decides where inside them the target is drawn. Levels 1 to 3 draw anywhere in range.
 
-Normal, from `NORMAL` in `src/lib/case-ranges.ts`: rate 4% (sd 1 point), dividend yield 1.5% (sd 0.5 point), ATM vol 25% (sd 5 points). Spot and days are not statistical levers and are not tailed. Examples: a vol spike, a very high or very low rate, a big dividend or none.
+Normal, from `NORMAL` in `src/lib/case-ranges.ts`: vol 25% (sd 5 points), rate 4% (sd 1), dividend yield 1.5% (sd 0.5), slope −0.45 (sd 0.15), convexity 0.4 (sd 0.3). Spot and days are not statistical levers and are not tailed. Examples: a vol spike, a very high or very low rate, a big dividend or none, a steep put skew.
+
+Which levers are tailed: Price rate, vol (L4) and rate, dividend, vol (L5). Forward rate and dividend. Delta vol and slope. Smile vol, slope and convexity.

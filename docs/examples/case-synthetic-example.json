@@ -1,0 +1,23 @@
+{
+  "schema": "smirk-cases/1",
+  "cases": [
+    {
+      "page": "delta",
+      "caseNumber": 30421,
+      "level": 3,
+      "origin": "synthetic",
+      "inputs": {
+        "days": 32,
+        "atmPct": 37,
+        "slope": -0.3
+      },
+      "target": {
+        "putStrikeOverForward": 0.9307434194682259
+      },
+      "tailSigma": {
+        "atmPct": 2.4,
+        "slope": 1
+      }
+    }
+  ]
+}

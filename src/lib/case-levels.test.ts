@@ -33,7 +33,7 @@ import { deltaWhy, smileWhy } from "./case-reasons.ts";
 
 const LV: CaseLevel[] = [1, 2, 3, 4, 5];
 const sample = (level: CaseLevel, n = 150) =>
-  Array.from({ length: n }, (_, i) => level * 10000 + i * 61);
+  Array.from({ length: n }, (_, i) => level * 10000 + i * Math.floor(9999 / n));
 const sigma = (v: number, n: { mean: number; sd: number }) => Math.abs(v - n.mean) / n.sd;
 
 describe("case numbers: the leading digit is the level", () => {
@@ -155,15 +155,19 @@ describe("delta levels", () => {
       assert.ok(DELTA_TOLERANCE[l] < DELTA_TOLERANCE[(l - 1) as PriceLevelId]);
     }
   });
-  it("level 4 draws vol and slope >= 2 sd from normal, level 5 >= 3 sd", () => {
+  it("level 4 draws vol and slope 2 to 3 sd from normal, level 5 3 to 4 sd", () => {
     for (const [level, min] of [
       [4, 2],
       [5, 3],
     ] as const) {
       for (const n of sample(level, 300)) {
         const i = deltaInputs(n);
-        assert.ok(sigma(i.atmPct, NORMAL.vol) >= min - 1e-9, `vol ${i.atmPct} @${n}`);
-        assert.ok(sigma(i.slope, NORMAL.slope) >= min - 1e-9, `slope ${i.slope} @${n}`);
+        for (const [name, z] of [
+          ["vol", sigma(i.atmPct, NORMAL.vol)],
+          ["slope", sigma(i.slope, NORMAL.slope)],
+        ] as const) {
+          assert.ok(z >= min - 1e-9 && z <= min + 1 + 1e-9, `${name} z=${z} @${n}`);
+        }
       }
     }
   });
@@ -250,16 +254,20 @@ describe("smile levels", () => {
       }
     }
   });
-  it("levels 4 and 5 draw vol, slope and convexity at least 2 and 3 sd from normal", () => {
+  it("levels 4 and 5 draw vol, slope and convexity 2 to 3 and 3 to 4 sd from normal", () => {
     for (const [level, min] of [
       [4, 2],
       [5, 3],
     ] as const) {
       for (const n of sample(level, 300)) {
         const i = smileInputs(n);
-        assert.ok(sigma(i.atmPct, NORMAL.vol) >= min - 1e-9, `vol ${i.atmPct}`);
-        assert.ok(sigma(i.slope, NORMAL.slope) >= min - 1e-9, `slope ${i.slope}`);
-        assert.ok(sigma(i.convexity, NORMAL.convexity) >= min - 1e-9, `convexity ${i.convexity}`);
+        for (const [name, z] of [
+          ["vol", sigma(i.atmPct, NORMAL.vol)],
+          ["slope", sigma(i.slope, NORMAL.slope)],
+          ["convexity", sigma(i.convexity, NORMAL.convexity)],
+        ] as const) {
+          assert.ok(z >= min - 1e-9 && z <= min + 1 + 1e-9, `${name} z=${z} @${n}`);
+        }
       }
     }
   });

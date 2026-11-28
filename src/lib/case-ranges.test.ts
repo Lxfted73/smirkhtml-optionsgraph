@@ -109,6 +109,8 @@ describe("price case ranges match the spec table", () => {
       for (const lever of Object.keys(PRICE_CASE[level]) as PriceLeverKey[]) {
         const range = PRICE_CASE[level][lever]!;
         const s = seen[lever];
+        // Tailed levers at levels 4 and 5 are drawn only 2-3 (or 3-4) sd out, so their ends are not reached.
+        if (level >= 4 && (lever === "rate" || lever === "vol" || lever === "div")) continue;
         assert.ok(s.lo - range.min <= STEP[lever] * 3, `${level} ${lever} low end ${s.lo}`);
         assert.ok(range.max - s.hi <= STEP[lever] * 3, `${level} ${lever} high end ${s.hi}`);
       }
@@ -124,8 +126,14 @@ describe("price case ranges match the spec table", () => {
 
 describe("travel helpers", () => {
   it("travelOf picks open or case", () => {
-    assert.deepEqual(travelOf({ open: { min: 1, max: 365 }, case: { min: 14, max: 160 } }, true), { min: 14, max: 160 });
-    assert.deepEqual(travelOf({ open: { min: 1, max: 365 }, case: { min: 14, max: 160 } }, false), { min: 1, max: 365 });
+    assert.deepEqual(travelOf({ open: { min: 1, max: 365 }, case: { min: 14, max: 160 } }, true), {
+      min: 14,
+      max: 160,
+    });
+    assert.deepEqual(travelOf({ open: { min: 1, max: 365 }, case: { min: 14, max: 160 } }, false), {
+      min: 1,
+      max: 365,
+    });
   });
   it("clamps to the nearest edge", () => {
     assert.equal(clampToRange(30, { min: 70, max: 150 }), 70);
@@ -247,7 +255,7 @@ describe("harder levels draw rare but plausible tails", () => {
     assert.deepEqual(TAIL_SIGMA, { 1: 0, 2: 0, 3: 0, 4: 2, 5: 3 });
   });
 
-  it("Forward level 4 and 5: rate and dividend sit at least 2 and 3 sd from normal", () => {
+  it("Forward level 4 and 5: rate and dividend sit 2 to 3 and 3 to 4 sd from normal", () => {
     for (const [level, k] of [
       [4, 2],
       [5, 3],
@@ -255,8 +263,16 @@ describe("harder levels draw rare but plausible tails", () => {
       const seen = { rateHigh: false, rateLow: false, divHigh: false };
       for (let n = 0; n < 2000; n++) {
         const i = forwardInputs(level * 10000 + n * 4);
-        assert.ok(sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9, `L${level} rate ${i.ratePct}`);
-        assert.ok(sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9, `L${level} div ${i.divPct}`);
+        assert.ok(
+          sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9 &&
+            sigmaFrom(i.ratePct, NORMAL.rate) <= k + 1 + 1e-9,
+          `L${level} rate ${i.ratePct}`,
+        );
+        assert.ok(
+          sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9 &&
+            sigmaFrom(i.divPct, NORMAL.div) <= k + 1 + 1e-9,
+          `L${level} div ${i.divPct}`,
+        );
         if (i.ratePct > NORMAL.rate.mean) seen.rateHigh = true;
         else seen.rateLow = true;
         if (i.divPct > NORMAL.div.mean) seen.divHigh = true;
@@ -279,10 +295,22 @@ describe("harder levels draw rare but plausible tails", () => {
     ] as const) {
       for (let n = 0; n < 2000; n++) {
         const i = priceInputs(level * 10000 + n * 4);
-        assert.ok(sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9, `L${level} rate ${i.ratePct}`);
-        assert.ok(sigmaFrom(i.atmPct, NORMAL.vol) >= k - 1e-9, `L${level} vol ${i.atmPct}`);
+        assert.ok(
+          sigmaFrom(i.ratePct, NORMAL.rate) >= k - 1e-9 &&
+            sigmaFrom(i.ratePct, NORMAL.rate) <= k + 1 + 1e-9,
+          `L${level} rate ${i.ratePct}`,
+        );
+        assert.ok(
+          sigmaFrom(i.atmPct, NORMAL.vol) >= k - 1e-9 &&
+            sigmaFrom(i.atmPct, NORMAL.vol) <= k + 1 + 1e-9,
+          `L${level} vol ${i.atmPct}`,
+        );
         if (level === 5)
-          assert.ok(sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9, `L5 div ${i.divPct}`);
+          assert.ok(
+            sigmaFrom(i.divPct, NORMAL.div) >= k - 1e-9 &&
+              sigmaFrom(i.divPct, NORMAL.div) <= k + 1 + 1e-9,
+            `L5 div ${i.divPct}`,
+          );
       }
     }
   });
