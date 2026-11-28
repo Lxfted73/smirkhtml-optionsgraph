@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, Guide, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, Guide, HoldSwitch, PageShell, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { FORWARD_TRAVEL, travelOf } from "@/lib/case-ranges";
+import { FORWARD_WHY } from "@/lib/case-reasons";
+import { useCaseClamp } from "@/lib/use-case-clamp";
 import { forwardCase } from "@/lib/cases";
 import { useDeskStore } from "@/lib/desk-store";
 
@@ -18,19 +21,36 @@ function ForwardPage() {
   const setDivPct = useDeskStore((s) => s.setDivPct);
   const setDays = useDeskStore((s) => s.setDays);
   const band = forwardCase(caseId);
+  const caseOn = useDeskStore((s) => s.caseOn.forward);
+  const setCaseOn = useDeskStore((s) => s.setCaseOn);
+  const spotRange = travelOf(FORWARD_TRAVEL.spot, caseOn);
+  const rateRange = travelOf(FORWARD_TRAVEL.rate, caseOn);
+  const divRange = travelOf(FORWARD_TRAVEL.div, caseOn);
+  const daysRange = travelOf(FORWARD_TRAVEL.days, caseOn);
+  useCaseClamp(caseOn, [
+    { value: spot, range: spotRange, set: setSpot },
+    { value: ratePct, range: rateRange, set: setRatePct },
+    { value: divPct, range: divRange, set: setDivPct },
+    { value: days, range: daysRange, set: setDays },
+  ]);
 
   return (
     <PageShell kicker="Where the center sits" title="Forward" formula="F = S · exp((r − q) · T)">
-      <CaseMark
-        caseId={caseId}
-        onNew={reroll}
-        task="Move the levers until your forward sits in the band."
-        rows={[{ label: "Your forward", yours: model.forward, low: band.low, high: band.high, format: (value) => num(value) }]}
-      />
-      <SliderField label="Spot" value={spot} min={20} max={400} step={1} display={num(spot, 0)} onChange={setSpot} />
-      <SliderField label="Rate" value={ratePct} min={0} max={10} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} />
-      <SliderField label="Dividend yield" value={divPct} min={0} max={8} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} />
-      <SliderField label="Days" value={days} min={1} max={365} step={1} display={`${days}d`} onChange={setDays} />
+      <div className="mb-3">
+        <HoldSwitch label="Case" on={caseOn} locked={false} onToggle={() => setCaseOn("forward", !caseOn)} />
+      </div>
+      {caseOn ? (
+        <CaseMark
+          caseId={caseId}
+          onNew={reroll}
+          task="Move the levers until your forward sits in the band."
+          rows={[{ label: "Your forward", yours: model.forward, low: band.low, high: band.high, format: (value) => num(value) }]}
+        />
+      ) : null}
+      <SliderField label="Spot" reason={caseOn ? FORWARD_WHY.spot : undefined} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} />
+      <SliderField label="Rate" reason={caseOn ? FORWARD_WHY.rate : undefined} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} />
+      <SliderField label="Dividend yield" reason={caseOn ? FORWARD_WHY.div : undefined} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} />
+      <SliderField label="Days" reason={caseOn ? FORWARD_WHY.days : undefined} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} />
       <Guide
         steps={[
           "The forward is the stock price pulled forward by the rate and pushed back by dividends.",
