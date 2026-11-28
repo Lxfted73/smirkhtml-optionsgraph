@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { rollCase, rollPriceCase, type PriceLevel } from "@/lib/cases";
+import type { CasePage } from "@/lib/case-ranges";
 
 export type DeskState = {
   spot: number;
@@ -19,6 +20,9 @@ export type DeskState = {
   setConvexity: (value: number) => void;
   setProbePct: (value: number) => void;
   setSmile: (slope: number, convexity: number) => void;
+  /** Case on means each free lever uses its case travel. Off means open travel. */
+  caseOn: Record<CasePage, boolean>;
+  setCaseOn: (page: CasePage, on: boolean) => void;
   forwardCase: number;
   priceCase: number;
   deltaCase: number;
@@ -47,6 +51,8 @@ export const useDeskStore = create<DeskState>((set) => ({
   setConvexity: (convexity) => set({ convexity }),
   setProbePct: (probePct) => set({ probePct }),
   setSmile: (slope, convexity) => set({ slope, convexity }),
+  caseOn: { price: true, forward: true, delta: true, smile: true, probe: true },
+  setCaseOn: (page, on) => set((state) => ({ caseOn: { ...state.caseOn, [page]: on } })),
   forwardCase: 1842,
   priceCase: 10003,
   deltaCase: 3630,

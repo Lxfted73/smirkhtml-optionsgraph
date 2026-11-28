@@ -146,6 +146,7 @@ export function PageShell({
 export function SliderField({
   label,
   hint,
+  reason,
   value,
   min,
   max,
@@ -156,6 +157,8 @@ export function SliderField({
 }: {
   label: string;
   hint?: string;
+  /** Why the case range is what it is. Shown above the hint while the case clips this lever. */
+  reason?: string;
   value: number;
   min: number;
   max: number;
@@ -204,6 +207,11 @@ export function SliderField({
           +
         </button>
       </div>
+      {reason ? (
+        <p data-testid={`case-reason-${label}`} className="text-sm text-fg">
+          {reason}
+        </p>
+      ) : null}
       {hint ? <p className="text-sm text-muted">{hint}</p> : null}
     </div>
   );
@@ -399,7 +407,14 @@ export function DeltaChart() {
   );
 }
 
-export function PresetRow() {
+export function PresetRow({
+  fits,
+  blockedReason,
+}: {
+  /** While the case is on, a preset that falls outside the case range is not offered. */
+  fits?: (preset: { slope: number; convexity: number }) => boolean;
+  blockedReason?: string;
+}) {
   const slope = useDeskStore((s) => s.slope);
   const convexity = useDeskStore((s) => s.convexity);
   const setSmile = useDeskStore((s) => s.setSmile);
@@ -407,14 +422,17 @@ export function PresetRow() {
     <div className="mt-2 flex flex-wrap gap-2">
       {PRESETS.map((preset) => {
         const active = Math.abs(slope - preset.slope) < 1e-9 && Math.abs(convexity - preset.convexity) < 1e-9;
+        const blocked = fits ? !fits(preset) : false;
         return (
           <button
             key={preset.id}
             type="button"
+            disabled={blocked}
+            title={blocked ? blockedReason : undefined}
             onClick={() => setSmile(preset.slope, preset.convexity)}
             className={
               "min-h-11 rounded-full border px-3 text-sm " +
-              (active ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+              (blocked ? "border-line bg-raised text-muted opacity-50" : active ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
             }
           >
             {preset.name}
@@ -449,5 +467,34 @@ function ChartTip({
         </p>
       ))}
     </div>
+  );
+}
+
+export function HoldSwitch({
+  label,
+  on,
+  locked,
+  onToggle,
+}: {
+  label: string;
+  on: boolean;
+  locked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={locked}
+      onClick={onToggle}
+      className="flex min-h-11 items-center justify-between gap-2 rounded-full border border-line bg-surface px-3 text-sm"
+    >
+      <span className={on ? "text-fg" : "text-muted"}>{label}</span>
+      <span className={"relative h-5 w-9 shrink-0 rounded-full " + (on ? "bg-brass" : "bg-line")}>
+        <span className={"absolute top-0.5 size-4 rounded-full bg-bg " + (on ? "translate-x-4" : "translate-x-0.5")} />
+      </span>
+    </button>
   );
 }

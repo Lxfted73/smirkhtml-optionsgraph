@@ -1,3 +1,5 @@
+import { PRICE_CASE, PRICE_OPEN, type PriceLevelId } from "./case-ranges.ts";
+
 export type Tale = "mill" | "stock";
 export type LeverName = "spot" | "vol" | "days" | "rate" | "div";
 
@@ -70,4 +72,48 @@ function stockLever(lever: LeverName, value: string): string {
     return `The interest rate is ${value}. It lifts the forward, and discounting pulls the fee back down. For a call struck at the forward those cancel, so the fee barely changes. If the strike were fixed and the stock then rallied, the rate would matter more. That is not this lever.`;
   }
   return `The dividend yield is ${value}. Dividends leave the stock, so the forward is lower. A higher yield makes the at-the-money call cheaper. A lower yield makes it more expensive.`;
+}
+
+const unit: Record<LeverName, string> = { spot: "", vol: "%", days: "", rate: "%", div: "%" };
+
+function openNumber(lever: LeverName, edge: "min" | "max"): string {
+  return `${PRICE_OPEN[lever][edge]}${unit[lever]}`;
+}
+
+/**
+ * The refusal sentence under a free lever while the case is on. The numbers come from
+ * PRICE_CASE, the same table priceCase samples, so the words cannot disagree with the slider.
+ * The spot sentence never says an old call moves into the money, and the rate sentence never says a
+ * higher rate makes this fee larger.
+ */
+export function rangeWhy(tale: Tale, level: PriceLevelId, lever: LeverName): string {
+  const range = PRICE_CASE[level][lever];
+  if (!range) return "";
+  const { min, max } = range;
+  const mill = tale === "mill";
+  if (lever === "vol") {
+    const wild = mill ? "a drought or a war" : "a crash month";
+    const quiet = mill ? "corn" : "the stock";
+    return `${min}% pretends ${quiet} barely moves. ${max}% is ${wild}. This case is a normal month, so the fee is priced between those.`;
+  }
+  if (lever === "spot") {
+    const thing = mill
+      ? `The mill can see the cash market. Corn is not ${openNumber("spot", "min")} and it is not ${openNumber("spot", "max")}.`
+      : `The stock is not ${openNumber("spot", "min")} and it is not ${openNumber("spot", "max")}. The desk can see where it trades.`;
+    return `${thing} The quote stays between ${min} and ${max}.`;
+  }
+  if (lever === "days") {
+    const window = max <= 120 ? "weeks" : "weeks and months";
+    return mill
+      ? `The feed was not promised for tomorrow and not for a year. The call covers the ${window} the mill is actually uncovered, ${min} to ${max} days.`
+      : `Nobody quotes a call that expires tomorrow, and nobody asks for a year here. The call covers the ${window} the buyer actually cares about, ${min} to ${max} days.`;
+  }
+  if (lever === "rate") {
+    return mill
+      ? `Borrowing is a normal rate, not ${openNumber("rate", "max")}. This quote stays between ${min} and ${max}.`
+      : `The interest rate is a normal one, not ${openNumber("rate", "max")}. This quote stays between ${min} and ${max}.`;
+  }
+  return mill
+    ? `Stored corn does not pay a ${openNumber("div", "max")} yield in a normal market. This quote keeps the yield between ${min} and ${max}.`
+    : `A ${openNumber("div", "max")} dividend yield is not a normal stock. This quote keeps the yield between ${min} and ${max}.`;
 }

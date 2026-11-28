@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CaseMark, Guide, PageShell, PriceChart, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
+import { CaseMark, Guide, HoldSwitch, PageShell, PriceChart, SliderField, num, pct, useDeskModel } from "@/components/desk-ui";
 import { priceCase, priceLevel, type PriceLevel } from "@/lib/cases";
-import { leverWhy, taleText, type Tale } from "@/lib/price-stories";
+import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
+import { priceRange } from "@/lib/case-ranges";
+import { useCaseClamp } from "@/lib/use-case-clamp";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/price")({ component: PricePage });
@@ -20,7 +22,7 @@ const TASK: Record<PriceLevel, string> = {
   2: "Spot is free. Days, rate, and dividend stay held.",
   3: "Spot and days are free. Rate and dividend stay held.",
   4: "Dividend stays held. The other levers move.",
-  5: "No switch is held. All five levers move.",
+  5: "No switch is held. All five levers move, each inside its level-5 range, because the book still has to be one a manager would look at.",
 };
 
 type HoldKey = "spot" | "days" | "rate" | "div";
@@ -50,7 +52,9 @@ function PricePage() {
   const band = priceCase(caseId);
   const quizLevel = priceLevel(caseId);
   const fixed = band.locks;
-  const [caseOn, setCaseOn] = useState(true);
+  const caseOn = useDeskStore((s) => s.caseOn.price);
+  const setCaseOnFor = useDeskStore((s) => s.setCaseOn);
+  const setCaseOn = (on: boolean) => setCaseOnFor("price", on);
   const [tale, setTale] = useState<Tale>("mill");
   const [fullTale, setFullTale] = useState(false);
   const [freeLevel, setFreeLevel] = useState<PriceLevel>(quizLevel);
@@ -63,6 +67,34 @@ function PricePage() {
     rate: holds.includes("rate"),
     div: holds.includes("div"),
   };
+
+  // Case on: a free lever travels only the range priceCase samples. Case off: open travel, no snapping.
+  const heldByCase = (key: HoldKey) => caseOn && levelHolds.includes(key);
+  const travel = {
+    spot: priceRange(level, "spot", caseOn),
+    vol: priceRange(level, "vol", caseOn),
+    days: priceRange(level, "days", caseOn),
+    rate: priceRange(level, "rate", caseOn),
+    div: priceRange(level, "div", caseOn),
+  };
+  // Held levers keep open travel on screen and are pinned to the case constant below.
+  const openOr = (lever: "spot" | "vol" | "days" | "rate" | "div", key?: HoldKey) =>
+    key && heldByCase(key) ? priceRange(level, lever, false) : travel[lever];
+  const spotRange = openOr("spot", "spot");
+  const daysRange = openOr("days", "days");
+  const rateRange = openOr("rate", "rate");
+  const divRange = openOr("div", "div");
+  const volRange = travel.vol;
+  // The refusal sentence shows only while the case clips that lever. Held levers keep their held reason.
+  const freeReason = (lever: "spot" | "vol" | "days" | "rate" | "div", key?: HoldKey) =>
+    caseOn && !(key && heldByCase(key)) ? rangeWhy(tale, level, lever) : undefined;
+  useCaseClamp(caseOn, [
+    { value: spot, range: spotRange, set: setSpot },
+    { value: atmPct, range: volRange, set: setAtmPct },
+    { value: days, range: daysRange, set: setDays },
+    { value: ratePct, range: rateRange, set: setRatePct },
+    { value: divPct, range: divRange, set: setDivPct },
+  ]);
 
   useEffect(() => {
     if (!caseOn) {
@@ -150,11 +182,11 @@ function PricePage() {
         Forward {num(model.forward)} · call at probe {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
       </p>
       <div className="mt-2">
-        <SliderField label="Spot" hint={leverWhy(tale, "spot", num(spot, 0), held.spot, caseOn && levelHolds.includes("spot"))} value={spot} min={20} max={400} step={1} display={num(spot, 0)} onChange={setSpot} disabled={held.spot} />
-        <SliderField label="ATM vol" hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)} value={atmPct} min={5} max={80} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
-        <SliderField label="Days" hint={leverWhy(tale, "days", `${days} days`, held.days, caseOn && levelHolds.includes("days"))} value={days} min={1} max={365} step={1} display={`${days}d`} onChange={setDays} disabled={held.days} />
-        <SliderField label="Rate" hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, caseOn && levelHolds.includes("rate"))} value={ratePct} min={0} max={10} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={held.rate} />
-        <SliderField label="Dividend yield" hint={leverWhy(tale, "div", pct(divPct / 100), held.div, caseOn && levelHolds.includes("div"))} value={divPct} min={0} max={8} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={held.div} />
+        <SliderField label="Spot" reason={freeReason("spot", "spot")} hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))} value={spot} min={spotRange.min} max={spotRange.max} step={1} display={num(spot, 0)} onChange={setSpot} disabled={held.spot} />
+        <SliderField label="ATM vol" reason={freeReason("vol")} hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)} value={atmPct} min={volRange.min} max={volRange.max} step={0.5} display={pct(atmPct / 100)} onChange={setAtmPct} />
+        <SliderField label="Days" reason={freeReason("days", "days")} hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))} value={days} min={daysRange.min} max={daysRange.max} step={1} display={`${days}d`} onChange={setDays} disabled={held.days} />
+        <SliderField label="Rate" reason={freeReason("rate", "rate")} hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))} value={ratePct} min={rateRange.min} max={rateRange.max} step={0.1} display={pct(ratePct / 100)} onChange={setRatePct} disabled={held.rate} />
+        <SliderField label="Dividend yield" reason={freeReason("div", "div")} hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))} value={divPct} min={divRange.min} max={divRange.max} step={0.1} display={pct(divPct / 100)} onChange={setDivPct} disabled={held.div} />
       </div>
       <Guide
         steps={[
@@ -197,34 +229,5 @@ function TaleBlock({ text }: { text: string }) {
         </p>
       ))}
     </div>
-  );
-}
-
-function HoldSwitch({
-  label,
-  on,
-  locked,
-  onToggle,
-}: {
-  label: string;
-  on: boolean;
-  locked: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={locked}
-      onClick={onToggle}
-      className="flex min-h-11 items-center justify-between gap-2 rounded-full border border-line bg-surface px-3 text-sm"
-    >
-      <span className={on ? "text-fg" : "text-muted"}>{label}</span>
-      <span className={"relative h-5 w-9 shrink-0 rounded-full " + (on ? "bg-brass" : "bg-line")}>
-        <span className={"absolute top-0.5 size-4 rounded-full bg-bg " + (on ? "translate-x-4" : "translate-x-0.5")} />
-      </span>
-    </button>
   );
 }
