@@ -19,10 +19,10 @@ function num(value: number, digits = 2): string {
 
 export { BLACK76_ONE_LINER };
 
-/** In-app link to Probe's Deeper notes. Used from Price, Delta, IV, and Smile. */
-export function ProbeDeeperLink({
+/** In-app link to the Greeks page's Deeper notes. Used from Price, Delta, IV, and Smile. */
+export function GreeksDeeperLink({
   hash = "deeper-notes",
-  label = "Go deeper on Probe →",
+  label = "Go deeper on Greeks →",
   inline = false,
 }: {
   hash?: string;
@@ -32,15 +32,15 @@ export function ProbeDeeperLink({
   const link = (
     <a
       className="text-brass underline decoration-brass/40 underline-offset-2"
-      href={appHref("/probe") + "#" + hash}
-      data-testid={inline ? "probe-deeper-link-inline" : undefined}
+      href={appHref("/greeks") + "#" + hash}
+      data-testid={inline ? "greeks-deeper-link-inline" : undefined}
     >
       {label}
     </a>
   );
   if (inline) return link;
   return (
-    <p className="mt-3 text-sm text-muted" data-testid="probe-deeper-link">
+    <p className="mt-3 text-sm text-muted" data-testid="greeks-deeper-link">
       {link}
     </p>
   );
@@ -55,7 +55,7 @@ export const BLACK76_TERM = {
 } as const;
 
 /**
- * Collapsible walk-through on Probe, after the equations. Uses the same live
+ * Collapsible walk-through on Greeks, after the equations. Uses the same live
  * F, K, σ and T as the readout panel. Opens when the URL hash is #deeper-notes.
  */
 export function DeeperNotes({
@@ -137,7 +137,7 @@ export function DeeperNotes({
         d1 − σ√T. A call that finishes only just in the money is worth little; one that finishes
         deep is worth a lot. Delta weights those outcomes, so it sits a little above the raw chance
         of finishing above the strike. Here N(d1) = {num(parts.nd1, 3)} and N(d2) ={" "}
-        {num(parts.nd2, 3)}, and σ√T = {num(parts.volLife, 4)}. The Probe row labeled Delta is the
+        {num(parts.nd2, 3)}, and σ√T = {num(parts.volLife, 4)}. The Greeks row labeled Delta is the
         spot delta, which is N(d1) times exp(−qT).
       </p>
 

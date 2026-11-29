@@ -11,7 +11,7 @@ import { webkit } from "playwright";
 
 const base = process.env.HIDE_DEFS_URL || "http://127.0.0.1:8080";
 const shots = process.env.HIDE_DEFS_SHOTS || "/workspace";
-const PAGES = ["/", "/price", "/delta", "/iv", "/smile", "/probe"];
+const PAGES = ["/", "/price", "/delta", "/iv", "/smile", "/greeks"];
 const fails = [];
 const ok = (cond, msg) => { if (!cond) fails.push(msg); console.log(cond ? "ok  " : "FAIL", msg); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

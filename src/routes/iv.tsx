@@ -24,7 +24,7 @@ import { typeChartLit } from "@/lib/chart-lit";
 import { DELTA_MONEYNESS_PROXY_NOTE, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
 import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { PAGE_EQUATIONS } from "@/lib/equations";
-import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
+import { BLACK76_TERM, GreeksDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { forwardPrice } from "@/lib/black76";
 import { appHref } from "@/lib/app-href";
@@ -462,7 +462,7 @@ function ImpliedVolPage() {
             def: "The tenor (from Forward): days until the option expires, as a fraction of a year (days ÷ 365). The same price needs less vol when T is larger, because a move of σ over a year shrinks to about σ√T over the option’s life.",
           },
         ]}
-        afterDefinitions={<ProbeDeeperLink />}
+        afterDefinitions={<GreeksDeeperLink />}
         equations={PAGE_EQUATIONS.iv}
       />
     </PageShell>

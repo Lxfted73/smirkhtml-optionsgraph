@@ -41,7 +41,7 @@ import { StrategiesLink } from "@/components/strategies-link";
 import { STRATEGY_SECTIONS } from "@/lib/strategies";
 
 import { PAGE_EQUATIONS } from "@/lib/equations";
-import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
+import { BLACK76_TERM, GreeksDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import {
   isOnTarget,
@@ -319,7 +319,7 @@ function DeltaPage() {
             {activeSnap?.id === "atm" || activeSnap?.id === "call-50" ? (
               <p className="mt-1 text-xs text-muted md:text-sm" data-testid="delta-atm-chance-note">
                 ATM delta is a little above 0.50, but that is not a 51% chance of finishing in the
-                money. <ProbeDeeperLink hash="deeper-notes-atm" inline />
+                money. <GreeksDeeperLink hash="deeper-notes-atm" inline />
               </p>
             ) : null}
           </InspectionSnapBar>
@@ -473,7 +473,7 @@ function DeltaPage() {
           },
           {
             term: "50Δ and ATM",
-            def: "ATM is K = F. A 50-delta call sits at K = F·exp(½σ²T), a little above the forward, so the two ticks are close but not the same. A 25Δ call is the same strike as a 75Δ put. At K = F the call’s forward delta is a little above 0.50 (often about 0.51), but that is not a 51% chance of finishing in the money — N(d2) is a little below 0.50. Rates and dividends only change this if ATM is taken as K = S. See Deeper notes on Probe.",
+            def: "ATM is K = F. A 50-delta call sits at K = F·exp(½σ²T), a little above the forward, so the two ticks are close but not the same. A 25Δ call is the same strike as a 75Δ put. At K = F the call’s forward delta is a little above 0.50 (often about 0.51), but that is not a 51% chance of finishing in the money — N(d2) is a little below 0.50. Rates and dividends only change this if ATM is taken as K = S. See Deeper notes on Greeks.",
           },
         ]}
         afterDefinitions={
@@ -483,7 +483,7 @@ function DeltaPage() {
               the hedge has to be adjusted as delta changes.{" "}
               <StrategiesLink hash={STRATEGY_SECTIONS.delta} />
             </p>
-            <ProbeDeeperLink />
+            <GreeksDeeperLink />
           </>
         }
         equations={PAGE_EQUATIONS.delta}

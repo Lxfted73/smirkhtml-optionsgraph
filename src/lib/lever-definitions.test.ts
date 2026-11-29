@@ -46,7 +46,7 @@ describe("lever definitions", () => {
         );
       }
     }
-    assert.equal(sliders, 4 + 6 + 4 + 4 + 5 + 2);
+    assert.equal(sliders, 4 + 6 + 4 + 4 + 5 + 2 + 2); // … + Book (vega-limit strike and days)
   });
 
   it("defines a lever as a changeable input value in the page's equation", () => {
@@ -61,7 +61,7 @@ describe("lever definitions", () => {
 
   it("every page's guide has a purpose section", () => {
     const dir = new URL("../routes/", import.meta.url);
-    for (const file of ["index", "price", "delta", "smile", "probe", "iv"]) {
+    for (const file of ["index", "price", "delta", "smile", "greeks", "iv"]) {
       const src = readFileSync(new URL(`${file}.tsx`, dir), "utf8");
       assert.match(src, /<Guide\s+purpose=\{\[/, file);
     }

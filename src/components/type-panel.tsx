@@ -10,6 +10,8 @@ export type TypeField = {
   max: number;
   step?: number;
   suffix?: string;
+  /** Answer can be negative: use the text keyboard (iPhone's decimal pad has no minus key). */
+  signed?: boolean;
 };
 
 export function ModeTabs({
@@ -88,7 +90,7 @@ export function TypePanel({
               <input
                 value={drafts[field.key] ?? ""}
                 onChange={(event) => onDraft(field.key, event.target.value)}
-                inputMode="decimal"
+                inputMode={field.signed ? "text" : "decimal"}
                 enterKeyHint="done"
                 autoComplete="off"
                 placeholder={field.suffix ? `${field.label} ${field.suffix}` : field.label}
@@ -155,7 +157,8 @@ export function ShowSteps({ steps }: { steps: TypeStep[] }) {
 }
 
 export function parseTypedNumber(raw: string, min: number, max: number): number | string {
-  const text = raw.trim().replace(/[^0-9eE+.-]/g, "");
+  // Accept the typographic minus (−) and en dash that phone keyboards insert, as a minus sign.
+  const text = raw.trim().replace(/[−–]/g, "-").replace(/[^0-9eE+.-]/g, "");
   const value = Number(text);
   if (text === "" || !Number.isFinite(value)) return "Enter a number, for example 25.";
   if (value < min || value > max) return `Stays between ${min} and ${max}.`;

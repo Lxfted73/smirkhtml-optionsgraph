@@ -51,7 +51,7 @@ describe("probe snap", () => {
     assert.ok(Math.abs(off.probePct - (d25.probePct + 0.05)) < 1e-12);
   });
 
-  it("hides chips that sit outside Probe case travel (80–120% of F)", () => {
+  it("hides chips that sit outside Greeks case travel (80–120% of F)", () => {
     // A one-year 22% smile puts the 10Δ call a little past 120% of F.
     const input = smirk(365);
     const open = visibleSnapTargets(input);

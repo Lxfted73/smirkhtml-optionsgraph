@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * WebKit iPhone (402×874, isMobile, hasTouch) taps for Probe-page snap chips
+ * WebKit iPhone (402×874, isMobile, hasTouch) taps for Greeks-page snap chips
  * and the snap toggle. Usage:
- *   PROBE_SNAP_URL=http://127.0.0.1:8080/probe node scripts/probe-snap-mobile.mjs
+ *   GREEKS_SNAP_URL=http://127.0.0.1:8080/greeks node scripts/greeks-snap-mobile.mjs
  */
 import { mkdirSync } from "node:fs";
 import { webkit } from "playwright";
 
-const url = process.env.PROBE_SNAP_URL || "http://127.0.0.1:8080/probe";
+const url = process.env.GREEKS_SNAP_URL || "http://127.0.0.1:8080/greeks";
 const shotDir = process.env.PROBE_SNAP_SHOTS || "/workspace/smirkgrokhtml-shots";
 mkdirSync(shotDir, { recursive: true });
 
@@ -34,7 +34,7 @@ async function reveal(page, testId) {
 
 /** Touch-tap at the element's viewport box so Playwright's auto-scroll cannot fight the sticky dock. */
 async function tapVisible(page, locator) {
-  // Probe's chips sit in one horizontally scrollable row on phones (as on Delta): swipe the row, not the page.
+  // the Greeks page's chips sit in one horizontally scrollable row on phones (as on Delta): swipe the row, not the page.
   await locator.evaluate((el) => {
     const row = el.parentElement;
     if (row && row.scrollWidth > row.clientWidth) {
@@ -65,9 +65,18 @@ const failures = [];
 try {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
   await page.getByTestId("help-fab").waitFor({ state: "visible", timeout: 20000 });
-  await page.getByTestId("probe-snap-bar").waitFor({ state: "attached", timeout: 20000 });
+  await page.getByTestId("greeks-snap-bar").waitFor({ state: "attached", timeout: 20000 });
   await pad(400);
-  await reveal(page, "probe-snap-bar");
+  // These checks are free-practice snap. A Greeks case starts with snap off, so turn the case off.
+  const caseSwitch = page.getByRole("switch", { name: "Case" });
+  if ((await caseSwitch.getAttribute("aria-checked")) === "true") {
+    await caseSwitch.tap();
+    await pad(300);
+    const snapToggle = page.getByTestId("greeks-snap-toggle");
+    if (/off/i.test(await snapToggle.innerText())) await snapToggle.tap();
+    await pad(200);
+  }
+  await reveal(page, "greeks-snap-bar");
 
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -77,41 +86,41 @@ try {
     failures.push(`horizontal overflow: scrollWidth ${overflow.scrollWidth} > ${overflow.clientWidth}`);
   }
 
-  const chip25 = page.getByTestId("probe-snap-chip-call-25");
+  const chip25 = page.getByTestId("greeks-snap-chip-call-25");
   if (await chip25.isDisabled()) {
     failures.push("25Δ chip was disabled on the default case (expected on-chart)");
   } else {
     await tapVisible(page, chip25);
     await pad(250);
-    const status = (await page.getByTestId("probe-snap-status").innerText()).trim();
-    const readout = (await page.getByTestId("probe-probe-readout").innerText()).trim();
+    const status = (await page.getByTestId("greeks-snap-status").innerText()).trim();
+    const readout = (await page.getByTestId("greeks-probe-readout").innerText()).trim();
     if (!status.includes("Snapped to 25Δ")) failures.push(`after 25Δ chip, status was: ${status}`);
     if (!/\d(?:\.\d+)?% of F/.test(readout)) failures.push(`after 25Δ chip, readout was: ${readout}`);
-    await page.screenshot({ path: `${shotDir}/probe-snap-25d.png`, fullPage: false });
+    await page.screenshot({ path: `${shotDir}/greeks-snap-25d.png`, fullPage: false });
   }
 
-  const chipAtm = page.getByTestId("probe-snap-chip-atm");
+  const chipAtm = page.getByTestId("greeks-snap-chip-atm");
   if (await chipAtm.isDisabled()) {
     failures.push("ATM chip was disabled");
   } else {
     await tapVisible(page, chipAtm);
     await pad(250);
-    const status = (await page.getByTestId("probe-snap-status").innerText()).trim();
-    const readout = (await page.getByTestId("probe-probe-readout").innerText()).trim();
+    const status = (await page.getByTestId("greeks-snap-status").innerText()).trim();
+    const readout = (await page.getByTestId("greeks-probe-readout").innerText()).trim();
     if (!status.includes("Snapped to ATM")) failures.push(`after ATM chip, status was: ${status}`);
     if (!readout.includes("100.0% of F") && !readout.includes("100% of F")) {
       failures.push(`after ATM chip, readout was: ${readout}`);
     }
-    await page.screenshot({ path: `${shotDir}/probe-snap-atm.png`, fullPage: false });
+    await page.screenshot({ path: `${shotDir}/greeks-snap-atm.png`, fullPage: false });
   }
 
-  const toggle = page.getByTestId("probe-snap-toggle");
+  const toggle = page.getByTestId("greeks-snap-toggle");
   await tapVisible(page, toggle);
   await pad(200);
   const toggleText = (await toggle.innerText()).trim();
   if (toggleText !== "Snap off") failures.push(`toggle after tap was: ${toggleText}`);
 
-  await reveal(page, "probe-probe-slider");
+  await reveal(page, "greeks-probe-slider");
   const typeValue = page.getByRole("button", { name: "Type Read at strike (doesn't change the curve) value" });
   await tapVisible(page, typeValue);
   await pad(150);
@@ -119,13 +128,13 @@ try {
   await valueBox.fill("108");
   await valueBox.blur();
   await pad(250);
-  const freeStatus = (await page.getByTestId("probe-snap-status").innerText()).trim();
-  const freeReadout = (await page.getByTestId("probe-probe-readout").innerText()).trim();
+  const freeStatus = (await page.getByTestId("greeks-snap-status").innerText()).trim();
+  const freeReadout = (await page.getByTestId("greeks-probe-readout").innerText()).trim();
   if (!freeStatus.toLowerCase().includes("free selection")) failures.push(`snap-off status was: ${freeStatus}`);
   if (freeReadout.includes("snapped to") || (!freeReadout.includes("108.0% of F") && !freeReadout.includes("108% of F"))) {
     failures.push(`snap-off readout was: ${freeReadout}`);
   }
-  await page.screenshot({ path: `${shotDir}/probe-snap-off.png`, fullPage: false });
+  await page.screenshot({ path: `${shotDir}/greeks-snap-off.png`, fullPage: false });
 
   // 180-day LEAP: spot delta on the Delta row no longer matches the 25Δ forward-delta tick.
   // With a case on, presets sit in a closed "Examples" disclosure below the levers: open it first.
@@ -135,24 +144,24 @@ try {
     await tapVisible(page, examples.locator("summary"));
     await pad(250);
   }
-  await reveal(page, "probe-presets");
-  const leap = page.getByTestId("probe-preset-leap-180");
+  await reveal(page, "greeks-presets");
+  const leap = page.getByTestId("greeks-preset-leap-180");
   if (await leap.count()) {
     await tapVisible(page, leap);
     await pad(300);
-    await reveal(page, "probe-snap-bar");
-    const toggleOn = page.getByTestId("probe-snap-toggle");
+    await reveal(page, "greeks-snap-bar");
+    const toggleOn = page.getByTestId("greeks-snap-toggle");
     if ((await toggleOn.innerText()).trim() === "Snap off") {
       await tapVisible(page, toggleOn);
       await pad(200);
     }
-    const leap25 = page.getByTestId("probe-snap-chip-call-25");
+    const leap25 = page.getByTestId("greeks-snap-chip-call-25");
     if (await leap25.isDisabled()) {
       failures.push("25Δ chip was disabled on the 180-day LEAP preset");
     } else {
       await tapVisible(page, leap25);
       await pad(250);
-      const note = page.getByTestId("probe-spot-delta-note");
+      const note = page.getByTestId("greeks-spot-delta-note");
       if (!(await note.isVisible())) failures.push("spot-delta note missing after 25Δ on 180-day LEAP");
       else {
         const text = (await note.innerText()).trim();
@@ -160,26 +169,26 @@ try {
           failures.push(`spot-delta note was: ${text}`);
         }
       }
-      await page.screenshot({ path: `${shotDir}/probe-snap-spot-delta.png`, fullPage: false });
+      await page.screenshot({ path: `${shotDir}/greeks-snap-spot-delta.png`, fullPage: false });
     }
   } else {
     failures.push("180-day LEAP preset chip missing");
   }
 } catch (err) {
   failures.push(String(err && err.stack ? err.stack : err));
-  await page.screenshot({ path: `${shotDir}/probe-snap-error.png`, fullPage: true }).catch(() => {});
+  await page.screenshot({ path: `${shotDir}/greeks-snap-error.png`, fullPage: true }).catch(() => {});
 } finally {
   await browser.close();
 }
 
 if (failures.length) {
-  console.error("probe-snap mobile checks failed:");
+  console.error("greeks-snap mobile checks failed:");
   for (const line of failures) console.error("- " + line);
   process.exit(1);
 }
-console.log("probe-snap mobile checks passed");
+console.log("greeks-snap mobile checks passed");
 console.log(
   "shots: " +
     shotDir +
-    "/probe-snap-25d.png, probe-snap-atm.png, probe-snap-off.png, probe-snap-spot-delta.png",
+    "/greeks-snap-25d.png, greeks-snap-atm.png, greeks-snap-off.png, greeks-snap-spot-delta.png",
 );

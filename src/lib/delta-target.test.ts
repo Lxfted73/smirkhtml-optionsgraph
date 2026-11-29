@@ -164,7 +164,7 @@ describe("Presets stay out of the case path", () => {
     ["routes/delta.tsx", "DeltaPresetRow"],
     ["routes/price.tsx", "PricePresetRow"],
     ["routes/index.tsx", "ForwardPresetRow"],
-    ["routes/probe.tsx", "ProbePresetRow"],
+    ["routes/greeks.tsx", "GreeksPresetRow"],
   ];
   for (const [file, row] of pages) {
     it(`${file}: with a case on, ${row} sits in a collapsed Examples slot after the levers`, () => {

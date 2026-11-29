@@ -8,6 +8,8 @@ import {
   type PriceLevel,
 } from "@/lib/cases";
 import type { CasePage } from "@/lib/case-ranges";
+import { rollGreeksCase } from "@/lib/greeks-cases";
+import { rollBookCase } from "@/lib/book-cases";
 
 export type DeskState = {
   spot: number;
@@ -47,6 +49,23 @@ export type DeskState = {
   rerollIv: (level: PriceLevel) => void;
   setIvCase: (caseNumber: number) => void;
   applyIvLevers: (value: { atmPct: number }) => void;
+  greeksCase: number;
+  rerollGreeks: (level: PriceLevel) => void;
+  setGreeksCase: (caseNumber: number) => void;
+  /** Greeks case: every lever the page shows, held ones included (spot, rate, yield, β too). */
+  applyGreeksLevers: (value: {
+    spot: number;
+    ratePct: number;
+    divPct: number;
+    days: number;
+    atmPct: number;
+    slope: number;
+    convexity: number;
+    probePct: number;
+  }) => void;
+  bookCase: number;
+  rerollBook: (level: PriceLevel) => void;
+  setBookCase: (caseNumber: number) => void;
   applyForwardLevers: (value: {
     spot: number;
     ratePct: number;
@@ -87,7 +106,7 @@ export type DeskState = {
     slope: number;
     probePct: number;
   }) => void;
-  applyProbePreset: (value: {
+  applyGreeksPreset: (value: {
     spot: number;
     ratePct: number;
     divPct: number;
@@ -117,7 +136,7 @@ export const useDeskStore = create<DeskState>((set) => ({
   setConvexity: (convexity) => set({ convexity }),
   setProbePct: (probePct) => set({ probePct }),
   setSmile: (slope, convexity) => set({ slope, convexity }),
-  caseOn: { price: true, forward: true, delta: true, smile: true, probe: true, iv: true },
+  caseOn: { price: true, forward: true, delta: true, smile: true, greeks: true, iv: true },
   setCaseOn: (page, on) => set((state) => ({ caseOn: { ...state.caseOn, [page]: on } })),
   forwardCase: 10842,
   priceCase: 10003,
@@ -135,6 +154,14 @@ export const useDeskStore = create<DeskState>((set) => ({
   rerollIv: (level) => set({ ivCase: rollIvCase(level) }),
   setIvCase: (ivCase) => set({ ivCase }),
   applyIvLevers: ({ atmPct }) => set({ atmPct }),
+  greeksCase: 10106,
+  rerollGreeks: (level) => set({ greeksCase: rollGreeksCase(level) }),
+  setGreeksCase: (greeksCase) => set({ greeksCase }),
+  applyGreeksLevers: ({ spot, ratePct, divPct, days, atmPct, slope, convexity, probePct }) =>
+    set({ spot, ratePct, divPct, days, atmPct, slope, convexity, probePct }),
+  bookCase: 10204,
+  rerollBook: (level) => set({ bookCase: rollBookCase(level) }),
+  setBookCase: (bookCase) => set({ bookCase }),
   applyForwardLevers: ({ spot, ratePct, divPct, days }) => set({ spot, ratePct, divPct, days }),
   applyPriceLevers: ({ spot, ratePct, divPct, days, atmPct }) =>
     set({ spot, ratePct, divPct, days, atmPct }),
@@ -166,7 +193,7 @@ export const useDeskStore = create<DeskState>((set) => ({
       probePct,
       caseOn: { ...state.caseOn, delta: false },
     })),
-  applyProbePreset: ({ spot, ratePct, divPct, days, atmPct, slope, convexity, probePct }) =>
+  applyGreeksPreset: ({ spot, ratePct, divPct, days, atmPct, slope, convexity, probePct }) =>
     set((state) => ({
       spot,
       ratePct,
@@ -176,6 +203,6 @@ export const useDeskStore = create<DeskState>((set) => ({
       slope,
       convexity,
       probePct,
-      caseOn: { ...state.caseOn, probe: false },
+      caseOn: { ...state.caseOn, greeks: false },
     })),
 }));

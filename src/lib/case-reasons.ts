@@ -5,7 +5,7 @@ import {
   FORWARD_CASE,
   FORWARD_HELD,
   FORWARD_OPEN,
-  PROBE_TRAVEL,
+  GREEKS_TRAVEL,
   SMILE_CASE,
   SMILE_HELD,
   SMILE_OPEN,
@@ -105,8 +105,8 @@ export function smileWhy(level: PriceLevelId, lever: SmileLeverKey): string {
 export const SMILE_PRESETS_WHY =
   "A preset sets slope and convexity together. It is not offered while either one is held or the preset sits outside the case range. Turn the case off to look at it.";
 
-export const PROBE_WHY = {
-  strike: `You are reading around the forward, not a penny option. The strike stays between ${t(PROBE_TRAVEL.strike.case.min, PROBE_TRAVEL.strike.case.max)}% of the forward.`,
+export const GREEKS_WHY = {
+  strike: `You are reading around the forward, not a penny option. The strike stays between ${t(GREEKS_TRAVEL.strike.case.min, GREEKS_TRAVEL.strike.case.max)}% of the forward.`,
 };
 
 export function ivWhy(level: PriceLevelId): string {

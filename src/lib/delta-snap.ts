@@ -7,11 +7,11 @@
  * ATM (K = F) is a separate point: it is not exactly 50Δ.
  */
 import { d1d2, deltaStrikes, normCdf, smileVol } from "./black76.ts";
-import { PROBE_TRAVEL } from "./case-ranges.ts";
+import { GREEKS_TRAVEL } from "./case-ranges.ts";
 
 export const CALL_DELTAS = [0.1, 0.25, 0.5, 0.75, 0.9] as const;
 
-export const SNAP_RANGE = PROBE_TRAVEL.strike.open; // 70–130% of F, same as the chart domain
+export const SNAP_RANGE = GREEKS_TRAVEL.strike.open; // 70–130% of F, same as the chart domain
 
 /** Default snap window, in points of K/F percent (so 2 means ±2% of F). */
 export const SNAP_TOLERANCE_PCT = 2;
@@ -186,7 +186,7 @@ export function snapTargetsInRange(
 
 /**
  * True when a 3-decimal spot-delta readout would not match the forward-delta
- * tick (e.g. 25Δ shows 0.247 because the Probe Delta row is e^{−qT}·N(d1)).
+ * tick (e.g. 25Δ shows 0.247 because the Greeks Delta row is e^{−qT}·N(d1)).
  */
 export function displayedSpotDeltaDiffers(
   spotDelta: number,

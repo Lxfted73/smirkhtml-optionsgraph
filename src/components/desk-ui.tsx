@@ -31,9 +31,9 @@ import { GHOST_DASH, GHOST_OPACITY, chartGhostLabel, spaceGhostLabels } from "@/
 import { PRICE_PRESETS, pricePresetsByGroup } from "@/lib/price-presets";
 import { presetNote } from "@/lib/scenario-nouns";
 import { DELTA_PRESETS, deltaPresetLine } from "@/lib/delta-presets";
-import { PROBE_PRESETS } from "@/lib/probe-presets";
+import { GREEKS_PRESETS } from "@/lib/greeks-presets";
 import { collapseAndReveal, jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
-import { PROBE_TRAVEL } from "@/lib/case-ranges";
+import { GREEKS_TRAVEL } from "@/lib/case-ranges";
 import { forwardYDomain } from "@/lib/forward-view";
 
 const NAV = [
@@ -43,8 +43,9 @@ const NAV = [
   { to: "/delta", label: "Delta" },
   { to: "/iv", label: "IV" },
   { to: "/smile", label: "Smile" },
-  { to: "/probe", label: "Probe" },
+  { to: "/greeks", label: "Greeks" },
   { to: "/strategies", label: "Strategies" },
+  { to: "/book", label: "Book" },
 ] as const;
 
 const AXIS = { stroke: "var(--color-muted)", fontSize: 12 };
@@ -652,6 +653,8 @@ export function CaseMark({
     format: (value: number) => string;
     /** When set, shown instead of format(yours). The band still uses format. */
     yoursLabel?: string;
+    /** Book answer rows: the band would give the answer away, so it shows only once inside. */
+    hideBand?: boolean;
   }[];
 }) {
   const inside = rows.every((row) => row.yours >= row.low && row.yours <= row.high);
@@ -727,16 +730,24 @@ export function CaseMark({
                   {row.yoursLabel ?? row.format(row.yours)}
                 </span>
               </div>
-              <p className="text-xs text-muted">
-                Band {row.format(row.low)} to {row.format(row.high)}
-              </p>
-              <BandTrack
-                yours={row.yours}
-                low={row.low}
-                high={row.high}
-                inside={rowInside}
-                pulse={pulse}
-              />
+              {row.hideBand && !rowInside ? (
+                <p className="text-xs text-muted" data-testid="case-band-hidden">
+                  Band hidden until you are inside: it would give the answer away.
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs text-muted">
+                    Band {row.format(row.low)} to {row.format(row.high)}
+                  </p>
+                  <BandTrack
+                    yours={row.yours}
+                    low={row.low}
+                    high={row.high}
+                    inside={rowInside}
+                    pulse={pulse}
+                  />
+                </>
+              )}
             </div>
           );
         })}
@@ -922,7 +933,7 @@ function EquationBlock({ equations }: { equations: PageEquations }) {
  * and is pinned under the nav by ChartDock. Desktop and tablet: the same fixed 14rem as before.
  */
 /**
- * Every Probe number, grouped, each row opening to its definition. One line per value so it stays
+ * Every Greeks number, grouped, each row opening to its definition. One line per value so it stays
  * readable on a phone under the pinned chart. values holds the text to show for each readout.
  */
 export function ReadoutPanel({
@@ -983,7 +994,7 @@ export function ChartFrame({
   compact = false,
 }: {
   children: ReactNode;
-  /** true: pinned docks (Delta, Probe). "tight": Price (18svh, max 11rem), whose dock also holds a readout. */
+  /** true: pinned docks (Delta, Greeks). "tight": Price (18svh, max 11rem), whose dock also holds a readout. */
   compact?: boolean | "tight";
 }) {
   return (
@@ -1990,7 +2001,7 @@ export function PricePresetRow({ onApply }: { onApply?: () => void }) {
   );
 }
 
-export function ProbePresetRow() {
+export function GreeksPresetRow() {
   const spot = useDeskStore((s) => s.spot);
   const ratePct = useDeskStore((s) => s.ratePct);
   const divPct = useDeskStore((s) => s.divPct);
@@ -1999,8 +2010,8 @@ export function ProbePresetRow() {
   const slope = useDeskStore((s) => s.slope);
   const convexity = useDeskStore((s) => s.convexity);
   const probePct = useDeskStore((s) => s.probePct);
-  const apply = useDeskStore((s) => s.applyProbePreset);
-  const active = PROBE_PRESETS.find(
+  const apply = useDeskStore((s) => s.applyGreeksPreset);
+  const active = GREEKS_PRESETS.find(
     (preset) =>
       Math.abs(spot - preset.spot) < 1e-9 &&
       Math.abs(ratePct - preset.ratePct) < 1e-9 &&
@@ -2012,19 +2023,19 @@ export function ProbePresetRow() {
       Math.abs(probePct - preset.probePct) < 1e-9,
   );
   return (
-    <div className="mt-2" data-testid="probe-presets">
+    <div className="mt-2" data-testid="greeks-presets">
       <p className="mb-2 text-sm text-muted">
         Examples of a single-strike quote. Picking one turns the tighter strike range off and sets
         the levers. Rates, vols, and yields are illustrative, for teaching only.
       </p>
       <div className="flex flex-wrap gap-2">
-        {PROBE_PRESETS.map((preset) => {
+        {GREEKS_PRESETS.map((preset) => {
           const on = active?.id === preset.id;
           return (
             <button
               key={preset.id}
               type="button"
-              data-testid={`probe-preset-${preset.id}`}
+              data-testid={`greeks-preset-${preset.id}`}
               aria-pressed={on}
               onClick={() => apply(preset)}
               className={
@@ -2038,7 +2049,7 @@ export function ProbePresetRow() {
         })}
       </div>
       {active ? (
-        <p data-testid="probe-preset-desc" className="mt-2 text-sm text-muted">
+        <p data-testid="greeks-preset-desc" className="mt-2 text-sm text-muted">
           {active.description}
         </p>
       ) : null}
@@ -2062,7 +2073,7 @@ function ChartTip({
   inline?: boolean;
   /** Show only these series (e.g. the live Call/Put, not the Compare ghosts). */
   only?: string[];
-  /** Smaller box for the short phone charts (Delta, Probe), so it does not cover the curves. */
+  /** Smaller box for the short phone charts (Delta, Greeks), so it does not cover the curves. */
   compact?: boolean;
   active?: boolean;
   payload?: Array<{ name?: string; value?: number }>;

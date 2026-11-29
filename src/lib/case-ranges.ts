@@ -313,8 +313,8 @@ export function ivRange(level: PriceLevelId, lever: IvLeverKey, caseOn: boolean)
   return IV_CASE[level][lever] ?? IV_OPEN[lever];
 }
 
-export const PROBE_TRAVEL = {
+export const GREEKS_TRAVEL = {
   strike: { open: r(70, 130), case: r(80, 120) },
 } satisfies Record<string, Travel>;
 
-export type CasePage = "price" | "forward" | "delta" | "smile" | "probe" | "iv";
+export type CasePage = "price" | "forward" | "delta" | "smile" | "greeks" | "iv";

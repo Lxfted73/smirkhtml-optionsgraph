@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BookRouteImport } from './routes/book'
 import { Route as DeltaRouteImport } from './routes/delta'
+import { Route as GreeksRouteImport } from './routes/greeks'
 import { Route as IntroRouteImport } from './routes/intro'
 import { Route as IvRouteImport } from './routes/iv'
 import { Route as PriceRouteImport } from './routes/price'
@@ -23,9 +25,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BookRoute = BookRouteImport.update({
+  id: '/book',
+  path: '/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DeltaRoute = DeltaRouteImport.update({
   id: '/delta',
   path: '/delta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GreeksRoute = GreeksRouteImport.update({
+  id: '/greeks',
+  path: '/greeks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IntroRoute = IntroRouteImport.update({
@@ -61,7 +73,9 @@ const StrategiesRoute = StrategiesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/book': typeof BookRoute
   '/delta': typeof DeltaRoute
+  '/greeks': typeof GreeksRoute
   '/intro': typeof IntroRoute
   '/iv': typeof IvRoute
   '/price': typeof PriceRoute
@@ -71,7 +85,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/book': typeof BookRoute
   '/delta': typeof DeltaRoute
+  '/greeks': typeof GreeksRoute
   '/intro': typeof IntroRoute
   '/iv': typeof IvRoute
   '/price': typeof PriceRoute
@@ -82,7 +98,9 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/book': typeof BookRoute
   '/delta': typeof DeltaRoute
+  '/greeks': typeof GreeksRoute
   '/intro': typeof IntroRoute
   '/iv': typeof IvRoute
   '/price': typeof PriceRoute
@@ -94,7 +112,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/book'
     | '/delta'
+    | '/greeks'
     | '/intro'
     | '/iv'
     | '/price'
@@ -104,7 +124,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/book'
     | '/delta'
+    | '/greeks'
     | '/intro'
     | '/iv'
     | '/price'
@@ -114,7 +136,9 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/book'
     | '/delta'
+    | '/greeks'
     | '/intro'
     | '/iv'
     | '/price'
@@ -125,7 +149,9 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BookRoute: typeof BookRoute
   DeltaRoute: typeof DeltaRoute
+  GreeksRoute: typeof GreeksRoute
   IntroRoute: typeof IntroRoute
   IvRoute: typeof IvRoute
   PriceRoute: typeof PriceRoute
@@ -143,11 +169,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/book': {
+      id: '/book'
+      path: '/book'
+      fullPath: '/book'
+      preLoaderRoute: typeof BookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/delta': {
       id: '/delta'
       path: '/delta'
       fullPath: '/delta'
       preLoaderRoute: typeof DeltaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/greeks': {
+      id: '/greeks'
+      path: '/greeks'
+      fullPath: '/greeks'
+      preLoaderRoute: typeof GreeksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/intro': {
@@ -197,7 +237,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BookRoute: BookRoute,
   DeltaRoute: DeltaRoute,
+  GreeksRoute: GreeksRoute,
   IntroRoute: IntroRoute,
   IvRoute: IvRoute,
   PriceRoute: PriceRoute,

@@ -4,7 +4,7 @@
  * Figures are approximate and illustrative.
  */
 import { deltaStrikes, forwardPrice, quoteAt, smileVol } from "./black76.ts";
-import { DELTA_OPEN, PROBE_TRAVEL, SMILE_HELD } from "./case-ranges.ts";
+import { DELTA_OPEN, GREEKS_TRAVEL, SMILE_HELD } from "./case-ranges.ts";
 
 export const DELTA_PRESET_HELD = {
   spot: 100,
@@ -163,7 +163,7 @@ export function deltaPresetInOpenRange(preset: DeltaPreset): boolean {
     preset.atmPct <= DELTA_OPEN.vol.max &&
     preset.slope >= DELTA_OPEN.slope.min &&
     preset.slope <= DELTA_OPEN.slope.max &&
-    preset.probePct >= PROBE_TRAVEL.strike.open.min &&
-    preset.probePct <= PROBE_TRAVEL.strike.open.max
+    preset.probePct >= GREEKS_TRAVEL.strike.open.min &&
+    preset.probePct <= GREEKS_TRAVEL.strike.open.max
   );
 }

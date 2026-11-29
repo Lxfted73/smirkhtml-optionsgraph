@@ -117,12 +117,12 @@ test("B7: Price story picker and story text render before the case card", () => 
   assert.match(src("../components/desk-ui.tsx"), /data-testid="case-task"/);
 });
 
-test("B8: Probe structure matches the other pages (reader vs levers, held line, refreshers, compact presets)", () => {
-  const probe = src("../routes/probe.tsx");
-  assert.match(probe, /data-testid="probe-held"/);
+test("B8: Greeks structure matches the other pages (reader vs levers, held line, refreshers, compact presets)", () => {
+  const probe = src("../routes/greeks.tsx");
+  assert.match(probe, /data-testid="greeks-held"/);
   assert.match(probe, /Reader · moves the gold line, not the curve/);
   assert.match(probe, /Read at strike \(doesn't change the curve\)/);
-  assert.match(probe, /data-testid="probe-levers"/);
+  assert.match(probe, /data-testid="greeks-levers"/);
   const terms = [
     "Tenor (from Forward)",
     "Vol σ (from Price)",
@@ -140,7 +140,7 @@ test("B8: Probe structure matches the other pages (reader vs levers, held line, 
     "refreshers in nav order",
   );
   assert.match(probe, /dense/);
-  assert.doesNotMatch(probe, /caseId|CaseMark/, "Probe stays caseless");
+  assert.match(probe, /<CaseMark/, "Greeks has scored cases (was caseless as Probe)");
   assert.match(
     src("../components/desk-ui.tsx"),
     /min-h-9 [^"]*px-2\.5 text-xs md:min-h-11 md:text-sm/,

@@ -4,7 +4,7 @@
  *
  * Figures are approximate and illustrative, for teaching only.
  */
-import { PRICE_OPEN, PROBE_TRAVEL } from "./case-ranges.ts";
+import { PRICE_OPEN, GREEKS_TRAVEL } from "./case-ranges.ts";
 
 export const PRICE_PRESET_GROUPS = [
   "Everyday names",
@@ -378,7 +378,7 @@ const OPEN = {
   days: { value: (p: PricePreset) => p.days, range: PRICE_OPEN.days },
   rate: { value: (p: PricePreset) => p.ratePct, range: PRICE_OPEN.rate },
   div: { value: (p: PricePreset) => p.divPct, range: PRICE_OPEN.div },
-  probe: { value: (p: PricePreset) => p.probePct, range: PROBE_TRAVEL.strike.open },
+  greeks: { value: (p: PricePreset) => p.probePct, range: GREEKS_TRAVEL.strike.open },
 } as const;
 
 /** True when every lever on the preset sits inside open (Case-off) travel. */

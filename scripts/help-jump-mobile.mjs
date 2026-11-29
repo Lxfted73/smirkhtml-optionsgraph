@@ -128,10 +128,10 @@ try {
     }
   }
 
-  // Probe deeper notes, if the running app already has that section.
-  const probeUrl = url.replace(/\/price\/?(\?.*)?$/, "/probe");
+  // Greeks deeper notes, if the running app already has that section.
+  const probeUrl = url.replace(/\/price\/?(\?.*)?$/, "/greeks");
   if (probeUrl !== url) {
-    await page.goto(probeUrl.replace(/\/probe.*/, "/probe"), { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.goto(probeUrl.replace(/\/greeks.*/, "/greeks"), { waitUntil: "domcontentloaded", timeout: 30000 });
     await pad(500);
     const hasNotes = await page.evaluate(() => Boolean(document.getElementById("deeper-notes")));
     if (hasNotes) {

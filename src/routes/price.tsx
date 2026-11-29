@@ -25,7 +25,7 @@ import { priceTypeSteps } from "@/lib/page-type-steps";
 import { priceLevel, type PriceLevel } from "@/lib/cases";
 import { priceLiveCase, priceLiveStart, priceLiveValue } from "@/lib/case-live";
 import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
-import { NORMAL, PROBE_TRAVEL, priceRange } from "@/lib/case-ranges";
+import { NORMAL, GREEKS_TRAVEL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import {
@@ -66,7 +66,7 @@ import {
 import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { StrategiesLink } from "@/components/strategies-link";
 import { STRATEGY_SECTIONS } from "@/lib/strategies";
-import { BLACK76_DEF_ID, BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
+import { BLACK76_DEF_ID, BLACK76_TERM, GreeksDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { priceHardAdapter } from "@/lib/hard-mode/price-adapter";
@@ -558,7 +558,7 @@ function PricePage() {
           </a>
           <span aria-hidden="true">·</span>
           <span className="inline-flex min-h-11 items-center">
-            <ProbeDeeperLink inline />
+            <GreeksDeeperLink inline />
           </span>
         </p>
         <div className="mt-2" data-testid="price-compare">
@@ -634,8 +634,8 @@ function PricePage() {
               definitionText={nouns.terms.strike?.definition}
               hint="The vertical line on the chart (gold for a call focus, white for a put focus). This is a readout strike, not a case lever."
               value={probePct}
-              min={PROBE_TRAVEL.strike.open.min}
-              max={PROBE_TRAVEL.strike.open.max}
+              min={GREEKS_TRAVEL.strike.open.min}
+              max={GREEKS_TRAVEL.strike.open.max}
               step={1}
               display={`${probePct.toFixed(0)}% F`}
               onChange={setProbePct}
@@ -763,7 +763,7 @@ function PricePage() {
             after: (
               <>
                 {" "}
-                <ProbeDeeperLink inline />
+                <GreeksDeeperLink inline />
               </>
             ),
           },
@@ -809,7 +809,7 @@ function PricePage() {
               exchange for the call premium. A collar does both.{" "}
               <StrategiesLink hash={STRATEGY_SECTIONS.protectivePut} />
             </p>
-            <ProbeDeeperLink />
+            <GreeksDeeperLink />
           </>
         }
         equations={PAGE_EQUATIONS.price}

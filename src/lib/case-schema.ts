@@ -4,7 +4,7 @@
  *
  * Inputs use the app's own units (percent for rate, dividend and vol; days; dollars). The target is
  * what the app computes from the inputs, so a record is checkable without trusting its author.
- * Probe has no case number or level, so it is not part of this format.
+ * Greeks and Book cases (greeks-cases.ts, book-cases.ts) are not part of this format yet.
  */
 import { forwardPrice } from "./black76.ts";
 import { deltaTargetRatio, type DeltaTarget } from "./delta-target.ts";

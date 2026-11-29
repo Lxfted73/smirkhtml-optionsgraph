@@ -77,7 +77,7 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   K: {
     symbol: "K",
     meaning: "The strike: the price at which the option can be exercised.",
-    units: "Dollars per share. K/F is the strike as a percent of the forward, the Probe lever.",
+    units: "Dollars per share. K/F is the strike as a percent of the forward, the Greeks lever.",
   },
   Kp: {
     symbol: "Kp",
@@ -95,13 +95,13 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
       "The observed market price of the call. Implied vol is the σ that makes the Black-76 call equal this price.",
     units: "Dollars per option.",
   },
-  "C_model": {
+  C_model: {
     symbol: "C_model",
     meaning:
       "The model price: the Black-76 call computed from F, K, T, r and the vol you choose. Everything in the formula is known except σ.",
     units: "Dollars per option.",
   },
-  "C_mkt": {
+  C_mkt: {
     symbol: "C_mkt",
     meaning:
       "The market price of the call: what someone would pay for it now. In this app it is a synthetic price printed from a hidden vol.",
@@ -154,12 +154,14 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   },
   RR: {
     symbol: "RR",
-    meaning: "25-delta risk reversal on this page: the 25Δ put vol minus the 25Δ call vol. Positive when puts are richer.",
+    meaning:
+      "25-delta risk reversal on this page: the 25Δ put vol minus the 25Δ call vol. Positive when puts are richer.",
     units: "Vol points.",
   },
   BF: {
     symbol: "BF",
-    meaning: "25-delta butterfly: the average of the 25Δ put and call vols minus ATM vol. How far the wings sit above the middle.",
+    meaning:
+      "25-delta butterfly: the average of the 25Δ put and call vols minus ATM vol. How far the wings sit above the middle.",
     units: "Vol points.",
   },
   ln: {
@@ -188,6 +190,58 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
     meaning:
       "Forward put delta: how much the put price moves for a small move in the forward, per dollar.",
     units: "A number between −1 and 0.",
+  },
+  n: {
+    symbol: "n",
+    meaning:
+      "Contracts in the book's position: positive if the book is long the options, negative if short.",
+    units: "Contracts.",
+  },
+  m: {
+    symbol: "m",
+    meaning: "The contract multiplier: shares one listed equity option contract covers.",
+    units: "100 shares per contract.",
+  },
+  h: {
+    symbol: "h",
+    meaning: "Shares to trade so the book is delta-flat: positive to buy, negative to sell.",
+    units: "Shares.",
+  },
+  dS: {
+    symbol: "dS",
+    meaning: "The move in the stock price since the Greeks were read.",
+    units: "Dollars per share.",
+  },
+  dt: {
+    symbol: "dt",
+    meaning: "Calendar days that have passed since the Greeks were read.",
+    units: "Days.",
+  },
+  dσ: {
+    symbol: "dσ",
+    meaning: "The change in implied vol (a drop is negative).",
+    units: "Vol points (1 point = 0.01).",
+  },
+  dV: {
+    symbol: "dV",
+    meaning: "The change in the value of the book's option position.",
+    units: "Dollars, for the whole position.",
+  },
+  L: {
+    symbol: "L",
+    meaning: "The vega limit risk sets for a trade: the most vega the trade may carry.",
+    units: "Dollars per vol point.",
+  },
+  ΔS: {
+    symbol: "ΔS",
+    meaning: "Spot delta of one option: exp(−qT)·N(d1) for a call, exp(−qT)·[N(d1) − 1] for a put.",
+    units: "Per share, between −1 and 1.",
+  },
+  Θ: {
+    symbol: "Θ",
+    meaning:
+      "Theta of one option (the call or put formula, whichever the book holds), per calendar day.",
+    units: "Dollars per share per day.",
   },
 };
 
@@ -241,7 +295,10 @@ export const PAGE_EQUATIONS = {
       { label: "25-delta call strike K↑ (above F)", formula: "Δc(K↑) = N(d1) = 0.25" },
       { label: "d1, with σ = σ(k) at that strike", formula: "d1 = [ln(F/K) + ½σ²T] / (σ√T)" },
       { label: "Risk reversal: 25Δ put vol minus 25Δ call vol", formula: "RR = σ(K↓) − σ(K↑)" },
-      { label: "Butterfly: average wing vol minus ATM vol", formula: "BF = ½[σ(K↓) + σ(K↑)] − σATM" },
+      {
+        label: "Butterfly: average wing vol minus ATM vol",
+        formula: "BF = ½[σ(K↓) + σ(K↑)] − σATM",
+      },
       { label: "25Δ put over ATM", formula: "σ(K↓) − σATM = BF + ½·RR" },
     ],
     where: ["σ", "σATM", "α", "β", "k", "K", "F", "T", "Δc", "Δp", "N", "d1", "ln", "RR", "BF"],
@@ -260,24 +317,9 @@ export const PAGE_EQUATIONS = {
       D2_EQ,
       F_EQ,
     ],
-    where: [
-      "C_model",
-      "C_mkt",
-      "σ",
-      "F",
-      "S",
-      "K",
-      "r",
-      "q",
-      "T",
-      "d1",
-      "d2",
-      "N",
-      "exp",
-      "ln",
-    ],
+    where: ["C_model", "C_mkt", "σ", "F", "S", "K", "r", "q", "T", "d1", "d2", "N", "exp", "ln"],
   },
-  probe: {
+  greeks: {
     equations: [
       { label: "Put-call parity", formula: "C − P = DF·(F − K)" },
       F_EQ,
@@ -330,6 +372,54 @@ export const PAGE_EQUATIONS = {
       "ln",
     ],
   },
+  book: {
+    equations: [
+      { label: "Hedge sizing: shares to trade", formula: "h = −n·m·ΔS" },
+      { label: "Event vega: change for a vol move", formula: "dV ≈ n·m·ν·dσ" },
+      {
+        label: "P&L explain: change from the Greeks",
+        formula: "dV ≈ n·m·(ΔS·dS + ½·Γ·dS² + Θ·dt)",
+      },
+      {
+        label: "Rebalance: trade after a jump (Γ is the first guess)",
+        formula: "h = −n·m·[ΔS(S + dS) − ΔS(S)] ≈ −n·m·Γ·dS",
+      },
+      { label: "Vega limit (the trade's size in vega)", formula: "|n|·m·ν ≤ L" },
+      F_EQ,
+      D1_EQ,
+      { label: "Black-76 call", formula: "C = DF·[F·N(d1) − K·N(d2)]" },
+      { label: "Black-76 put", formula: "P = DF·[K·N(−d2) − F·N(−d1)]" },
+    ],
+    where: [
+      "h",
+      "n",
+      "m",
+      "ΔS",
+      "ν",
+      "dσ",
+      "dV",
+      "dS",
+      "Γ",
+      "Θ",
+      "dt",
+      "S",
+      "L",
+      "F",
+      "q",
+      "r",
+      "T",
+      "K",
+      "σ",
+      "d1",
+      "d2",
+      "N",
+      "C",
+      "P",
+      "DF",
+      "exp",
+      "ln",
+    ],
+  },
   strategies: {
     equations: [
       { label: "Protective put at expiry (S is the stock then)", formula: "S + (Kp − S)+" },
@@ -343,21 +433,7 @@ export const PAGE_EQUATIONS = {
       { label: "Black-76 call", formula: "C = DF·[F·N(d1) − K·N(d2)]" },
       { label: "Black-76 put", formula: "P = DF·[K·N(−d2) − F·N(−d1)]" },
     ],
-    where: [
-      "S",
-      "Kp",
-      "Kc",
-      "C",
-      "P",
-      "ΔSc",
-      "ΔSp",
-      "F",
-      "K",
-      "DF",
-      "d1",
-      "d2",
-      "N",
-    ],
+    where: ["S", "Kp", "Kc", "C", "P", "ΔSc", "ΔSp", "F", "K", "DF", "d1", "d2", "N"],
   },
 } satisfies Record<string, PageEquations>;
 
@@ -365,7 +441,7 @@ export const PAGE_EQUATIONS = {
 export function symbolsIn(formula: string): string[] {
   const found = new Set<string>();
   for (const m of formula.matchAll(
-    /C_model|C_mkt|Cmkt|σATM|RR|BF|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|Kp|Kc|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
+    /C_model|C_mkt|Cmkt|σATM|RR|BF|ΔSc|ΔSp|ΔS|Δc|Δp|Θc|Θp|Θ|ρc|ρp|Kp|Kc|exp|ln|DF|d1|d2|dS|dt|dσ|dV|N|[A-Za-zαβσΓνφπ]/g,
   ))
     found.add(m[0]);
   return [...found];

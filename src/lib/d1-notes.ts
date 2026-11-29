@@ -6,7 +6,7 @@ export const BLACK76_ONE_LINER =
 
 /**
  * Pieces of d1 = [ln(F/K) + ½σ²T] / (σ√T) at one strike.
- * Numbers must come from the same functions the Probe panel uses.
+ * Numbers must come from the same functions the Greeks panel uses.
  */
 export function dissectD1(forward: number, strike: number, vol: number, time: number) {
   const { d1, d2 } = d1d2(forward, strike, time, vol);
@@ -25,7 +25,7 @@ export function dissectD1(forward: number, strike: number, vol: number, time: nu
 }
 
 
-/** Title of the special ATM-delta note on Probe. */
+/** Title of the special ATM-delta note on Greeks. */
 export const ATM_DELTA_NOT_CHANCE_TITLE = "ATM delta ≈ 0.51 is not a 51% chance";
 
 /**

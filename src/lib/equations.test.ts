@@ -61,7 +61,7 @@ describe("equation symbols", () => {
   });
 
   it("every page's guide shows its equations", () => {
-    for (const file of ["index", "price", "delta", "smile", "iv", "probe", "strategies"]) {
+    for (const file of ["index", "price", "delta", "smile", "iv", "greeks", "strategies", "book"]) {
       const src = readFileSync(new URL(`../routes/${file}.tsx`, import.meta.url), "utf8");
       assert.match(src, /equations=\{PAGE_EQUATIONS\.\w+\}/, file);
     }

@@ -1,5 +1,5 @@
 /**
- * Every number the Probe readout shows, defined once. The readout panel, the equation "where"
+ * Every number the Greeks readout shows, defined once. The readout panel, the equation "where"
  * list and the tests all read this map, so a definition cannot differ between places.
  *
  * All values are Black-76 at the probed strike, with the vol at that strike held fixed while a
@@ -167,7 +167,7 @@ export const READOUTS: Record<ReadoutId, ReadoutDefinition> = {
     formula: "K/F",
     definition:
       "The strike as a fraction of the forward. 1 is at the money. Below 1 a call is in the money and a put is out of it.",
-    units: "A ratio. This is the Probe lever, shown here as a percent.",
+    units: "A ratio. This is the Greeks lever, shown here as a percent.",
     why: "It is the plain way to say how far a strike is from the center, whatever the stock price.",
   },
   logK: {

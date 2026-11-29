@@ -72,8 +72,8 @@ try {
   const linkText = (await link.innerText()).trim();
   if (linkText !== "Black-76") failures.push(`readout link text was: ${linkText}`);
 
-  const deeper = page.getByTestId("price-black76-row").getByTestId("probe-deeper-link-inline");
-  if (!(await deeper.isVisible())) failures.push("Go deeper on Probe link missing by the readout");
+  const deeper = page.getByTestId("price-black76-row").getByTestId("greeks-deeper-link-inline");
+  if (!(await deeper.isVisible())) failures.push("Go deeper on Greeks link missing by the readout");
 
   await page.screenshot({ path: `${shotDir}/price-black76-link.png`, fullPage: false });
 
@@ -98,8 +98,8 @@ try {
     if (!/Black-76/.test(text) || !/forward price/.test(text)) {
       return { ok: false, reason: `definition text was: ${text.slice(0, 180)}` };
     }
-    if (!/Go deeper on Probe/.test(text)) {
-      return { ok: false, reason: "definition is missing the Probe link" };
+    if (!/Go deeper on Greeks/.test(text)) {
+      return { ok: false, reason: "definition is missing the Greeks link" };
     }
     return { ok: true };
   });

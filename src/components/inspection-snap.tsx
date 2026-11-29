@@ -5,7 +5,7 @@ import { snapLabelOfId, type DeltaSnapTarget } from "@/lib/delta-snap";
 export const SNAP_CHIP_ORDER = ["call-90", "call-75", "atm", "call-50", "call-25", "call-10"];
 
 /**
- * Compact inspection snap controls, shared by Delta and Probe.
+ * Compact inspection snap controls, shared by Delta and Greeks.
  * On a phone the chips stay on one horizontally scrollable row so the
  * sticky chart dock does not cover the levers and text below.
  */
@@ -32,7 +32,7 @@ export function InspectionSnapBar({
   children?: ReactNode;
   /**
    * Phone: toggle and chips share one horizontally scrollable row of 36px chips, so the pinned
-   * dock stays short enough to see the levers under it (Delta). Probe keeps the 3-column grid.
+   * dock stays short enough to see the levers under it (Delta). Greeks keeps the 3-column grid.
    */
   dense?: boolean;
 }) {

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { forwardPrice } from "./black76.ts";
-import { PRICE_OPEN, PROBE_TRAVEL } from "./case-ranges.ts";
+import { PRICE_OPEN, GREEKS_TRAVEL } from "./case-ranges.ts";
 import {
   ORIGINAL_PRICE_PRESET_IDS,
   PRICE_PRESETS,
@@ -37,8 +37,8 @@ describe("Price teaching presets", () => {
       assert.ok(preset.ratePct >= PRICE_OPEN.rate.min && preset.ratePct <= PRICE_OPEN.rate.max);
       assert.ok(preset.divPct >= PRICE_OPEN.div.min && preset.divPct <= PRICE_OPEN.div.max);
       assert.ok(
-        preset.probePct >= PROBE_TRAVEL.strike.open.min &&
-          preset.probePct <= PROBE_TRAVEL.strike.open.max,
+        preset.probePct >= GREEKS_TRAVEL.strike.open.min &&
+          preset.probePct <= GREEKS_TRAVEL.strike.open.max,
         preset.id,
       );
     }

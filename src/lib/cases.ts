@@ -31,7 +31,8 @@ import {
 /** A tail draw lands between minSigma and minSigma + TAIL_WIDTH standard deviations: 2 to 3 at level 4, 3 to 4 at level 5. */
 const TAIL_WIDTH = 1;
 
-function rng(seed: number): () => number {
+/** Seeded generator shared by every page’s cases (mulberry32). */
+export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;

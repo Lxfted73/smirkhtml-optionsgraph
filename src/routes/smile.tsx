@@ -20,7 +20,7 @@ import { typeChartLit } from "@/lib/chart-lit";
 import { LOG_MONEYNESS_ONE_LINER, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
 import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { PAGE_EQUATIONS } from "@/lib/equations";
-import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
+import { BLACK76_TERM, GreeksDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
 import { HELD_FORMAT, heldForType, standardHeld } from "@/lib/type-held";
@@ -476,7 +476,7 @@ function SmilePage() {
             def: "How many vol points the 25Δ put sits over ATM. It equals the butterfly plus half the risk reversal.",
           },
         ]}
-        afterDefinitions={<ProbeDeeperLink />}
+        afterDefinitions={<GreeksDeeperLink />}
         equations={PAGE_EQUATIONS.smile}
       />
     </PageShell>

@@ -16,7 +16,7 @@ import {
   num,
   pct,
 } from "@/components/desk-ui";
-import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
+import { BLACK76_TERM, GreeksDeeperLink } from "@/components/deeper-notes";
 import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { appHref } from "@/lib/app-href";
 import { PAGE_EQUATIONS } from "@/lib/equations";
@@ -370,7 +370,7 @@ function StrategiesPage() {
             ),
           },
         ]}
-        afterDefinitions={<ProbeDeeperLink />}
+        afterDefinitions={<GreeksDeeperLink />}
         equations={PAGE_EQUATIONS.strategies}
       />
     </PageShell>
