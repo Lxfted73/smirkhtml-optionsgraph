@@ -1,3 +1,4 @@
+import { deltaTargetName, deltaTargetSigned, type DeltaTarget } from "./delta-target.ts";
 /** Type-mode method steps. Known held inputs may be filled in; the solved answer is never printed. */
 export type TypeStep = { title: string; body: string };
 
@@ -80,7 +81,12 @@ export function deltaTypeSteps(held: {
   atmPct?: number;
   slope?: number;
   free: string[];
+  /** The asked delta, e.g. { side: "call", delta: 0.2 }. Defaults to the 25Δ put. */
+  ask?: DeltaTarget;
 }): TypeStep[] {
+  const ask = held.ask ?? { side: "put", delta: 0.25 };
+  const signed = deltaTargetSigned(ask);
+  const name = deltaTargetName(ask);
   const known = [
     held.days != null ? `T = ${held.days}/365` : null,
     held.atmPct != null ? `σATM = ${held.atmPct}%` : null,
@@ -88,22 +94,29 @@ export function deltaTypeSteps(held: {
   ]
     .filter(Boolean)
     .join(", ");
+  const put = ask.side === "put";
   return [
     {
       title: "1. What you are solving for",
-      body: `This case asks for the strike K where the put’s forward delta is −0.25, reported as K/F. Known on this case: ${known || "none held"}. You choose ${held.free.join(", ")}.`,
+      body: `This case asks for the strike K where the ${ask.side}’s forward delta is ${signed} (the ${name}), reported as K/F. Known on this case: ${known || "none held"}. You choose ${held.free.join(", ")}.`,
     },
     {
       title: "2. Vol at a trial strike",
-      body: "The smile is σ(k) = σATM + α·k + β·k², with k = ln(K/F). A trial K below F has a negative k, so a negative α raises that strike’s vol.",
+      body: put
+        ? "The smile is σ(k) = σATM + α·k + β·k², with k = ln(K/F). A trial K below F has a negative k, so a negative α raises that strike’s vol."
+        : "The smile is σ(k) = σATM + α·k + β·k², with k = ln(K/F). A trial K above F has a positive k, so a negative α lowers that strike’s vol.",
     },
     {
-      title: "3. Compute put delta",
-      body: "Put forward delta is −N(−d1), with d1 = [ln(F/K) + ½σ²T] / (σ√T) at that strike’s own vol. You want this to equal −0.25.",
+      title: `3. Compute ${ask.side} delta`,
+      body: put
+        ? `Put forward delta is −N(−d1), with d1 = [ln(F/K) + ½σ²T] / (σ√T) at that strike’s own vol. You want this to equal ${signed}.`
+        : `Call forward delta is N(d1), with d1 = [ln(F/K) + ½σ²T] / (σ√T) at that strike’s own vol. You want this to equal ${signed}.`,
     },
     {
-      title: "4. Adjust K/F and compare to the band",
-      body: "If the 25-delta put sits too far below the forward, the K/F you just found is too low; raise vol or add days, or flatten the slope, and try again. The target K/F is not shown.",
+      title: "4. Adjust and compare to the band",
+      body: put
+        ? `More vol or more days pushes the ${name} further below the forward (lower K/F); less pulls it in. A more negative α does the same as more vol on the put side. Change a free lever and try again. The target K/F is not shown.`
+        : `More vol or more days pushes the ${name} further above the forward (higher K/F); less pulls it in. A more negative α lowers the call side’s vol and pulls it in a little. Change a free lever and try again. The target K/F is not shown.`,
     },
   ];
 }

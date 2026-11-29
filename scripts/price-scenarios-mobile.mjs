@@ -48,6 +48,14 @@ try {
   await page.getByTestId("help-fab").waitFor({ state: "visible", timeout: 20000 });
   await page.getByTestId("price-presets").waitFor({ state: "attached", timeout: 20000 });
   await pad(400);
+  // With a case on, presets sit in a closed "Examples" disclosure below the levers: open it first.
+  const examples = page.getByTestId("case-examples");
+  if ((await examples.count()) && !(await examples.evaluate((d) => d.open))) {
+    await examples.evaluate((d) => {
+      d.open = true;
+    });
+    await pad(250);
+  }
   await reveal(page, "price-presets");
 
   const overflow = await page.evaluate(() => ({

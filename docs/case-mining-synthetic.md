@@ -130,14 +130,14 @@ A record:
 
 `inputs` keys: forward `spot, days, ratePct, divPct`. price `spot, days, ratePct, divPct, atmPct`. delta `days, atmPct, slope`. smile `atmPct, slope, convexity, days`.
 
-`target` keys: forward `forward` (dollars). price `atmCall` (dollars). delta `putStrikeOverForward` (ratio). smile `atm`, `skew90`, `rr` (decimals, 0.05 is 5 vol points).
+`target` keys: forward `forward` (dollars). price `atmCall` (dollars). delta `strikeOverForward` (ratio: K/F of the strike with the delta the case number asks for, `deltaTarget(caseNumber)` in `src/lib/delta-target.ts`; 30421 asks for the 30Δ put). smile `atm`, `skew90`, `rr` (decimals, 0.05 is 5 vol points).
 
 `tailSigma` keys: forward `ratePct, divPct`. price `ratePct, divPct, atmPct`. delta `atmPct, slope`. smile `atmPct, slope, convexity`.
 
 CSV form, one row per case, header exactly:
 
 ```
-page,caseNumber,level,origin,days,spot,ratePct,divPct,atmPct,slope,convexity,target_forward,target_atmCall,target_putStrikeOverForward,target_atm,target_skew90,target_rr
+page,caseNumber,level,origin,days,spot,ratePct,divPct,atmPct,slope,convexity,target_forward,target_atmCall,target_strikeOverForward,target_atm,target_skew90,target_rr
 ```
 
 Leave a cell empty when the page has no such input or target. The JSON file is the source of truth. Convert CSV to JSON before validating.
@@ -154,7 +154,7 @@ Leave a cell empty when the page has no such input or target. The JSON file is t
       "level": 3,
       "origin": "synthetic",
       "inputs": { "days": 32, "atmPct": 37, "slope": -0.3 },
-      "target": { "putStrikeOverForward": 0.9307434194682259 },
+      "target": { "strikeOverForward": 0.9478751815933844 },
       "tailSigma": { "atmPct": 2.4, "slope": 1 }
     }
   ]

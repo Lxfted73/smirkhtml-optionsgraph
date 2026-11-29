@@ -50,7 +50,7 @@ describe("synthetic records", () => {
       ),
     );
     assert.ok(
-      validateRecord({ ...rec, target: { putStrikeOverForward: 0.5 } }).some((e) =>
+      validateRecord({ ...rec, target: { strikeOverForward: 0.5 } }).some((e) =>
         /target/.test(e),
       ),
     );
@@ -117,7 +117,7 @@ describe("real records", () => {
       ),
     );
     const tail: CaseRecord = { ...real, inputs: { ...real.inputs, atmPct: 41 } };
-    tail.target = { putStrikeOverForward: 0 };
+    tail.target = { strikeOverForward: 0 };
     assert.ok(
       validateRecord({ ...tail, level: 5, caseNumber: 59001 }).some((e) => /event/.test(e)),
     );

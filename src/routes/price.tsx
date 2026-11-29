@@ -9,6 +9,7 @@ import {
   PageShell,
   PriceChart,
   PricePresetRow,
+  PresetSlot,
   SliderField,
   num,
   pct,
@@ -23,13 +24,23 @@ import { missToBand, typeOutputMessage } from "@/lib/type-mode";
 import { priceTypeSteps } from "@/lib/page-type-steps";
 import { priceLevel, type PriceLevel } from "@/lib/cases";
 import { priceLiveCase, priceLiveStart, priceLiveValue } from "@/lib/case-live";
-import { TALE_ORDER, leverWhy, rangeWhy, taleLabel, taleText, type Tale } from "@/lib/price-stories";
+import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
 import { NORMAL, PROBE_TRAVEL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
-import { priceCaseScenario, priceCaseStory } from "@/lib/price-case-scenarios";
+import {
+  TALE_CHOICES,
+  BREAKEVEN_LINE,
+  FEE_DEFINITION,
+  practiceNouns,
+  priceCaseText,
+  priceTaskLine,
+  shortNoun,
+  taleChoiceLabel,
+  type TaleChoice,
+} from "@/lib/price-story-view";
 import { PRICE_PRESETS } from "@/lib/price-presets";
-import { caseLineNote, caseLineNouns, presetNouns } from "@/lib/scenario-nouns";
+import { presetNouns } from "@/lib/scenario-nouns";
 import { typeChartLit } from "@/lib/chart-lit";
 import {
   MAX_PRICE_GHOSTS,
@@ -69,13 +80,6 @@ const LEVELS: { id: PriceLevel; band: string }[] = [
   { id: 5, band: "50k" },
 ];
 
-const TASK: Record<PriceLevel, string> = {
-  1: "Only ATM vol moves. The other switches are held.",
-  2: "Spot is free. Days, rate, and dividend stay held.",
-  3: "Spot and days are free. Rate and dividend stay held.",
-  4: "Dividend stays held. The other levers move. A rare but plausible setup: rate and vol sit about 2 standard deviations from normal.",
-  5: "No switch is held. All five levers move, each inside its level-5 range, because the book still has to be one a manager would look at. A rarer but plausible setup: rate, dividend, and vol sit about 3 standard deviations from normal.",
-};
 
 type HoldKey = "spot" | "days" | "rate" | "div";
 
@@ -115,7 +119,10 @@ function PricePage() {
   const caseOn = useDeskStore((s) => s.caseOn.price);
   const setCaseOnFor = useDeskStore((s) => s.setCaseOn);
   const setCaseOn = (on: boolean) => setCaseOnFor("price", on);
-  const [tale, setTale] = useState<Tale>("stock");
+  // Story choice: "random" lets the case pick. Text only; numbers and solvability never change.
+  const [taleChoice, setTaleChoice] = useState<TaleChoice>("random");
+  const caseText = priceCaseText(caseId, taleChoice);
+  const tale: Tale = caseOn ? caseText.tale : taleChoice === "random" ? "stock" : taleChoice;
   const [fullTale, setFullTale] = useState(false);
   const [freeLevel, setFreeLevel] = useState<PriceLevel>(quizLevel);
   const [holds, setHolds] = useState<HoldKey[]>(LEVEL_HOLDS[quizLevel]);
@@ -210,8 +217,11 @@ function PricePage() {
           Math.abs(probePct - preset.probePct) < 1e-9,
       )
     : undefined;
-  const caseLine = caseOn ? priceCaseScenario(caseId) : null;
-  const nouns = caseOn ? caseLineNouns(caseLine) : presetNouns(activePreset?.id);
+  const nouns = caseOn
+    ? caseText.nouns
+    : taleChoice === "random"
+      ? presetNouns(activePreset?.id)
+      : practiceNouns(taleChoice);
 
   const typeFields = [
     !held.spot
@@ -418,10 +428,14 @@ function PricePage() {
           caseId={caseId}
           onNew={() => rerollPrice(level)}
           onEnter={setCaseNumber}
-          task={TASK[level]}
-          scenario={priceCaseStory(caseId)}
-          constraint={live.constraint.line}
-          thingsToNote={caseLineNote(caseLine) ?? undefined}
+          task={priceTaskLine(level, nouns)}
+          scenario={`${FEE_DEFINITION} ${caseText.story}`}
+          constraint={
+            live.targetKind === "breakeven"
+              ? `${caseText.constraintLine} ${BREAKEVEN_LINE}`
+              : caseText.constraintLine
+          }
+          thingsToNote={caseText.note ?? undefined}
           rows={[
             {
               label: rowLabel,
@@ -506,20 +520,26 @@ function PricePage() {
             </p>
           ) : null}
         </div>
-        <PricePresetRow onApply={() => guess.reset()} />
+        {!caseOn ? (
+          <PresetSlot caseOn={false}>
+            <PricePresetRow onApply={() => guess.reset()} />
+          </PresetSlot>
+        ) : null}
         <div className="mt-4" data-testid="price-story">
           <label className="block">
-            <span className="mb-1 block text-sm text-muted">Story: who would buy this call</span>
+            <span className="mb-1 block text-sm text-muted">
+              Story: who would buy this call. It rewrites the case card, lever names and held list; the numbers stay the same.
+            </span>
             <select
               data-testid="price-story-select"
               aria-label="Price story"
-              value={tale}
-              onChange={(event) => setTale(event.target.value as Tale)}
+              value={taleChoice}
+              onChange={(event) => setTaleChoice(event.target.value as TaleChoice)}
               className="min-h-11 w-full rounded-lg border border-line bg-raised px-3 text-sm text-fg"
             >
-              {TALE_ORDER.map((id) => (
+              {TALE_CHOICES.map((id) => (
                 <option key={id} value={id}>
-                  {taleLabel(id)}
+                  {taleChoiceLabel(id)}
                 </option>
               ))}
             </select>
@@ -548,7 +568,11 @@ function PricePage() {
             band={caseOn ? { text: `Band ${num(band.low)} to ${num(band.high)}` } : undefined}
             steps={priceSteps}
             held={heldForType(
-              standardHeld({ spot, ratePct, divPct, days, volPct: atmPct }),
+              standardHeld({ spot, ratePct, divPct, days, volPct: atmPct }).map((v) =>
+                v.key in nouns.labels
+                  ? { ...v, label: shortNoun(nouns.labels[v.key as keyof typeof nouns.labels]) }
+                  : v,
+              ),
               typeFields.map((f) => f.key),
             )}
           />
@@ -645,6 +669,11 @@ function PricePage() {
             />
           </div>
         )}
+        {caseOn ? (
+          <PresetSlot caseOn>
+            <PricePresetRow onApply={() => guess.reset()} />
+          </PresetSlot>
+        ) : null}
       </div>
       <Guide
         purpose={[
@@ -671,6 +700,10 @@ function PricePage() {
           {
             term: "Tenor (from Forward)",
             def: "Time left until expiry, the Days lever.",
+          },
+          {
+            term: "Fee (premium)",
+            def: "What the option buyer pays up front for the right, also called the premium. This page’s Black-76 price is that fee. Breakeven for a call is strike + fee (strike − fee for a put): where the payoff at expiry just covers the fee.",
           },
           {
             term: "Compare (ghost curves)",

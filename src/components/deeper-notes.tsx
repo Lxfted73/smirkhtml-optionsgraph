@@ -7,6 +7,7 @@ import {
   dissectD1,
 } from "@/lib/d1-notes";
 import { jumpToSection } from "@/lib/help-jump";
+import { HideBar } from "@/components/desk-ui";
 
 function pct(value: number, digits = 1): string {
   return `${(value * 100).toFixed(digits)}%`;
@@ -192,6 +193,7 @@ export function DeeperNotes({
           <span className="ml-2 font-sans text-xs text-muted">Forward</span>
         </p>
       </div>
+      <HideBar label="Hide deeper notes" testId="deeper-notes" />
     </details>
   );
 }

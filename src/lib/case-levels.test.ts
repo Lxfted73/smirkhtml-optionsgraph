@@ -144,7 +144,8 @@ describe("delta levels", () => {
           assert.ok(i.slope >= free.slope.min - 1e-9 && i.slope <= free.slope.max + 1e-9);
         else assert.equal(i.slope, DELTA_HELD.slope);
         const d = deltaCase(n);
-        assert.ok(d.target > 0.4 && d.target < 1.2, `delta ${n} ${d.target}`);
+        assert.ok(d.target > 0.7 && d.target < 1.3, `delta ${n} ${d.target}`);
+        assert.ok(d.ask.side === "call" ? d.target > 1 : d.target < 1.2, `delta ${n} side`);
         assert.ok(d.low < d.target && d.target < d.high);
         assert.ok(Math.abs(d.high - d.low - 2 * DELTA_TOLERANCE[level]) < 1e-12);
       }

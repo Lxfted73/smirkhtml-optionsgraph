@@ -15,12 +15,15 @@ export type TypeField = {
 export function ModeTabs({
   mode,
   onChange,
+  compact = false,
 }: {
   mode: IvMode;
   onChange: (mode: IvMode) => void;
+  /** Phone: 36px tabs and less space under them (Delta, to keep levers in view under the dock). */
+  compact?: boolean;
 }) {
   return (
-    <div className="mb-3 grid grid-cols-2 gap-1" role="tablist" aria-label="Input mode">
+    <div className={(compact ? "mb-2" : "mb-3") + " grid grid-cols-2 gap-1"} role="tablist" aria-label="Input mode">
       {(["slide", "type"] as const).map((id) => (
         <button
           key={id}
@@ -29,7 +32,8 @@ export function ModeTabs({
           aria-selected={mode === id}
           onClick={() => onChange(id)}
           className={
-            "min-h-11 rounded-full border text-sm capitalize " +
+            (compact ? "min-h-9 md:min-h-11 " : "min-h-11 ") +
+            "rounded-full border text-sm capitalize " +
             (mode === id ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
           }
         >

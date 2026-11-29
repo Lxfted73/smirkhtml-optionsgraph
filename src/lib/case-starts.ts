@@ -3,7 +3,8 @@
  * inside the match band. Target generation uses offsets 1–4 (Forward, Price,
  * Delta, Smile). Starts use 101–104 so those targets do not change, and offset 5 stays free for a later page.
  */
-import { deltaStrikes, forwardPrice } from "./black76.ts";
+import { deltaTargetRatio, type DeltaTarget } from "./delta-target.ts";
+import { forwardPrice } from "./black76.ts";
 import {
   DELTA_CASE,
   DELTA_HELD,
@@ -146,11 +147,8 @@ export function priceStart(caseId: number): PriceInputs {
   return pickOutside(draw, inside, corners);
 }
 
-function deltaMoneyness(days: number, atmPct: number, slope: number): number {
-  const time = days / 365;
-  const forward = forwardPrice(100, 0.04, 0.015, time);
-  const strike = deltaStrikes(forward, time, atmPct / 100, slope, 0.35, 0.25).putStrike;
-  return strike / forward;
+function deltaMoneyness(ask: DeltaTarget, days: number, atmPct: number, slope: number): number {
+  return deltaTargetRatio(ask, days, atmPct, slope, 4, 1.5);
 }
 
 const DELTA_STEPS = { days: 1, vol: 0.5, slope: 0.01 } as const;
@@ -167,7 +165,7 @@ export function deltaStart(caseId: number): DeltaInputs {
     slope: free.slope ? onGrid(rand, free.slope, DELTA_STEPS.slope) : DELTA_HELD.slope,
   });
   const inside = (i: DeltaInputs) => {
-    const v = deltaMoneyness(i.days, i.atmPct, i.slope);
+    const v = deltaMoneyness(quiz.ask, i.days, i.atmPct, i.slope);
     return v >= quiz.low && v <= quiz.high;
   };
   const dims = [

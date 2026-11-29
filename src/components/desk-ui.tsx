@@ -32,7 +32,7 @@ import { PRICE_PRESETS, pricePresetsByGroup } from "@/lib/price-presets";
 import { presetNote } from "@/lib/scenario-nouns";
 import { DELTA_PRESETS, deltaPresetLine } from "@/lib/delta-presets";
 import { PROBE_PRESETS } from "@/lib/probe-presets";
-import { jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
+import { collapseAndReveal, jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
 import { PROBE_TRAVEL } from "@/lib/case-ranges";
 import { forwardYDomain } from "@/lib/forward-view";
 
@@ -524,6 +524,7 @@ function LeverDefinitionNote({
           <dd className="text-muted">{def.trend}</dd>
         </div>
       </dl>
+      <HideBar label="Hide definition" testId={`definition-${id}`} />
     </details>
   );
 }
@@ -834,8 +835,28 @@ export function Guide({
           ))}
         </ol>
       </div>
-      <div id="definitions" className="mt-5 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))]">
-        <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
+      <details
+        id="definitions"
+        data-testid="definitions"
+        ref={(el) => {
+          if (el && !el.dataset.init) {
+            el.dataset.init = "1";
+            el.open = true;
+          }
+        }}
+        className="group mt-5 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))]"
+      >
+        <summary
+          data-testid="definitions-toggle"
+          className="flex min-h-11 cursor-pointer list-none items-center gap-2 select-none [&::-webkit-details-marker]:hidden"
+        >
+          <span className="inline-block w-3 text-xs text-brass transition-transform group-open:rotate-90">
+            ▸
+          </span>
+          <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
+          <span className="ml-auto text-xs text-muted group-open:hidden">Show</span>
+          <span className="ml-auto hidden text-xs text-muted group-open:inline">Hide</span>
+        </summary>
         <dl className="mt-3 space-y-3">
           {terms.map((item) => (
             <div
@@ -852,7 +873,8 @@ export function Guide({
             </div>
           ))}
         </dl>
-      </div>
+        <HideBar label="Hide definitions" testId="definitions" />
+      </details>
       {afterDefinitions}
       <EquationBlock equations={equations} />
     </section>
@@ -944,6 +966,7 @@ export function ReadoutPanel({
                     <p className="mt-1 text-muted">
                       <span className="text-fg">Why it matters:</span> {def.why}
                     </p>
+                    <HideBar label="Hide" testId={`readout-${id}`} />
                   </div>
                 </details>
               );
@@ -1399,7 +1422,16 @@ export function PriceChart({
             tickFormatter={(v: number) => v.toFixed(0)}
           />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} />
-          <Tooltip content={<ChartTip />} />
+          {/* Phone: one compact line pinned to the top edge, clamped inside the plot, never under the finger. */}
+          <Tooltip
+            content={<ChartTip compact inline only={["Call", "Put"]} />}
+            allowEscapeViewBox={{ x: false, y: false }}
+            wrapperStyle={{ pointerEvents: "none", zIndex: 1 }}
+            position={{ y: 0 }}
+            offset={14}
+            isAnimationActive={false}
+            cursor={{ stroke: "var(--color-muted)", strokeDasharray: "3 3" }}
+          />
           {ghosts.map((ghost, i) => {
             const dash = GHOST_DASH[i] ?? GHOST_DASH[0];
             const end = endLabels.find((item) => item.id === ghost.id);
@@ -1482,13 +1514,17 @@ export function DeltaChart({
   onSelectStrike,
   snapPulse,
   compact = false,
+  targetDelta,
 }: {
   /** Vertical labelled ticks at inspection snap strikes (ATM, 10Δ, 25Δ, …). */
   snapTicks?: { strike: number; label: string }[];
   /** Tap or drag the chart to move the inspection strike. */
   onSelectStrike?: (strike: number) => void;
   snapPulse?: boolean;
-  compact?: boolean;
+  /** true: 32svh; "tight": 18svh / max 11rem (Delta on phones). */
+  compact?: boolean | "tight";
+  /** Signed forward delta a case asks for (−0.2 for the 20Δ put). Draws a dashed brass line there. */
+  targetDelta?: number;
 }) {
   const model = useDeskModel();
   const dragging = useRef(false);
@@ -1547,12 +1583,25 @@ export function DeltaChart({
           />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} domain={[-1, 1]} />
           <Tooltip
-            content={<ChartTip digits={3} compact={compact} />}
+            content={<ChartTip digits={3} compact={Boolean(compact)} />}
             allowEscapeViewBox={{ x: false, y: false }}
             wrapperStyle={{ pointerEvents: "none" }}
           />
           <ReferenceLine y={0.25} stroke="var(--color-line)" />
           <ReferenceLine y={-0.25} stroke="var(--color-line)" />
+          {targetDelta != null ? (
+            <ReferenceLine
+              y={targetDelta}
+              stroke="var(--color-brass)"
+              strokeDasharray="5 4"
+              label={{
+                value: `Δ ${targetDelta < 0 ? "−" : "+"}${Math.abs(targetDelta).toFixed(2)}`,
+                position: targetDelta < 0 ? "insideBottomLeft" : "insideTopLeft",
+                fontSize: 9,
+                fill: "var(--color-brass)",
+              }}
+            />
+          ) : null}
           <ReferenceLine y={0} stroke="var(--color-muted)" strokeDasharray="3 3" />
           {ticks.map((tick) => (
             <ReferenceLine
@@ -1596,6 +1645,25 @@ export function DeltaChart({
             dot={false}
             activeDot={{ r: compact ? 4 : 5 }}
             isAnimationActive={false}
+          />
+          {/* Reader dots: where the read-at strike meets each curve. They move with the strike; the curves do not. */}
+          <ReferenceDot
+            x={model.probeStrike}
+            y={model.probe.forwardCallDelta}
+            r={compact ? 4 : 5}
+            fill="var(--color-brass)"
+            stroke="var(--color-bg)"
+            strokeWidth={1.5}
+            data-testid="delta-reader-dot-call"
+          />
+          <ReferenceDot
+            x={model.probeStrike}
+            y={model.probe.forwardPutDelta}
+            r={compact ? 4 : 5}
+            fill="var(--color-put)"
+            stroke="var(--color-bg)"
+            strokeWidth={1.5}
+            data-testid="delta-reader-dot-put"
           />
         </LineChart>
       </ResponsiveContainer>
@@ -1835,7 +1903,7 @@ export function DeltaPresetRow() {
               aria-pressed={on}
               onClick={() => apply(preset)}
               className={
-                "min-h-11 rounded-full border px-3 text-sm " +
+                "min-h-9 rounded-full border px-2.5 text-xs md:min-h-11 md:px-3 md:text-sm " +
                 (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
               }
             >
@@ -1986,8 +2054,14 @@ function ChartTip({
   digits = 2,
   labelPrefix = "K ",
   compact = false,
+  inline = false,
+  only,
 }: {
   labelPrefix?: string;
+  /** One line (“K 100.0 · Call 2.17 · Put 2.17”), for the short Price dock. */
+  inline?: boolean;
+  /** Show only these series (e.g. the live Call/Put, not the Compare ghosts). */
+  only?: string[];
   /** Smaller box for the short phone charts (Delta, Probe), so it does not cover the curves. */
   compact?: boolean;
   active?: boolean;
@@ -1997,6 +2071,27 @@ function ChartTip({
   digits?: number;
 }) {
   if (!active || !payload?.length) return null;
+  const rows = only ? payload.filter((row) => row.name != null && only.includes(row.name)) : payload;
+  if (inline) {
+    return (
+      <div
+        data-testid="chart-tip-inline"
+        className="max-w-[14rem] rounded-md border border-line bg-raised/90 px-2 py-0.5 text-[11px] leading-tight whitespace-nowrap tabular-nums text-fg md:max-w-none md:px-3 md:py-1 md:text-sm"
+      >
+        <span className="text-muted">
+          {labelPrefix}
+          {typeof label === "number" ? label.toFixed(1) : label}
+        </span>
+        {rows.map((row) => (
+          <span key={row.name}>
+            {" · "}
+            {row.name} {typeof row.value === "number" ? row.value.toFixed(digits) : row.value}
+            {suffix}
+          </span>
+        ))}
+      </div>
+    );
+  }
   return (
     <div
       className={
@@ -2010,7 +2105,7 @@ function ChartTip({
         {labelPrefix}
         {typeof label === "number" ? label.toFixed(1) : label}
       </p>
-      {payload.map((row) => (
+      {rows.map((row) => (
         <p key={row.name} className="tabular-nums text-fg">
           {row.name} {typeof row.value === "number" ? row.value.toFixed(digits) : row.value}
           {suffix}
@@ -2101,5 +2196,46 @@ export function CaseSwitch({ on, onToggle }: { on: boolean; onToggle: () => void
       onText="On: levers limited to the case"
       offText="Off: full travel, look around"
     />
+  );
+}
+
+/**
+ * Example presets. In free practice they show inline. With a case on they sit
+ * below the levers / answer input, folded into a closed “Examples” disclosure,
+ * so they never stand between the case card, the chart and the answer.
+ */
+export function PresetSlot({ caseOn, children }: { caseOn: boolean; children: ReactNode }) {
+  if (!caseOn) return <div data-testid="preset-slot-practice">{children}</div>;
+  return (
+    <details data-testid="case-examples" className="mt-4 rounded-lg border border-line px-3 py-2">
+      <summary className="min-h-9 cursor-pointer py-1.5 text-sm text-muted">
+        Examples (free practice; picking one turns Case off)
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+
+/**
+ * Sticky “Hide” control inside an open disclosure. It pins to the bottom of the screen (above the
+ * home indicator and Safari's toolbar, via the safe-area inset) for as long as the open section is
+ * on screen, so it can be closed from wherever the reader is. Closing scrolls its header back into view.
+ */
+export function HideBar({ label, testId }: { label: string; testId?: string }) {
+  return (
+    <div
+      data-testid={testId ? `${testId}-hide-bar` : "hide-bar"}
+      className="pointer-events-none sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-20 mt-2 flex justify-start"
+    >
+      <button
+        type="button"
+        data-testid={testId ? `${testId}-hide` : "hide-section"}
+        onClick={(event) => collapseAndReveal(event.currentTarget)}
+        className="pointer-events-auto min-h-10 rounded-full border border-line bg-raised/95 px-4 text-sm text-brass shadow-lg backdrop-blur"
+      >
+        ▴ {label}
+      </button>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   CaseSwitch,
   ForwardChart,
   ForwardPresetRow,
+  PresetSlot,
   Guide,
   HoldSwitch,
   PageShell,
@@ -275,12 +276,16 @@ function ForwardPage() {
             </>
           )}
         </ChartDock>
-        <ForwardPresetRow
-          onApply={() => {
-            setManual([]);
-            guess.reset();
-          }}
-        />
+        {!caseOn ? (
+          <PresetSlot caseOn={false}>
+            <ForwardPresetRow
+              onApply={() => {
+                setManual([]);
+                guess.reset();
+              }}
+            />
+          </PresetSlot>
+        ) : null}
         {typed ? (
           <TypePanel
             fields={typeFields}
@@ -349,6 +354,16 @@ function ForwardPage() {
         />
         </div>
         )}
+        {caseOn ? (
+          <PresetSlot caseOn>
+            <ForwardPresetRow
+              onApply={() => {
+                setManual([]);
+                guess.reset();
+              }}
+            />
+          </PresetSlot>
+        ) : null}
       </div>
       <Guide
         purpose={[

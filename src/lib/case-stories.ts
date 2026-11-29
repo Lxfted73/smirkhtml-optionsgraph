@@ -8,6 +8,7 @@
  * Reading the raw draw made 33186 say "the forward should sit above spot" on a
  * futures case. "Time to expiry" is used instead of "tenor" (undefined on the pages).
  */
+import { deltaTargetName } from "./delta-target.ts";
 import { caseConstraint, hasKind } from "./case-constraints.ts";
 import { deltaLiveCase, forwardLiveCase, ivLiveCase, smileLiveCase } from "./case-live.ts";
 import type { SmileShape } from "./smile-lesson.ts";
@@ -46,29 +47,72 @@ function carryBucket(rate: number, div: number): "above" | "below" | "flat" {
   return rate > div ? "above" : "below";
 }
 
-const FUTURES_UNDERLYING = [
-  "This case is a futures option on an index",
-  "This case is a futures option on a commodity",
-  "This case is a futures option on a bond-like contract",
-  "This case is a futures option on a stock index",
-] as const;
+/**
+ * Who the learner is quoting a forward for, and why they want one. Rotated by case number
+ * (step 7 over the pool, so neighbouring case numbers never share a client). No market data is
+ * invented: prices, rates and days all come from the live case.
+ */
+export type ForwardClient = {
+  /** Counterparty, e.g. "a feed mill". */
+  client: string;
+  /** What the forward is on, e.g. "corn". */
+  asset: string;
+  /** Why they want it, e.g. "lock in what it pays for corn it must buy at expiry". */
+  why: string;
+  /** What the yield lever stands for on this asset. */
+  yieldIs: string;
+  sector: "commodity" | "energy" | "metal" | "fx" | "equity";
+};
 
-const FORWARD_UNDERLYING = [
-  "This case is an ordinary stock",
-  "This case is a blue-chip name",
-  "This case is an equity-index book",
-  "This case is a dividend-paying share",
-] as const;
+const COMMODITY_YIELD = (asset: string) => `what holding ${asset} earns or saves (its convenience yield)`;
+
+export const FORWARD_CLIENTS: readonly ForwardClient[] = [
+  { client: "a feed mill", asset: "corn", why: "lock in what it pays for corn it must buy at expiry", yieldIs: COMMODITY_YIELD("corn"), sector: "commodity" },
+  { client: "an airline", asset: "jet fuel", why: "fix the fuel bill for flights it has already sold", yieldIs: COMMODITY_YIELD("fuel"), sector: "energy" },
+  { client: "an importer that pays its supplier in euros", asset: "euros", why: "fix the dollar cost of an invoice due at expiry", yieldIs: "the euro interest rate", sector: "fx" },
+  { client: "a pension fund", asset: "a stock-index basket", why: "set the price now for shares it will buy when new cash arrives", yieldIs: "the basket’s dividend yield", sector: "equity" },
+  { client: "a wire maker", asset: "copper", why: "lock in the metal for cable it has already quoted", yieldIs: COMMODITY_YIELD("copper"), sector: "metal" },
+  { client: "a coffee roaster", asset: "green coffee beans", why: "fix the cost of beans it will roast later", yieldIs: COMMODITY_YIELD("beans"), sector: "commodity" },
+  { client: "a power utility", asset: "natural gas", why: "fix its fuel cost before the cold months", yieldIs: COMMODITY_YIELD("gas"), sector: "energy" },
+  { client: "an exporter paid in yen", asset: "yen", why: "lock in what its yen receipts will be worth in dollars", yieldIs: "the yen interest rate", sector: "fx" },
+  { client: "a jeweler", asset: "gold", why: "fix what it pays for gold it needs for orders already taken", yieldIs: "the gold lease rate", sector: "metal" },
+  { client: "a family office", asset: "a dividend-paying utility share", why: "agree today on a price to sell shares at expiry", yieldIs: "the share’s dividend yield", sector: "equity" },
+  { client: "a bakery chain", asset: "wheat", why: "set its flour cost ahead of time", yieldIs: COMMODITY_YIELD("wheat"), sector: "commodity" },
+  { client: "a refiner", asset: "crude oil", why: "lock in the cost of oil it will process", yieldIs: COMMODITY_YIELD("oil"), sector: "energy" },
+  { client: "a software firm with a supplier in Switzerland", asset: "Swiss francs", why: "fix the dollar cost of a franc payment due at expiry", yieldIs: "the Swiss franc interest rate", sector: "fx" },
+  { client: "a car maker", asset: "aluminum", why: "fix the metal cost of parts it has already priced", yieldIs: COMMODITY_YIELD("aluminum"), sector: "metal" },
+  { client: "a company buying back its own shares", asset: "its own stock", why: "set the price for shares it plans to buy at expiry", yieldIs: "the stock’s dividend yield", sector: "equity" },
+  { client: "a chocolate maker", asset: "cocoa", why: "fix the cost of cocoa for next season’s bars", yieldIs: COMMODITY_YIELD("cocoa"), sector: "commodity" },
+  { client: "a farm cooperative", asset: "soybeans", why: "lock in what its members get for a harvest sold at expiry", yieldIs: COMMODITY_YIELD("soybeans"), sector: "commodity" },
+  { client: "a university endowment", asset: "a bank share", why: "agree a price today for shares it will buy at expiry", yieldIs: "the share’s dividend yield", sector: "equity" },
+];
+
+/** Neighbouring case numbers get different clients: index steps by 7 (coprime with the pool size). */
+export function forwardClient(caseId: number): ForwardClient {
+  const n = FORWARD_CLIENTS.length;
+  return FORWARD_CLIENTS[(((caseId * 7) % n) + n) % n]!;
+}
+
+/** The role line: who the learner is, who the client is and why they want a forward. */
+export function forwardRoleLine(caseId: number): string {
+  const live = forwardLiveCase(caseId);
+  const c = forwardClient(caseId);
+  // Days are named only when the case holds them; a free days lever is part of the answer.
+  const days = live.locks.days != null ? `${live.locks.days}-day ` : "";
+  const futures = hasKind(live.constraint, "futures");
+  const product = futures ? `a ${days}futures price on ${c.asset}` : `a ${days}forward on ${c.asset}`;
+  return `You are a dealer quoting ${product} to ${c.client}, who wants to ${c.why}.`;
+}
 
 export function forwardCaseStory(caseId: number): string {
   const live = forwardLiveCase(caseId);
   const input = live.input;
+  const c = forwardClient(caseId);
+  const role = forwardRoleLine(caseId);
   if (hasKind(live.constraint, "futures")) {
     // q = r, so F = S whatever the time to expiry: say so instead of a carry direction.
-    const name = pick(caseId, FUTURES_UNDERLYING);
-    return `${name}. Rate and time to expiry are held, and the yield is the lever. With q = r there is no net carry, so the forward should sit right at spot. Find the yield that makes that true.`;
+    return `${role} It is quoted like a futures contract: rate and time to expiry are held, and the yield is the lever. Set q = r and there is no net carry, so the forward should sit right at spot. Find the yield that makes that true.`;
   }
-  const name = pick(caseId, FORWARD_UNDERLYING);
   const tenor =
     daysBucket(input.days) === "short"
       ? "The time to expiry is short (a month or less). Rates are per year, so only a small slice of a year’s carry builds up."
@@ -82,7 +126,7 @@ export function forwardCaseStory(caseId: number): string {
       : carry === "above"
         ? "The rate outruns the yield, so the forward should sit above spot."
         : "The yield outruns the rate, so the forward should sit below spot.";
-  return `${name}. ${tenor} ${why} Find the forward that goes with that carry.`;
+  return `${role} Here the yield stands for ${c.yieldIs}. ${tenor} ${why} Find the fair forward for that carry.`;
 }
 
 const DELTA_UNDERLYING = [
@@ -93,14 +137,18 @@ const DELTA_UNDERLYING = [
 ] as const;
 
 export function deltaCaseStory(caseId: number): string {
-  const input = deltaLiveCase(caseId).input;
+  const live = deltaLiveCase(caseId);
+  const input = live.input;
+  const ask = live.ask;
   const name = pick(caseId, DELTA_UNDERLYING);
+  const askName = deltaTargetName(ask);
+  const side = ask.side === "put" ? "below" : "above";
   const tenor =
     daysBucket(input.days) === "short"
-      ? "The time to expiry is short (a month or less), so a 25-delta strike usually sits closer to the forward."
+      ? `The time to expiry is short (a month or less), so the ${askName} strike usually sits closer to the forward.`
       : daysBucket(input.days) === "longer"
-        ? "The time to expiry is four months or more, so a 25-delta put can sit further from the forward."
-        : "The time to expiry is one to four months, so the 25-delta put should sit a familiar distance from the forward.";
+        ? `The time to expiry is four months or more, so the ${askName} strike can sit further ${side} the forward.`
+        : `The time to expiry is one to four months, so the ${askName} strike should sit a familiar distance ${side} the forward.`;
   const vol =
     volBucket(input.atmPct) === "rich"
       ? "Vol is rich, which also pushes that strike further away."
@@ -113,7 +161,11 @@ export function deltaCaseStory(caseId: number): string {
       : input.slope >= -0.15
         ? "The slope is mild, so the smile is not leaning hard on the downside."
         : "The slope is a typical equity smirk.";
-  return `${name}. ${tenor} ${vol} ${slope} Find the 25-delta put as a share of the forward.`;
+  const why =
+    ask.side === "put"
+      ? `A desk hedging the downside asks where the ${askName} sits.`
+      : `A desk selling upside calls asks where the ${askName} sits.`;
+  return `${name}. ${why} ${tenor} ${vol} ${slope} Find the ${askName} as a share of the forward.`;
 }
 
 export function ivCaseStory(caseId: number): string {

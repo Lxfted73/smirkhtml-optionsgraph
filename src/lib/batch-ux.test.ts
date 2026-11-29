@@ -128,10 +128,10 @@ describe("Case stories match the live case", () => {
     assert.ok(seen > 0);
   });
 
-  it("words fixed-delta for the page: the Delta put, the IV call", () => {
+  it("words fixed-delta for the page: the Delta case’s own delta, the IV call", () => {
     for (let s = 0; s < 400; s++) {
-      const d = caseConstraint("delta", 30000 + s);
-      if (hasKind(d, "fixed-delta")) assert.match(d.line, /25-delta put \(put Δ −0\.25\)/);
+      const d = deltaLiveCase(30000 + s).constraint;
+      if (hasKind(d, "fixed-delta")) assert.match(d.line, /Fixed delta: the strike to land is the \d\dΔ (put|call) \((put|call) Δ [−+]0\.\d\d\)/);
       const iv = caseConstraint("iv", 30000 + s);
       if (hasKind(iv, "fixed-delta")) assert.match(iv.line, /25-delta call \(call Δ \+0\.25\)/);
     }

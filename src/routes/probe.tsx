@@ -6,6 +6,7 @@ import {
   CaseSwitch,
   PageShell,
   ProbePresetRow,
+  PresetSlot,
   ReadoutPanel,
   SliderField,
   SmileChart,
@@ -206,7 +207,11 @@ function ProbePage() {
             ) : null}
           </InspectionSnapBar>
         </ChartDock>
-        <ProbePresetRow />
+        {!caseOn ? (
+          <PresetSlot caseOn={false}>
+            <ProbePresetRow />
+          </PresetSlot>
+        ) : null}
         <div className="mt-2" data-testid="probe-probe-slider">
           <SliderField
             label="Strike, percent of forward"
@@ -266,6 +271,11 @@ function ProbePage() {
           {num(model.probeStrike / spot, 3)}
         </p>
         <ReadoutPanel values={readouts} />
+        {caseOn ? (
+          <PresetSlot caseOn>
+            <ProbePresetRow />
+          </PresetSlot>
+        ) : null}
       </div>
       <Guide
         purpose={[

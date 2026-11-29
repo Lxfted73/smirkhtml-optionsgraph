@@ -1,5 +1,7 @@
 import { deltaStrikes, forwardPrice, quoteAt, smileVol } from "./black76.ts";
 import { levelOfCase, rollCaseNumber } from "./case-number.ts";
+import { caseConstraint, hasKind } from "./case-constraints.ts";
+import { DELTA_TARGET_WINDOW, deltaTarget, deltaTargetRatio, type DeltaTarget } from "./delta-target.ts";
 import {
   DELTA_CASE,
   DELTA_HELD,
@@ -295,6 +297,8 @@ export function deltaInputs(caseId: number): DeltaInputs {
 
 export type DeltaQuiz = {
   level: PriceLevel;
+  /** The delta this case asks for (side and magnitude). The answer is its strike, K/F. */
+  ask: DeltaTarget;
   target: number;
   low: number;
   high: number;
@@ -302,20 +306,69 @@ export type DeltaQuiz = {
   locks: { days?: number; atmPct?: number; slope?: number };
 };
 
+/**
+ * The delta a case asks for: drawn by level (`deltaTarget`), skipping any that would not make a
+ * fair case for these levers. A pick must (1) keep its strike on the 70–130% chart and (2) let the
+ * free levers move it out of the band, so a start can sit outside. Both are checked on the live
+ * levers (earnings pins days to 7 and, from L3, vol to at least 40%; futures sets q = r), the same
+ * way `deltaLiveCase` builds them.
+ */
+export function deltaAsk(caseId: number): DeltaTarget {
+  const raw = deltaInputs(caseId);
+  const level = raw.level;
+  const constraint = caseConstraint("delta", caseId);
+  const earnings = hasKind(constraint, "earnings");
+  const divPct = hasKind(constraint, "futures") ? 4 : 1.5;
+  const input = { ...raw };
+  const held = { days: !DELTA_CASE[level].days, vol: !DELTA_CASE[level].vol, slope: !DELTA_CASE[level].slope };
+  if (earnings) {
+    input.days = 7;
+    held.days = true;
+    if (level >= 3) {
+      input.atmPct = Math.max(input.atmPct, 40);
+      held.vol = true;
+    }
+  }
+  const tol = DELTA_TOLERANCE[level];
+  const free = DELTA_CASE[level];
+  const corners = (key: "days" | "vol" | "slope", value: number) =>
+    held[key] || !free[key] ? [value] : [free[key]!.min, free[key]!.max];
+  const ratio = (t: DeltaTarget, days: number, vol: number, slope: number) =>
+    deltaTargetRatio(t, days, vol, slope, 4, divPct);
+  const onChart = (t: DeltaTarget) => {
+    // Both the live (constrained) target and the quiz target on the raw inputs stay on the chart.
+    const inWindow = (r: number) => r >= DELTA_TARGET_WINDOW.min && r <= DELTA_TARGET_WINDOW.max;
+    return (
+      inWindow(ratio(t, input.days, input.atmPct, input.slope)) &&
+      inWindow(deltaTargetRatio(t, raw.days, raw.atmPct, raw.slope, 4, 1.5))
+    );
+  };
+  const fits = (t: DeltaTarget) => {
+    const target = ratio(t, input.days, input.atmPct, input.slope);
+    if (!onChart(t)) return false;
+    for (const d of corners("days", input.days))
+      for (const v of corners("vol", input.atmPct))
+        for (const a of corners("slope", input.slope)) {
+          const r = ratio(t, d, v, a);
+          if (r < target - tol * 1.5 || r > target + tol * 1.5) return true;
+        }
+    return false;
+  };
+  return deltaTarget(caseId, fits, onChart);
+}
+
 export function deltaCase(caseId: number): DeltaQuiz {
   const input = deltaInputs(caseId);
   const level = input.level;
-  const time = input.days / 365;
-  const forward = forwardPrice(100, 0.04, 0.015, time);
-  const strike = deltaStrikes(forward, time, input.atmPct / 100, input.slope, 0.35, 0.25).putStrike;
-  const target = strike / forward;
+  const ask = deltaAsk(caseId);
+  const target = deltaTargetRatio(ask, input.days, input.atmPct, input.slope, 4, 1.5);
   const tol = DELTA_TOLERANCE[level];
   const free = DELTA_CASE[level];
   const locks: DeltaQuiz["locks"] = {};
   if (!free.days) locks.days = DELTA_HELD.days;
   if (!free.vol) locks.atmPct = DELTA_HELD.atmPct;
   if (!free.slope) locks.slope = DELTA_HELD.slope;
-  return { level, target, low: target - tol, high: target + tol, locks };
+  return { level, ask, target, low: target - tol, high: target + tol, locks };
 }
 
 function smileReads(

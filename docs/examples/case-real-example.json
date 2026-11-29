@@ -12,7 +12,7 @@
         "slope": -0.5
       },
       "target": {
-        "putStrikeOverForward": 0.9336246692987837
+        "strikeOverForward": 1.0787574483537339
       },
       "tailSigma": {
         "atmPct": 0.6,

@@ -11,7 +11,8 @@
  * which owns the exhaustive 10000–59999 sweep: this one walks the actual slider stops page by
  * page, tries the generator's own setting first, then searches.
  */
-import { deltaStrikes, forwardPrice } from "./black76.ts";
+import { deltaTargetName, deltaTargetRatio } from "./delta-target.ts";
+import { forwardPrice } from "./black76.ts";
 import { caseNumberOf, CASE_LEVELS, type CaseLevel } from "./case-number.ts";
 import {
   DELTA_CASE,
@@ -169,12 +170,10 @@ export function deltaSolveSpec(caseId: number): SolveSpec {
     level,
     free,
     start: { days: start.days, vol: start.atmPct, slope: start.slope },
-    rows: [{ label: "25Δ put K/F", low: live.low, high: live.high }],
+    rows: [{ label: `${deltaTargetName(live.ask)} K/F`, low: live.low, high: live.high }],
     witness: { days: live.input.days, vol: live.input.atmPct, slope: live.input.slope },
     read: (s) => {
-      const time = s.days! / 365;
-      const forward = forwardPrice(100, live.ratePct / 100, live.divPct / 100, time);
-      return [deltaStrikes(forward, time, s.vol! / 100, s.slope!, 0.35, 0.25).putStrike / forward];
+      return [deltaTargetRatio(live.ask, s.days!, s.vol!, s.slope!, live.ratePct, live.divPct)];
     },
   };
 }

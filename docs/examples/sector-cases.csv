@@ -1,4 +1,4 @@
-page,caseNumber,level,origin,profile,days,spot,ratePct,divPct,atmPct,slope,convexity,target_forward,target_atmCall,target_putStrikeOverForward,target_atm,target_skew90,target_rr
+page,caseNumber,level,origin,profile,days,spot,ratePct,divPct,atmPct,slope,convexity,target_forward,target_atmCall,target_strikeOverForward,target_atm,target_skew90,target_rr
 forward,50017,5,synthetic,sector:Utilities,123,100,7.9,3.05,,,,101.64781267107628,,,,,
 smile,30839,3,synthetic,sector:Utilities,30,,,,18,-0.18,0.7,,,,0.18,0.02673547960018688,0.012541463232728589
 forward,50154,5,synthetic,sector:Consumer Staples,34,100,0.7,3.26,,,,99.76181835027825,,,,,

@@ -90,7 +90,7 @@ Only the numbers you can cite count. The event description is a label for the re
 | `level` | integer | the level from §3 |
 | `origin` | string | `"real"` |
 | `inputs` | object | exactly the page's keys, app units (Forward `spot, days, ratePct, divPct`; Price `spot, days, ratePct, divPct, atmPct`; Delta `days, atmPct, slope`; Smile `atmPct, slope, convexity, days`) |
-| `target` | object | what the app computes from `inputs` (Forward `forward`; Price `atmCall`; Delta `putStrikeOverForward`; Smile `atm, skew90, rr`). Compute it with `validate-cases`, do not type it |
+| `target` | object | what the app computes from `inputs` (Forward `forward`; Price `atmCall`; Delta `strikeOverForward`, the K/F of the strike with the delta the case number asks for, put or call, from `deltaTarget(caseNumber)`; Smile `atm, skew90, rr`). Compute it with `validate-cases`, do not type it |
 | `tailSigma` | object | `|z|` per tail lever, 2 decimals (Forward `ratePct, divPct`; Price `ratePct, divPct, atmPct`; Delta `atmPct, slope`; Smile `atmPct, slope, convexity`) |
 | `real.ticker` | string | required |
 | `real.asOf` | string | ISO 8601 with date and time |
@@ -103,7 +103,7 @@ Only the numbers you can cite count. The event description is a label for the re
 CSV form, one row per case, header exactly (nested fields flattened with a dot, `sourceUrls` joined with a space, `fields` as `field=note` pairs joined with `;`):
 
 ```
-page,caseNumber,level,origin,days,spot,ratePct,divPct,atmPct,slope,convexity,target_forward,target_atmCall,target_putStrikeOverForward,target_atm,target_skew90,target_rr,real.ticker,real.asOf,real.sourceUrls,real.fields,real.raw.spot,real.raw.strike,real.raw.side,real.raw.bid,real.raw.ask,real.raw.days,real.raw.ratePct,real.raw.divPct,real.raw.ivPct,real.scaledToSpot100,real.event
+page,caseNumber,level,origin,days,spot,ratePct,divPct,atmPct,slope,convexity,target_forward,target_atmCall,target_strikeOverForward,target_atm,target_skew90,target_rr,real.ticker,real.asOf,real.sourceUrls,real.fields,real.raw.spot,real.raw.strike,real.raw.side,real.raw.bid,real.raw.ask,real.raw.days,real.raw.ratePct,real.raw.divPct,real.raw.ivPct,real.scaledToSpot100,real.event
 ```
 
 JSON is the source of truth. Convert CSV to JSON before validating.
@@ -122,7 +122,7 @@ JSON is the source of truth. Convert CSV to JSON before validating.
       "level": 3,
       "origin": "real",
       "inputs": { "days": 45, "atmPct": 28, "slope": -0.5 },
-      "target": { "putStrikeOverForward": 0.9336246692987837 },
+      "target": { "strikeOverForward": 1.0787574483537339 },
       "tailSigma": { "atmPct": 0.6, "slope": 0.33 },
       "real": {
         "ticker": "EXAMPLE",

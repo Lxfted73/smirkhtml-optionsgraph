@@ -120,6 +120,13 @@ try {
   await page.screenshot({ path: `${shotDir}/probe-snap-off.png`, fullPage: false });
 
   // 180-day LEAP: spot delta on the Delta row no longer matches the 25Δ forward-delta tick.
+  // With a case on, presets sit in a closed "Examples" disclosure below the levers: open it first.
+  const examples = page.getByTestId("case-examples");
+  if ((await examples.count()) && !(await examples.evaluate((d) => d.open))) {
+    await reveal(page, "case-examples");
+    await tapVisible(page, examples.locator("summary"));
+    await pad(250);
+  }
   await reveal(page, "probe-presets");
   const leap = page.getByTestId("probe-preset-leap-180");
   if (await leap.count()) {

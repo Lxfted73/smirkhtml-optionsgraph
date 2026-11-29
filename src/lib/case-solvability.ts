@@ -3,7 +3,8 @@
  * some on-grid lever combination in the case travel lands inside the band, and
  * answerable in Type mode when some in-range (not necessarily on-grid) values do.
  */
-import { deltaStrikes, forwardPrice } from "./black76.ts";
+import { deltaTargetRatio, type DeltaTarget } from "./delta-target.ts";
+import { forwardPrice } from "./black76.ts";
 import {
   deltaLiveCase,
   forwardLiveCase,
@@ -123,16 +124,14 @@ function priceFail(id: number, mode: SolveMode): string | null {
 }
 
 function deltaValue(
+  ask: DeltaTarget,
   days: number,
   atmPct: number,
   slope: number,
   ratePct: number,
   divPct: number,
 ): number {
-  const time = days / 365;
-  const forward = forwardPrice(100, ratePct / 100, divPct / 100, time);
-  const strike = deltaStrikes(forward, time, atmPct / 100, slope, 0.35, 0.25).putStrike;
-  return strike / forward;
+  return deltaTargetRatio(ask, days, atmPct, slope, ratePct, divPct);
 }
 
 function deltaFail(id: number, mode: SolveMode): string | null {
@@ -152,7 +151,7 @@ function deltaFail(id: number, mode: SolveMode): string | null {
       return `${id}: free ${lever.key}=${lever.value} not reachable`;
     }
   }
-  const value = deltaValue(sol.days, sol.atmPct, sol.slope, live.ratePct, live.divPct);
+  const value = deltaValue(live.ask, sol.days, sol.atmPct, sol.slope, live.ratePct, live.divPct);
   if (value < live.low - 1e-9 || value > live.high + 1e-9) {
     return `${id}: moneyness ${value} outside ${live.low}-${live.high}`;
   }

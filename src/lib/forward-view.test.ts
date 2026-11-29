@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { carryLine, carryLineGeneral, carryReadout, tenorText } from "./forward-carry.ts";
 import { forwardHeldByCase, forwardTaskLine, forwardYDomain } from "./forward-view.ts";
 import { forwardLiveCase } from "./case-live.ts";
-import { forwardCaseStory } from "./case-stories.ts";
+import { FORWARD_CLIENTS, forwardCaseStory, forwardClient } from "./case-stories.ts";
+import { hasKind } from "./case-constraints.ts";
 import type { ForwardLeverKey, PriceLevelId } from "./case-ranges.ts";
 
 const KEYS: ForwardLeverKey[] = ["spot", "days", "rate", "div"];
@@ -101,5 +102,47 @@ describe("forward inside cues and wording", () => {
     const all = [...texts].join(" ");
     assert.doesNotMatch(all, /tenor/i);
     assert.match(all, /time to expiry is/);
+  });
+});
+
+describe("Forward stories name the client", () => {
+  const sweep = Array.from({ length: 2500 }, (_, i) => 10000 + i * 19);
+  it("every story says who the learner quotes for and why", () => {
+    for (const id of sweep) {
+      const story = forwardCaseStory(id);
+      const c = forwardClient(id);
+      assert.ok(story.startsWith(`You are a dealer quoting a`), `${id}: ${story}`);
+      assert.ok(story.includes(` to ${c.client}, who wants to ${c.why}.`), `${id}: ${story}`);
+      assert.ok(FORWARD_CLIENTS.includes(c));
+    }
+  });
+  it("futures cases say futures; spot cases say what the yield stands for", () => {
+    for (const id of sweep.slice(0, 600)) {
+      const live = forwardLiveCase(id);
+      const story = forwardCaseStory(id);
+      if (hasKind(live.constraint, "futures")) assert.match(story, /futures price on .* q = r/);
+      else assert.ok(story.includes(`Here the yield stands for ${forwardClient(id).yieldIs}.`), `${id}`);
+    }
+  });
+  it("names days only when the case holds them", () => {
+    for (const id of sweep) {
+      const live = forwardLiveCase(id);
+      const m = forwardCaseStory(id).match(/quoting a (\d+)-day/);
+      if (live.locks.days == null) assert.equal(m, null, `${id} reveals free days`);
+      else assert.equal(Number(m?.[1]), live.locks.days, `${id}`);
+    }
+  });
+  it("no single noun dominates, ‘chip’ is gone, and neighbours never share a client", () => {
+    const counts = new Map<string, number>();
+    for (const id of sweep) counts.set(forwardClient(id).client, (counts.get(forwardClient(id).client) ?? 0) + 1);
+    const max = Math.max(...counts.values());
+    assert.ok(max / sweep.length < 1.5 / FORWARD_CLIENTS.length, `top client share ${max / sweep.length}`);
+    assert.equal(counts.size, FORWARD_CLIENTS.length);
+    for (let id = 10000; id < 10400; id++) {
+      assert.doesNotMatch(forwardCaseStory(id), /\bchips?\b/i);
+      assert.notEqual(forwardClient(id).client, forwardClient(id + 1).client);
+    }
+    const sectors = new Set(FORWARD_CLIENTS.map((c) => c.sector));
+    assert.deepEqual([...sectors].sort(), ["commodity", "energy", "equity", "fx", "metal"]);
   });
 });

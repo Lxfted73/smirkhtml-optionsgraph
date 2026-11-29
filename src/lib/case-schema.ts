@@ -6,7 +6,8 @@
  * what the app computes from the inputs, so a record is checkable without trusting its author.
  * Probe has no case number or level, so it is not part of this format.
  */
-import { forwardPrice, deltaStrikes } from "./black76.ts";
+import { forwardPrice } from "./black76.ts";
+import { deltaTargetRatio, type DeltaTarget } from "./delta-target.ts";
 import { CASE_LEVELS, isCaseNumber, levelOfCase, type CaseLevel } from "./case-number.ts";
 import {
   DELTA_CASE,
@@ -31,6 +32,7 @@ import {
   priceInputs,
   smileInputs,
   smileNow,
+  deltaAsk,
 } from "./cases.ts";
 
 export const SCHEMA_ID = "smirk-cases/1";
@@ -50,7 +52,8 @@ export const INPUT_KEYS: Record<CasePageId, string[]> = {
 export const TARGET_KEYS: Record<CasePageId, string[]> = {
   forward: ["forward"],
   price: ["atmCall"],
-  delta: ["putStrikeOverForward"],
+  /** K/F of the strike with the case’s asked delta (`deltaTarget(caseNumber)`: a put or call, 10–40Δ). */
+  delta: ["strikeOverForward"],
   smile: ["atm", "skew90", "rr"],
 };
 
@@ -169,6 +172,7 @@ const near = (a: number, b: number, tol = 1e-6) =>
 export function targetsFromInputs(
   page: CasePageId,
   inputs: Record<string, number>,
+  caseNumber?: number,
 ): Record<string, number> {
   if (page === "forward") {
     return {
@@ -186,17 +190,10 @@ export function targetsFromInputs(
     };
   }
   if (page === "delta") {
-    const time = inputs.days / 365;
-    const forward = forwardPrice(100, 0.04, 0.015, time);
-    const put = deltaStrikes(
-      forward,
-      time,
-      inputs.atmPct / 100,
-      inputs.slope,
-      0.35,
-      0.25,
-    ).putStrike;
-    return { putStrikeOverForward: put / forward };
+    // The asked delta comes from the case number; without one, the classic 25Δ put.
+    const ask: DeltaTarget =
+      caseNumber != null && isCaseNumber(caseNumber) ? deltaAsk(caseNumber) : { side: "put", delta: 0.25 };
+    return { strikeOverForward: deltaTargetRatio(ask, inputs.days, inputs.atmPct, inputs.slope, 4, 1.5) };
   }
   const reads = smileNow(inputs.atmPct, inputs.slope, inputs.convexity, inputs.days);
   return { atm: reads.atm, skew90: reads.skew90, rr: reads.rr };
@@ -314,7 +311,7 @@ export function validateRecord(rec: CaseRecord): string[] {
     }
   }
   if (errs.length) return errs;
-  const targets = targetsFromInputs(page, rec.inputs);
+  const targets = targetsFromInputs(page, rec.inputs, rec.caseNumber);
   for (const key of TARGET_KEYS[page]) {
     if (!near(rec.target?.[key], targets[key]))
       errs.push(`target.${key}=${rec.target?.[key]} but the inputs give ${targets[key]}`);
@@ -391,7 +388,7 @@ export function syntheticRecord(page: CasePageId, caseNumber: number): CaseRecor
     level: levelOfCase(caseNumber),
     origin: "synthetic",
     inputs,
-    target: targetsFromInputs(page, inputs),
+    target: targetsFromInputs(page, inputs, caseNumber),
     tailSigma: tailSigmaOf(page, inputs),
   };
 }

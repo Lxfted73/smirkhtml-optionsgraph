@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
+import { deltaTargetRatio } from "./delta-target.ts";
 import assert from "node:assert/strict";
-import { deltaStrikes, forwardPrice } from "./black76.ts";
+import { forwardPrice } from "./black76.ts";
 import {
   DELTA_CASE,
   DELTA_HELD,
@@ -118,10 +119,7 @@ describe("case starts stay outside the band", () => {
         assert.ok(inRange(a.atmPct, free.vol, DELTA_HELD.atmPct), `${id} vol`);
         assert.ok(inRange(a.slope, free.slope, DELTA_HELD.slope), `${id} slope`);
         const q = deltaCase(id);
-        const time = a.days / 365;
-        const forward = forwardPrice(100, 0.04, 0.015, time);
-        const strike = deltaStrikes(forward, time, a.atmPct / 100, a.slope, 0.35, 0.25).putStrike;
-        const v = strike / forward;
+        const v = deltaTargetRatio(q.ask, a.days, a.atmPct, a.slope, 4, 1.5);
         assert.ok(v < q.low || v > q.high, `${id}: start ${v} inside [${q.low}, ${q.high}]`);
         assert.deepEqual(deltaInputs(id).level, level);
       }

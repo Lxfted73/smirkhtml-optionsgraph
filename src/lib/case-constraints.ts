@@ -55,7 +55,7 @@ const LINES: Record<ConstraintKind, string> = {
 const PAGE_LINES: Partial<Record<ConstraintPage, Partial<Record<ConstraintKind, string>>>> = {
   delta: {
     "fixed-delta":
-      "Fixed delta: the strike to land is the 25-delta put (put Δ −0.25), read as a share of the forward (K/F).",
+      "Fixed delta: the strike to land is the one with this case’s delta, read as a share of the forward (K/F).",
   },
   iv: {
     "fixed-delta": "Fixed delta: the quoted call is the 25-delta call (call Δ +0.25) for this tape.",

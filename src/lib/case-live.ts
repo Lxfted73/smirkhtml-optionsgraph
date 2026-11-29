@@ -4,6 +4,7 @@
  * priceInputs / priceCase / etc. stay the raw draws, so existing range tests and
  * the Price scenario-line mapping (offset 202) do not move.
  */
+import { deltaTargetRatio, deltaFixedLine, DELTA_FIXED_GENERIC, type DeltaTarget } from "./delta-target.ts";
 import { deltaStrikes, forwardPrice, quoteAt } from "./black76.ts";
 import {
   caseConstraint,
@@ -47,6 +48,7 @@ import {
   type PriceInputs,
   type PriceLevel,
   type SmileInputs,
+  deltaAsk,
 } from "./cases.ts";
 import {
   priceStart,
@@ -307,6 +309,8 @@ export function forwardLiveStart(caseId: number): ForwardInputs {
 
 export type DeltaLive = {
   level: PriceLevel;
+  /** The delta this case asks for. */
+  ask: DeltaTarget;
   input: DeltaInputs;
   target: number;
   low: number;
@@ -319,16 +323,14 @@ export type DeltaLive = {
 };
 
 function deltaMoneyness(
+  ask: DeltaTarget,
   days: number,
   atmPct: number,
   slope: number,
   ratePct: number,
   divPct: number,
 ): number {
-  const time = days / 365;
-  const forward = forwardPrice(100, ratePct / 100, divPct / 100, time);
-  const strike = deltaStrikes(forward, time, atmPct / 100, slope, 0.35, 0.25).putStrike;
-  return strike / forward;
+  return deltaTargetRatio(ask, days, atmPct, slope, ratePct, divPct);
 }
 
 export function deltaLiveCase(caseId: number): DeltaLive {
@@ -349,14 +351,19 @@ export function deltaLiveCase(caseId: number): DeltaLive {
       extraHoldKeys.push("vol");
     }
   }
-  const target = deltaMoneyness(input.days, input.atmPct, input.slope, ratePct, divPct);
+  const ask = deltaAsk(caseId);
+  const target = deltaMoneyness(ask, input.days, input.atmPct, input.slope, ratePct, divPct);
   const tol = DELTA_TOLERANCE[input.level];
   const quiz = deltaCase(caseId);
   const locks: DeltaLive["locks"] = { ...quiz.locks };
   if (extraHoldKeys.includes("days")) locks.days = input.days;
   if (extraHoldKeys.includes("vol")) locks.atmPct = input.atmPct;
+  const line = hasKind(constraint, "fixed-delta")
+    ? constraint.line.replace(DELTA_FIXED_GENERIC, deltaFixedLine(ask))
+    : constraint.line;
   return {
     level: input.level,
+    ask,
     input,
     target,
     low: target - tol,
@@ -365,7 +372,7 @@ export function deltaLiveCase(caseId: number): DeltaLive {
     extraHoldKeys,
     ratePct,
     divPct,
-    constraint,
+    constraint: { ...constraint, line },
   };
 }
 
@@ -375,16 +382,16 @@ export function deltaLiveStart(caseId: number): DeltaInputs {
   if (live.locks.days != null) start.days = live.locks.days;
   if (live.locks.atmPct != null) start.atmPct = live.locks.atmPct;
   if (live.locks.slope != null) start.slope = live.locks.slope;
-  const v = deltaMoneyness(start.days, start.atmPct, start.slope, live.ratePct, live.divPct);
+  const v = deltaMoneyness(live.ask, start.days, start.atmPct, start.slope, live.ratePct, live.divPct);
   if (v < live.low || v > live.high) return start;
   if (live.locks.atmPct == null) {
     const bumped = { ...start, atmPct: Math.min(80, start.atmPct + 8) };
-    const w = deltaMoneyness(bumped.days, bumped.atmPct, bumped.slope, live.ratePct, live.divPct);
+    const w = deltaMoneyness(live.ask, bumped.days, bumped.atmPct, bumped.slope, live.ratePct, live.divPct);
     if (w < live.low || w > live.high) return bumped;
   }
   if (live.locks.slope == null) {
     const bumped = { ...start, slope: Math.max(-1.1, start.slope - 0.2) };
-    const w = deltaMoneyness(bumped.days, bumped.atmPct, bumped.slope, live.ratePct, live.divPct);
+    const w = deltaMoneyness(live.ask, bumped.days, bumped.atmPct, bumped.slope, live.ratePct, live.divPct);
     if (w < live.low || w > live.high) return bumped;
   }
   return start;

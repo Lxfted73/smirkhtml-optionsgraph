@@ -19,6 +19,7 @@ export function InspectionSnapBar({
   onToggle,
   onPick,
   children,
+  dense = false,
 }: {
   targets: DeltaSnapTarget[];
   allIds?: string[];
@@ -29,6 +30,11 @@ export function InspectionSnapBar({
   onToggle: () => void;
   onPick: (target: DeltaSnapTarget) => void;
   children?: ReactNode;
+  /**
+   * Phone: toggle and chips share one horizontally scrollable row of 36px chips, so the pinned
+   * dock stays short enough to see the levers under it (Delta). Probe keeps the 3-column grid.
+   */
+  dense?: boolean;
 }) {
   const byId = new Map(targets.map((item) => [item.id, item]));
   const status =
@@ -68,7 +74,11 @@ export function InspectionSnapBar({
       <div
         role="listbox"
         aria-label="Jump to a usual delta"
-        className="mt-1 grid grid-cols-3 gap-1 pb-0.5 md:flex md:flex-wrap"
+        className={
+          dense
+            ? "mt-1 flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible"
+            : "mt-1 grid grid-cols-3 gap-1 pb-0.5 md:flex md:flex-wrap"
+        }
       >
         {allIds.map((id) => {
           const target = byId.get(id);
@@ -84,7 +94,8 @@ export function InspectionSnapBar({
               aria-pressed={on}
               onClick={() => target && onPick(target)}
               className={
-                "min-h-11 rounded-full border px-1.5 text-xs whitespace-nowrap md:px-3 md:text-sm " +
+                (dense ? "min-h-9 shrink-0 px-2.5 " : "min-h-11 px-1.5 ") +
+                "rounded-full border text-xs whitespace-nowrap md:min-h-11 md:px-3 md:text-sm " +
                 (on
                   ? "border-brass bg-brass text-bg"
                   : target
