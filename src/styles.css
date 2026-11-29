@@ -168,6 +168,55 @@ input[type="range"]::-moz-range-thumb {
  * 5 s (0.2 Hz), soft brass to warm white and back, eased so nothing blinks. No flashing in the
  * 3–30 Hz range. Type-mode chart-lit breathes the same way with a light brass wash.
  */
+/*
+ * In-chart "inside" cues (Forward and IV band strips, Forward's point marker). Same 5 s cycle as
+ * inside-breathe (0.2 Hz, far below the 3–30 Hz photosensitive range); static under reduced motion.
+ */
+@keyframes band-breathe {
+  0%,
+  100% {
+    fill-opacity: 0.22;
+  }
+  50% {
+    fill-opacity: 0.4;
+  }
+}
+
+@keyframes ring-breathe {
+  0%,
+  100% {
+    stroke-opacity: 0.3;
+    transform: scale(0.9);
+  }
+  50% {
+    stroke-opacity: 0.85;
+    transform: scale(1.25);
+  }
+}
+
+.band-breathe {
+  animation: band-breathe 5s ease-in-out infinite;
+}
+
+.inside-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ring-breathe 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band-breathe,
+  .inside-ring {
+    animation: none;
+  }
+  .band-breathe {
+    fill-opacity: 0.34;
+  }
+  .inside-ring {
+    stroke-opacity: 0.7;
+  }
+}
+
 @keyframes inside-breathe {
   0%,
   100% {
@@ -213,3 +262,4 @@ input[type="range"]::-moz-range-thumb {
     background: var(--color-bg);
   }
 }
+

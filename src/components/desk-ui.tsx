@@ -34,7 +34,7 @@ import { DELTA_PRESETS, deltaPresetLine } from "@/lib/delta-presets";
 import { PROBE_PRESETS } from "@/lib/probe-presets";
 import { jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
 import { PROBE_TRAVEL } from "@/lib/case-ranges";
-
+import { forwardYDomain } from "@/lib/forward-view";
 
 const NAV = [
   { to: "/intro", label: "Intro" },
@@ -960,14 +960,14 @@ export function ChartFrame({
   compact = false,
 }: {
   children: ReactNode;
-  /** true: pinned docks (Delta, Probe). "tight": Price, whose dock also holds a readout. */
+  /** true: pinned docks (Delta, Probe). "tight": Price (18svh, max 11rem), whose dock also holds a readout. */
   compact?: boolean | "tight";
 }) {
   return (
     <div
       className={
         compact === "tight"
-          ? "h-[25svh] max-h-[15rem] min-h-36 w-full md:h-56 md:max-h-none md:min-h-0"
+          ? "h-[18svh] max-h-[11rem] min-h-28 w-full md:h-56 md:max-h-none md:min-h-0"
           : compact
             ? "h-[32svh] max-h-[22rem] min-h-40 w-full md:h-56 md:max-h-none md:min-h-0"
             : "h-[38svh] max-h-[26rem] min-h-44 w-full md:h-56 md:max-h-none md:min-h-0"
@@ -1253,7 +1253,17 @@ export function SmileChart({
  * The forward for every expiry: F(T) = S·exp((r−q)T) against days. Spot is the dashed line, your
  * days is the gold vertical line, and the case band (when the case is on) is the shaded strip.
  */
-export function ForwardChart({ band }: { band?: { low: number; high: number } }) {
+export function ForwardChart({
+  band,
+  inside = false,
+  showYours = true,
+}: {
+  band?: { low: number; high: number };
+  /** Hide your point (Type mode before a guess is in). */
+  showYours?: boolean;
+  /** Your forward is in the band: the strip and your point breathe (5 s, static under reduced motion). */
+  inside?: boolean;
+}) {
   const spot = useDeskStore((s) => s.spot);
   const ratePct = useDeskStore((s) => s.ratePct);
   const divPct = useDeskStore((s) => s.divPct);
@@ -1268,6 +1278,12 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
     }
     return out;
   }, [spot, ratePct, divPct]);
+  const yours = forwardPrice(spot, ratePct / 100, divPct / 100, days / 365);
+  const curve = useMemo(() => {
+    const ys = points.map((p) => p.forward);
+    return { min: Math.min(...ys), max: Math.max(...ys) };
+  }, [points]);
+  const domain = forwardYDomain(curve, spot, band);
   const low = band?.low;
   const high = band?.high;
   return (
@@ -1280,15 +1296,19 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
             tick={AXIS}
             stroke={AXIS.stroke}
             width={44}
-            domain={[
-              (min: number) => Math.floor(Math.min(min, low ?? min, spot) * 10) / 10,
-              (max: number) => Math.ceil(Math.max(max, high ?? max, spot) * 10) / 10,
-            ]}
+            domain={domain}
+            allowDataOverflow
             tickFormatter={(v: number) => v.toFixed(1)}
           />
           <Tooltip content={<ChartTip labelPrefix="Day " digits={2} />} />
           {low != null && high != null ? (
-            <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.2} />
+            <ReferenceArea
+              y1={low}
+              y2={high}
+              fill="var(--color-brass)"
+              fillOpacity={inside ? 0.3 : 0.2}
+              className={inside ? "band-breathe" : undefined}
+            />
           ) : null}
           <ReferenceLine y={spot} stroke="var(--color-muted)" strokeDasharray="4 4" />
           <ReferenceLine x={days} stroke="var(--color-brass)" />
@@ -1301,6 +1321,36 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
             dot={false}
             isAnimationActive={false}
           />
+          {showYours ? (
+            <ReferenceDot
+              x={days}
+              y={yours}
+              r={5}
+              shape={(props: { cx?: number; cy?: number }) => (
+                <g data-testid="forward-yours-dot" data-inside={inside ? "true" : "false"}>
+                  {inside ? (
+                    <circle
+                      className="inside-ring"
+                      cx={props.cx}
+                      cy={props.cy}
+                      r={9}
+                      fill="none"
+                      stroke="color-mix(in srgb, var(--color-brass) 70%, white)"
+                      strokeWidth={2}
+                    />
+                  ) : null}
+                  <circle
+                    cx={props.cx}
+                    cy={props.cy}
+                    r={5}
+                    fill={inside ? "var(--color-brass)" : "var(--color-bg)"}
+                    stroke="var(--color-brass)"
+                    strokeWidth={2}
+                  />
+                </g>
+              )}
+            />
+          ) : null}
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>

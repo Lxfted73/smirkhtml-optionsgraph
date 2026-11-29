@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { heldLine, type HeldVar } from "@/lib/type-held";
 import type { IvMode } from "@/lib/type-mode";
 import type { TypeStep } from "@/lib/page-type-steps";
 
@@ -49,6 +50,7 @@ export function TypePanel({
   history,
   band,
   steps,
+  held,
 }: {
   fields: TypeField[];
   drafts: Record<string, string>;
@@ -59,6 +61,8 @@ export function TypePanel({
   history: { message: string; summary: string }[];
   band?: { text: string };
   steps: TypeStep[];
+  /** Inputs the case holds (never the typed or solved value), shown by the answer input. */
+  held?: HeldVar[];
 }) {
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -72,6 +76,7 @@ export function TypePanel({
             {band.text}
           </p>
         ) : null}
+        <HeldList vars={held} />
         <div className="space-y-2">
           {fields.map((field) => (
             <label key={field.key} className="block text-sm text-fg">
@@ -151,4 +156,20 @@ export function parseTypedNumber(raw: string, min: number, max: number): number 
   if (text === "" || !Number.isFinite(value)) return "Enter a number, for example 25.";
   if (value < min || value > max) return `Stays between ${min} and ${max}.`;
   return value;
+}
+
+/** Compact “Held: Spot 100 · Rate 4.00%/yr …” line for Type mode; wraps between items on 402px. */
+export function HeldList({ vars }: { vars?: HeldVar[] }) {
+  if (!vars || vars.length === 0) return null;
+  return (
+    <p className="mb-2 text-xs leading-snug text-muted md:text-sm" data-testid="type-held" aria-label={heldLine(vars)}>
+      <span className="text-fg">Held:</span>{" "}
+      {vars.map((v, i) => (
+        <span key={v.key} className="whitespace-nowrap" data-held-key={v.key}>
+          {v.label} <span className="tabular-nums text-fg">{v.value}</span>
+          {i < vars.length - 1 ? " · " : ""}
+        </span>
+      ))}
+    </p>
+  );
 }

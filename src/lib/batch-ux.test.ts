@@ -141,7 +141,7 @@ describe("Case stories match the live case", () => {
 describe("Terms in nav order", () => {
   const read = (f: string) => readFileSync(new URL(`../routes/${f}`, import.meta.url), "utf8");
   it("Forward defines tenor first; Delta, Price and IV only refresh it", () => {
-    assert.match(read("index.tsx"), /term: "Tenor",\s*def: "The time left until expiry\. A 3-month tenor ends in 3 months\./);
+    assert.match(read("index.tsx"), /term: "Tenor",\s*def: "Only a length of time: how long until expiry\. A 3-month tenor ends in 3 months/);
     assert.match(read("delta.tsx"), /term: "Tenor \(from Forward\)"/);
     assert.match(read("price.tsx"), /term: "Tenor \(from Forward\)"/);
     assert.match(read("iv.tsx"), /The tenor \(from Forward\)/);

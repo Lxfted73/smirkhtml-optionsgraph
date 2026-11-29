@@ -16,6 +16,7 @@ import {
 } from "@/components/desk-ui";
 import { jumpToSection } from "@/lib/help-jump";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { heldForType, standardHeld } from "@/lib/type-held";
 import { forwardPrice, quoteAt } from "@/lib/black76";
 import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
 import { missToBand, typeOutputMessage } from "@/lib/type-mode";
@@ -546,6 +547,10 @@ function PricePage() {
             history={guess.history}
             band={caseOn ? { text: `Band ${num(band.low)} to ${num(band.high)}` } : undefined}
             steps={priceSteps}
+            held={heldForType(
+              standardHeld({ spot, ratePct, divPct, days, volPct: atmPct }),
+              typeFields.map((f) => f.key),
+            )}
           />
         ) : (
           <div className="mt-2">

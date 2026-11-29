@@ -71,10 +71,10 @@ export function forwardCaseStory(caseId: number): string {
   const name = pick(caseId, FORWARD_UNDERLYING);
   const tenor =
     daysBucket(input.days) === "short"
-      ? "The time to expiry is short, so carry does not have long to build."
+      ? "The time to expiry is short (a month or less). Rates are per year, so only a small slice of a year’s carry builds up."
       : daysBucket(input.days) === "longer"
-        ? "The time to expiry is longer, so even a modest carry has room to show up in the forward."
-        : "The time to expiry is a typical term, long enough for carry to matter but not a full-year stretch.";
+        ? "The time to expiry is four months or more, so a bigger slice of the yearly carry shows up in the forward."
+        : "The time to expiry is one to four months, so about a twelfth to a third of a year’s carry builds up.";
   const carry = carryBucket(input.ratePct, input.divPct);
   const why =
     carry === "flat"
@@ -97,10 +97,10 @@ export function deltaCaseStory(caseId: number): string {
   const name = pick(caseId, DELTA_UNDERLYING);
   const tenor =
     daysBucket(input.days) === "short"
-      ? "The time to expiry is short, so a 25-delta strike usually sits closer to the forward."
+      ? "The time to expiry is short (a month or less), so a 25-delta strike usually sits closer to the forward."
       : daysBucket(input.days) === "longer"
-        ? "The time to expiry is longer, so a 25-delta put can sit further from the forward."
-        : "The time to expiry is a middling term, so the 25-delta put should sit a familiar distance from the forward.";
+        ? "The time to expiry is four months or more, so a 25-delta put can sit further from the forward."
+        : "The time to expiry is one to four months, so the 25-delta put should sit a familiar distance from the forward.";
   const vol =
     volBucket(input.atmPct) === "rich"
       ? "Vol is rich, which also pushes that strike further away."
@@ -133,10 +133,10 @@ export function ivCaseStory(caseId: number): string {
         : "The call is struck above the forward, so it is out of the money.";
   const tenor =
     daysBucket(input.days) === "short"
-      ? "The time to expiry is short."
+      ? "The time to expiry is short (a month or less)."
       : daysBucket(input.days) === "longer"
-        ? "The time to expiry is longer."
-        : "The time to expiry is a typical term.";
+        ? "The time to expiry is four months or more."
+        : "The time to expiry is one to four months.";
   const smile =
     input.level >= 3
       ? "The market price already embeds a smile, so the vol that matches it may not be the at-the-money vol."

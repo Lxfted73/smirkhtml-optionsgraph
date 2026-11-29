@@ -15,7 +15,6 @@ import {
   useDeskModel,
 } from "@/components/desk-ui";
 import {
-  FORWARD_CASE,
   FORWARD_HELD,
   NORMAL,
   forwardSteps,
@@ -34,22 +33,18 @@ import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { heldForType, standardHeld } from "@/lib/type-held";
 import { forwardPrice } from "@/lib/black76";
 import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
 import { missToBand, typeOutputMessage } from "@/lib/type-mode";
 import { forwardTypeSteps } from "@/lib/page-type-steps";
+import { carryLine, carryLineGeneral } from "@/lib/forward-carry";
+import { forwardHeldByCase, forwardTaskLine } from "@/lib/forward-view";
 
 export const Route = createFileRoute("/")({ component: ForwardPage });
 
 const LEVELS: PriceLevelId[] = [1, 2, 3, 4, 5];
 
-const TASK: Record<PriceLevelId, string> = {
-  1: "Only days move. Spot, rate, and dividend are held.",
-  2: "Days and rate move. Spot and dividend are held.",
-  3: "Days, rate, and dividend move. Spot is held.",
-  4: "Days, rate, and dividend move, over wider ranges. Spot is held. Rate and dividend step by 0.01 points. The match window is tighter. A rare but plausible setup: rate and dividend sit about 2 standard deviations from normal.",
-  5: "Days, rate, and dividend move over their widest case ranges. Spot is held. Rate and dividend step by 0.01 points. The match window is the tightest. A rarer but plausible setup: rate and dividend sit about 3 standard deviations from normal.",
-};
 
 const SWITCHES: { key: ForwardLeverKey; label: string }[] = [
   { key: "spot", label: "Spot" },
@@ -88,9 +83,14 @@ function ForwardPage() {
   // Case on: a lever the case does not free is held. Case off: only what you hold yourself.
   const heldByCase = (key: ForwardLeverKey) => {
     if (!caseOn) return false;
-    if (live.freeDiv && key === "div") return false;
-    if (live.extraHoldKeys.includes(key)) return true;
-    return !FORWARD_CASE[level][key];
+    return forwardHeldByCase(level, live, key);
+  };
+  const freeKeys = (["spot", "days", "rate", "div"] as const).filter((key) => !heldByCase(key));
+  const heldAt = (key: ForwardLeverKey): string => {
+    if (key === "spot") return String(live.locks.spot ?? FORWARD_HELD.spot);
+    if (key === "rate") return `${live.locks.ratePct ?? FORWARD_HELD.ratePct}%`;
+    if (key === "div") return `${live.locks.divPct ?? FORWARD_HELD.divPct}%`;
+    return `${live.locks.days ?? days} days`;
   };
   const isHeld = (key: ForwardLeverKey) => (caseOn ? heldByCase(key) : manual.includes(key));
   const range = (key: ForwardLeverKey) =>
@@ -221,7 +221,7 @@ function ForwardPage() {
             onText="Held"
             offText="Free"
             lockedText="Held by case"
-            lockedNote={`This case holds ${label.toLowerCase()} at ${key === "spot" ? FORWARD_HELD.spot : key === "rate" ? `${FORWARD_HELD.ratePct}%` : `${FORWARD_HELD.divPct}%`}. Turn Case off to free it.`}
+            lockedNote={`This case holds ${label.toLowerCase()} at ${heldAt(key)}. Turn Case off to free it.`}
           />
         ))}
       </div>
@@ -231,7 +231,7 @@ function ForwardPage() {
           caseId={caseId}
           onNew={() => reroll(level)}
           onEnter={setCaseNumber}
-          task={TASK[level]}
+          task={forwardTaskLine(level, freeKeys)}
           scenario={forwardCaseStory(caseId)}
           constraint={live.constraint.line}
           rows={[
@@ -248,10 +248,32 @@ function ForwardPage() {
       ) : null}
       <div>
         <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
-          <ForwardChart band={caseOn ? band : undefined} />
-          <p className="mt-1 text-sm text-muted">
-            Forward {num(model.forward)} · spot {num(spot, 0)} · carry {num(model.forward - spot)}
-          </p>
+          <ForwardChart
+            band={caseOn ? band : undefined}
+            inside={caseOn && inside}
+            showYours={!(typed && caseOn && guess.pending)}
+          />
+          {typed && caseOn && guess.pending ? (
+            <>
+              <p className="mt-1 text-sm text-muted">Forward — · spot {num(spot, 0)} · submit a guess to see it</p>
+              <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="forward-carry">
+                {carryLineGeneral({
+                  ratePct: isHeld("rate") ? ratePct : undefined,
+                  divPct: isHeld("div") ? divPct : undefined,
+                  days: isHeld("days") ? days : undefined,
+                })}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-muted">
+                Forward {num(model.forward)} · spot {num(spot, 0)} · carry {num(model.forward - spot)}
+              </p>
+              <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="forward-carry">
+                {carryLine({ spot, ratePct, divPct, days })}
+              </p>
+            </>
+          )}
         </ChartDock>
         <ForwardPresetRow
           onApply={() => {
@@ -270,6 +292,10 @@ function ForwardPage() {
             history={guess.history}
             band={caseOn ? { text: `Band ${num(band.low)} to ${num(band.high)}` } : undefined}
             steps={typeSteps}
+            held={heldForType(
+              standardHeld({ spot, ratePct, divPct, days }),
+              typeFields.map((f) => f.key),
+            )}
           />
         ) : (
         <div>
@@ -286,7 +312,7 @@ function ForwardPage() {
           disabled={isHeld("spot")}
         />
         <SliderField
-          label="Rate"
+          label="Rate (per year)"
           definition="rate"
           reason={why("rate")}
           value={ratePct}
@@ -298,7 +324,7 @@ function ForwardPage() {
           disabled={isHeld("rate")}
         />
         <SliderField
-          label="Dividend yield"
+          label="Dividend yield (per year)"
           definition="div"
           reason={why("div")}
           value={divPct}
@@ -310,14 +336,14 @@ function ForwardPage() {
           disabled={isHeld("div")}
         />
         <SliderField
-          label="Days"
+          label="Days (tenor)"
           definition="days"
           reason={why("days")}
           value={days}
           min={range("days").min}
           max={range("days").max}
           step={steps.days}
-          display={`${days}d`}
+          display={`${days}d · ${(days / 365).toFixed(2)} yr`}
           onChange={setDays}
           disabled={isHeld("days")}
         />
@@ -344,15 +370,15 @@ function ForwardPage() {
           { term: "Spot (S)", def: "The price of the stock right now." },
           {
             term: "Tenor",
-            def: "The time left until expiry. A 3-month tenor ends in 3 months. Here it is the Days lever, and T is days ÷ 365.",
+            def: "Only a length of time: how long until expiry. A 3-month tenor ends in 3 months (T = 0.25 yr). It says nothing about how much return anyone wants. Here it is the Days lever, and T is days ÷ 365. Worked example: rate 4% a year, no dividend, 3-month tenor. Carry ≈ 4%/yr × 0.25 yr = 1%, so a $100 stock has a forward of about $101 (exactly 100 × e^0.01 = $101.01).",
           },
           {
             term: "Rate (r) and dividend yield (q)",
-            def: "r is the yearly interest rate on cash. q is the yearly dividend paid out, as a percent of the stock price.",
+            def: "Both are per year. r is the yearly interest rate on cash. q is the yearly dividend paid out, as a percent of the stock price. Over a tenor shorter than a year you get only that slice: 4% a year for half a year is about 2%.",
           },
           {
             term: "Carry",
-            def: "What it costs or earns to hold the stock until expiry: the rate you give up minus the dividends you collect. It is the gap between F and spot.",
+            def: "What it costs or earns to hold the stock until expiry: the rate you give up minus the dividends you collect. Carry ≈ (r − q) × T, a yearly rate times the tenor in years. It is the gap between F and spot. The app compounds continuously, F = S·e^((r−q)T), so the simple product is “about” and the exact forward is shown next to it.",
           },
           {
             term: "Strike (K)",

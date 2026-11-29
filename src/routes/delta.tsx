@@ -14,6 +14,7 @@ import {
   useDeskModel,
 } from "@/components/desk-ui";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { HELD_FORMAT, heldForType, standardHeld } from "@/lib/type-held";
 import { deltaStrikes, forwardPrice } from "@/lib/black76";
 import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
 import { missToBand, typeOutputMessage } from "@/lib/type-mode";
@@ -351,6 +352,13 @@ function DeltaPage() {
             history={guess.history}
             band={caseOn ? { text: `Band ${pct(band.low, 1)} to ${pct(band.high, 1)}` } : undefined}
             steps={steps}
+            held={heldForType(
+              [
+                ...standardHeld({ spot, ratePct, divPct, days, volPct: atmPct }),
+                { key: "slope", label: "α", value: HELD_FORMAT.plain(slope) },
+              ],
+              typeFields.map((f) => f.key),
+            )}
           />
         ) : (
           <div className="mt-2">

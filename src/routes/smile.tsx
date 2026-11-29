@@ -23,6 +23,7 @@ import { PAGE_EQUATIONS } from "@/lib/equations";
 import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { HELD_FORMAT, heldForType, standardHeld } from "@/lib/type-held";
 import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
 import { missToBand, typeOutputMessage } from "@/lib/type-mode";
 import { smileTypeSteps } from "@/lib/page-type-steps";
@@ -349,6 +350,14 @@ function SmilePage() {
                 : undefined
             }
             steps={typeSteps}
+            held={heldForType(
+              [
+                ...standardHeld({ ratePct, divPct, days, volPct: atmPct }),
+                { key: "slope", label: "α", value: HELD_FORMAT.plain(slope) },
+                { key: "convexity", label: "β", value: HELD_FORMAT.plain(convexity) },
+              ],
+              typeFields.map((f) => f.key),
+            )}
           />
         ) : (
           <div className="mt-2">

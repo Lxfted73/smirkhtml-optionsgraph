@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { HeldList } from "@/components/type-panel";
+import { HELD_FORMAT, heldForType, standardHeld } from "@/lib/type-held";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CaseMark,
@@ -328,6 +330,16 @@ function ImpliedVolPage() {
                   Band {num(band.low)} to {num(band.high)}
                 </p>
               ) : null}
+              <HeldList
+                vars={heldForType(
+                  [
+                    ...standardHeld({ spot: heldSpot, ratePct: heldRate, divPct: heldDiv, days }),
+                    { key: "strike", label: "Strike", value: HELD_FORMAT.spot(Number(liveStrike(row.strikePct).toFixed(2))) },
+                  ],
+                  [],
+                  ["vol"],
+                )}
+              />
               <div className="flex items-center gap-2">
                 <input
                   value={drafts[row.strikePct] ?? ""}
