@@ -10,6 +10,14 @@ import {
 } from "recharts";
 import type { HardMode } from "@/lib/hard-mode/use-hard-mode";
 import type { HardAdapter } from "@/lib/hard-mode/types";
+import {
+  HARD_TOGGLE_LINE,
+  budgetLabel,
+  explainerOpen,
+  hardExplainItems,
+  rememberExplainer,
+  twistMessage,
+} from "@/lib/hard-mode/explain";
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -45,8 +53,11 @@ export function HardModeToggle({
           (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
         }
       >
-        {on ? "Hard mode on" : "Hard mode (L4–L5): move budget, twist, clock"}
+        {on ? "Hard mode on (tap to turn off)" : "Hard mode (optional)"}
       </button>
+      <p className="mt-1 text-xs leading-snug text-muted" data-testid="hard-mode-line">
+        {HARD_TOGGLE_LINE}
+      </p>
       {on && typed ? (
         <p className="mt-1 text-xs text-muted" data-testid="hard-mode-typed-note">
           Hard mode runs in Slide mode. Type mode plays the normal case, and the hard-mode clock is
@@ -68,8 +79,8 @@ export function HardStatusLine({ hard, adapter }: { hard: HardMode; adapter: Har
       data-testid="hard-status"
     >
       <span className="text-brass">Hard</span>
-      <span data-testid="hard-budget" aria-label={`${run.used} of ${plan.budget} moves used`}>
-        Moves {run.used}/{plan.budget}
+      <span data-testid="hard-budget" aria-label={budgetLabel(run.used, plan.budget)}>
+        {budgetLabel(run.used, plan.budget)}
         <span aria-hidden="true" className="ml-1 tracking-[0.15em]">
           {"●".repeat(Math.min(run.used, plan.budget))}
           {"○".repeat(Math.max(0, left))}
@@ -77,13 +88,14 @@ export function HardStatusLine({ hard, adapter }: { hard: HardMode; adapter: Har
       </span>
       {clock ? (
         <span data-testid="hard-clock">
-          · Time {clock.value}d (stops at {clock.floor}d, −1 day /{" "}
+          · Days left {clock.value} (stops at {clock.floor}, −1 every{" "}
           {Math.round(clock.everyMs / 1000)} s)
         </span>
       ) : null}
       {run.twist ? (
         <span data-testid="hard-locked">
-          · Locked: {adapter?.levers.find((l) => l.key === run.twist!.key)?.label ?? run.twist.key}
+          · Locked by story:{" "}
+          {adapter?.levers.find((l) => l.key === run.twist!.key)?.label ?? run.twist.key}
         </span>
       ) : null}
     </p>
@@ -102,15 +114,12 @@ export function HardPanel({ hard, adapter }: { hard: HardMode; adapter: HardAdap
       {run.twist ? (
         <p role="status" className="text-fg" data-testid="hard-twist">
           <span className="text-brass">Story event after move {run.twist.atMove}: </span>
-          {run.twist.line}
+          {twistMessage(adapter, plan, run)}
         </p>
       ) : run.status === "running" ? (
-        <p className="text-muted">
-          {plan.budget} moves to land it. A move is one lever, set and left alone for a moment; taps
-          in a row count once.{" "}
-          {plan.decay
-            ? "From your first move the clock takes a day off time to expiry now and then."
-            : ""}
+        <p className="text-muted" data-testid="hard-running">
+          {budgetLabel(run.used, plan.budget)}. Land the read inside the band; “How hard mode works”
+          above has the rules.
         </p>
       ) : null}
       {run.status === "solved" ? (
@@ -209,5 +218,47 @@ export function RunChart({
         <span className="opacity-60">┅ a short path</span>
       </p>
     </div>
+  );
+}
+
+/**
+ * “How hard mode works”: a collapsible explainer under the toggle while hard mode is on. Open the first
+ * time; the open/closed choice is remembered in localStorage (shared by every hard-mode page).
+ */
+export function HardExplainer({ hard, adapter }: { hard: HardMode; adapter: HardAdapter | null }) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    setOpen(explainerOpen(typeof window === "undefined" ? null : window.localStorage));
+  }, []);
+  const items = hardExplainItems(hard.plan, adapter);
+  return (
+    <details
+      className="mb-3 rounded-card border border-line bg-surface px-3 py-2 text-sm"
+      data-testid="hard-explainer"
+      open={open}
+      onToggle={(e) => {
+        const next = (e.currentTarget as HTMLDetailsElement).open;
+        if (next !== open) {
+          setOpen(next);
+          rememberExplainer(typeof window === "undefined" ? null : window.localStorage, next);
+        }
+      }}
+    >
+      <summary className="min-h-9 cursor-pointer py-1 text-brass md:min-h-11">
+        How hard mode works
+      </summary>
+      <ul className="mt-1 space-y-1.5 pb-1">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            data-testid={`hard-explain-${item.id}`}
+            className="text-xs leading-snug text-muted md:text-sm"
+          >
+            <span className="font-medium text-fg">{item.title}. </span>
+            {item.text}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

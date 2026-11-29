@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { greeksDockParts } from "@/lib/dock-target";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CaseMark,
   ChartDock,
+  DockTarget,
   Guide,
   CaseSwitch,
   PageShell,
@@ -336,6 +338,12 @@ function GreeksPage() {
             onSelectStrike={setInspectionStrike}
             snapPulse={pulseOn}
           />
+          {caseOn ? (
+            <DockTarget
+              testId="greeks-dock-target"
+              parts={greeksDockParts(live.rows, (m) => (typed && guess.pending ? null : rowValue(m)))}
+            />
+          ) : null}
           <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="greeks-probe-readout">
             K {num(model.probeStrike)} ({pct(probePct / 100, 1)} of F)
           </p>

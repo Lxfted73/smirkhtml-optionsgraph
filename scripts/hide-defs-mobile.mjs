@@ -85,7 +85,9 @@ async function forwardInside(reduced) {
     const ring = document.querySelector(".inside-ring");
     const glow = document.querySelector(".inside-breathe, .chart-lit");
     const anim = (el) => (el ? getComputedStyle(el).animationName : null);
-    return { ring: Boolean(ring), glow: Boolean(glow), ringAnim: anim(ring), glowAnim: anim(glow) };
+    // The breathing glow runs on the host's ::after overlay (it fades out slowly on leaving the band).
+    const glowAnim = glow ? getComputedStyle(glow, "::after").animationName : null;
+    return { ring: Boolean(ring), glow: Boolean(glow), ringAnim: anim(ring), glowAnim };
   });
   await page.evaluate(() => { const d = document.querySelector("[data-testid=chart-dock]"); window.scrollTo({ top: d.getBoundingClientRect().top + scrollY - 200, behavior: "instant" }); });
   await wait(400);

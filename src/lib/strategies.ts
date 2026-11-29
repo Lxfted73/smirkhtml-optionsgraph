@@ -192,3 +192,56 @@ export function payoffPoints(
   }
   return out;
 }
+
+/** P/L of each option leg alone at expiry, per share, after its own premium (null when the package has no such leg). */
+export function legPnl(
+  stockAtExpiry: number,
+  kind: StrategyId,
+  book: Pick<StrategyBook, "putStrike" | "callStrike" | "put" | "call">,
+): { put: number | null; call: number | null } {
+  const hasPut = kind !== "covered-call";
+  const hasCall = kind !== "protective-put";
+  return {
+    put: hasPut ? Math.max(book.putStrike - stockAtExpiry, 0) - book.put : null,
+    call: hasCall ? book.call - Math.max(stockAtExpiry - book.callStrike, 0) : null,
+  };
+}
+
+/** Floor (worst P/L at expiry, per share) when a long put caps the loss; null when the loss is open (covered call). */
+export function strategyFloor(kind: StrategyId, book: StrategyBook): number | null {
+  if (kind === "covered-call") return null;
+  // Below the put strike the package is flat, so any stock price under it gives the floor.
+  return strategyPnl(Math.min(book.putStrike, book.spot) / 2, kind, book);
+}
+
+/** Cap (best P/L at expiry, per share) when a short call gives up the upside; null when it is open. */
+export function strategyCap(kind: StrategyId, book: StrategyBook): number | null {
+  if (kind === "protective-put") return null;
+  return strategyPnl(book.callStrike * 10, kind, book);
+}
+
+/** Stock price at expiry where the package P/L is zero (the P/L is nondecreasing in the stock). */
+export function strategyBreakeven(kind: StrategyId, book: StrategyBook): number {
+  let lo = 0;
+  let hi = book.spot * 4;
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (strategyPnl(mid, kind, book) < 0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** One plain line over the payoff chart; every number comes from the book (Black-76 premiums). */
+export function strategyCaption(
+  floor: number | null,
+  cap: number | null,
+  breakeven: number,
+): string {
+  const lose =
+    floor != null
+      ? `you can lose at most ${Math.abs(floor).toFixed(2)} a share`
+      : "the loss below is not capped";
+  const gain = cap != null ? `, and gain at most ${cap.toFixed(2)}` : "";
+  return `Profit or loss per share at expiry: ${lose}${gain}; above ${breakeven.toFixed(2)} the package makes money.`;
+}

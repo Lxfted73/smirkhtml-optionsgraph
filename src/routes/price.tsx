@@ -71,7 +71,12 @@ import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { priceHardAdapter } from "@/lib/hard-mode/price-adapter";
 import { useHardMode } from "@/lib/hard-mode/use-hard-mode";
-import { HardModeToggle, HardPanel, HardStatusLine } from "@/components/hard-mode-panel";
+import {
+  HardExplainer,
+  HardModeToggle,
+  HardPanel,
+  HardStatusLine,
+} from "@/components/hard-mode-panel";
 
 export const Route = createFileRoute("/price")({ component: PricePage });
 
@@ -458,6 +463,9 @@ function PricePage() {
       <ModeTabs mode={mode} onChange={setMode} />
       {hardAvailable ? (
         <HardModeToggle on={hardOn} onToggle={() => setHardOn((v) => !v)} typed={typed} />
+      ) : null}
+      {hardAvailable && hardOn ? (
+        <HardExplainer hard={hard} adapter={hardAdapter} />
       ) : null}
       <div className="mb-3" data-testid="price-story">
         <label className="block">

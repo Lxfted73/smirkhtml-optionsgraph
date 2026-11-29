@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { dockPart } from "@/lib/dock-target";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CartesianGrid,
@@ -14,6 +15,7 @@ import {
 import {
   CaseMark,
   ChartDock,
+  DockTarget,
   ChartFrame,
   Guide,
   PageShell,
@@ -241,6 +243,25 @@ function BookPage() {
       <div>
         <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
           <BookChart c={c} strikePct={strikePct} days={days} />
+          <DockTarget
+            testId="book-dock-target"
+            parts={rows.map((row) =>
+              dockPart({
+                name:
+                  row.label === "Trade vega, $ per vol point"
+                    ? "Vega"
+                    : row.label === "Book delta, shares"
+                      ? "Delta"
+                      : row.label,
+                value: row.yoursLabel === "—" ? null : row.yours,
+                low: row.low,
+                high: row.high,
+                format: row.format,
+                hideBand: "hideBand" in row && Boolean(row.hideBand),
+                checkedInside,
+              }),
+            )}
+          />
           <p className="mt-0.5 text-xs text-muted" data-testid="book-chart-caption">
             {chartCaption(c)}
           </p>

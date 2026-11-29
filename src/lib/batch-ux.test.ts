@@ -2,7 +2,14 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEF_FOLD_CHARS, foldDefinition } from "./fold-text.ts";
-import { INSIDE_BREATHE_MS, INSIDE_MAX_HZ, insideGlowClass } from "./inside-pulse.ts";
+import {
+  INSIDE_BREATHE_MS,
+  INSIDE_FADE_IN_MS,
+  INSIDE_FADE_OUT_MS,
+  INSIDE_FADE_REDUCED_MS,
+  INSIDE_MAX_HZ,
+  insideGlowClass,
+} from "./inside-pulse.ts";
 import { TALE_ORDER, leverWhy, taleLabel, taleText, type LeverName } from "./price-stories.ts";
 import { deltaSnapTargets, snapLabelOfId, snapNames, strikeForCallDelta } from "./delta-snap.ts";
 import { deltaStrikes, d1d2, normCdf, smileVol } from "./black76.ts";
@@ -69,17 +76,39 @@ describe("Inside glow", () => {
     assert.ok(INSIDE_BREATHE_MS >= 4000 && INSIDE_BREATHE_MS <= 6000);
     assert.ok(INSIDE_MAX_HZ < 3);
     const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-    assert.match(css, /\.inside-breathe\s*\{[^}]*animation:\s*inside-breathe 5s ease-in-out infinite/);
-    assert.match(css, /\.chart-lit\s*\{[^}]*animation:\s*inside-breathe 5s ease-in-out infinite/);
+    assert.match(css, /\.inside-glow-host::after\s*\{[^}]*animation:\s*inside-breathe 5s ease-in-out infinite/);
     const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
-    assert.match(reduced, /\.inside-breathe[\s\S]*animation:\s*none/);
+    assert.match(reduced, /\.inside-glow-host::after\s*\{[^}]*animation:\s*none/);
   });
 
   it("stays on while inside, and Type mode's lit look replaces it", () => {
-    assert.equal(insideGlowClass({ inside: false }), "");
-    assert.equal(insideGlowClass({ inside: true }), "inside-breathe");
-    assert.equal(insideGlowClass({ inside: true, pulse: true }), "inside-breathe inside-enter");
-    assert.equal(insideGlowClass({ inside: true, lit: true }), "chart-lit");
+    assert.equal(insideGlowClass({ inside: false }), "inside-glow-host");
+    assert.equal(insideGlowClass({ inside: true }), "inside-glow-host inside-breathe");
+    assert.equal(insideGlowClass({ inside: true, pulse: true }), "inside-glow-host inside-breathe inside-enter");
+    assert.equal(insideGlowClass({ inside: true, lit: true }), "inside-glow-host chart-lit");
+  });
+
+  it("fades out slowly on leaving the band (opacity transition on an always-breathing overlay)", () => {
+    assert.ok(INSIDE_FADE_OUT_MS >= 1500 && INSIDE_FADE_OUT_MS <= 2000);
+    assert.ok(INSIDE_FADE_IN_MS < INSIDE_FADE_OUT_MS);
+    assert.ok(INSIDE_FADE_REDUCED_MS <= 200);
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    const host = css.match(/\.inside-glow-host::after\s*\{([^}]*)\}/)![1]!;
+    assert.match(host, /opacity:\s*0;/);
+    assert.match(host, new RegExp(`transition:\\s*opacity ${INSIDE_FADE_OUT_MS}ms ease-out`));
+    assert.match(host, /position:\s*absolute/);
+    assert.match(host, /pointer-events:\s*none/);
+    const on = css.match(/\.inside-glow-host\.inside-breathe::after,\s*\.inside-glow-host\.chart-lit::after\s*\{([^}]*)\}/)![1]!;
+    assert.match(on, /opacity:\s*1;/);
+    assert.match(on, new RegExp(`transition:\\s*opacity ${INSIDE_FADE_IN_MS}ms ease-out`));
+    const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    assert.match(reduced, new RegExp(`transition-duration:\\s*${INSIDE_FADE_REDUCED_MS}ms`));
+    // The overlay keeps breathing while it fades, so re-entering mid-fade just transitions opacity back up.
+    assert.doesNotMatch(css, /\.inside-breathe\s*\{[^}]*animation:/);
+    // Both shared hosts are positioned for the overlay (CaseMark relative, ChartDock sticky / md:relative).
+    const ui = readFileSync(new URL("../components/desk-ui.tsx", import.meta.url), "utf8");
+    assert.match(ui, /"relative mb-4 rounded-card[^"]*" \+ insideGlowClass/);
+    assert.match(ui, /"sticky [^"]*md:relative[^"]*" \+/);
   });
 });
 

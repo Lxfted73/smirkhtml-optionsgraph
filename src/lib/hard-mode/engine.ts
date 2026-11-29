@@ -12,6 +12,9 @@ export const DECAY_EVERY_MS = 12000;
 /** Decay never takes time below this share of the start tenor, nor below the lever's minimum. */
 export const DECAY_FLOOR_SHARE = 0.6;
 
+/** Spare moves on top of the shortest path (the budget's slack). */
+export const HARD_SLACK = 2;
+
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -25,7 +28,7 @@ export function rng(seed: number): () => number {
 /** Per-level rules. Hard mode exists only at L4 and L5; time decay only at L5 with a free time lever. */
 export function hardRules(adapter: HardAdapter): HardRules {
   const hasTime = adapter.timeKey != null && adapter.levers.some((l) => l.key === adapter.timeKey);
-  return { slack: 2, decay: adapter.level === 5 && hasTime, twist: adapter.levers.length >= 2 };
+  return { slack: HARD_SLACK, decay: adapter.level === 5 && hasTime, twist: adapter.levers.length >= 2 };
 }
 
 export type DecayPlan = { key: string; floor: number; everyMs: number };

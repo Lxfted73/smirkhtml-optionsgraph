@@ -189,3 +189,93 @@ test("hard mode pauses in Type mode, skips hidden tabs, and the ghost respects r
   assert.match(panel, /Hard mode runs in Slide mode/);
   assert.doesNotMatch(panel, /Score:/);
 });
+
+test("explainer text uses the engine constants and this case's plan", async () => {
+  const ex = await import("./explain.ts");
+  const eng = await import("./engine.ts");
+  const { a, p } = get(50004);
+  const items = ex.hardExplainItems(p, a);
+  const by = (id: string) => items.find((i) => i.id === id)!.text;
+  assert.deepEqual(
+    items.map((i) => i.id),
+    ["budget", "twist", "clock", "slide", "ghost"],
+  );
+  assert.match(by("budget"), new RegExp(`leave it for ${eng.MOVE_SETTLE_MS / 1000} s`));
+  assert.match(by("budget"), new RegExp(`gives you ${p.budget} moves`));
+  assert.match(by("budget"), new RegExp(`takes ${p.efficient} move`));
+  assert.match(by("budget"), new RegExp(`plus ${eng.HARD_SLACK} spare`));
+  assert.match(by("budget"), /Retry/);
+  assert.match(by("twist"), new RegExp(`After move ${p.twistAt}`));
+  assert.match(by("twist"), /never makes the case impossible/);
+  assert.match(by("clock"), new RegExp(`every ${eng.DECAY_EVERY_MS / 1000} s`));
+  assert.match(
+    by("clock"),
+    new RegExp(
+      `stops at ${p.decay!.floor} days \\(${eng.DECAY_FLOOR_SHARE * 100}% of the start\\)`,
+    ),
+  );
+  assert.match(by("clock"), /Type mode/);
+  assert.match(by("clock"), /hidden/);
+  // Budget arithmetic in the text adds up.
+  const extra = Number(by("budget").match(/plus (\d+) more/)?.[1] ?? 0);
+  assert.equal(p.efficient + eng.HARD_SLACK + extra, p.budget);
+  // L4 has no clock item.
+  const l4 = get(40000);
+  assert.ok(!ex.hardExplainItems(l4.p, l4.a).some((i) => i.id === "clock"));
+  // No plan yet: generic but still from constants.
+  const generic = ex.hardExplainItems(null, null);
+  assert.match(
+    generic.find((i) => i.id === "clock")!.text,
+    new RegExp(`${eng.DECAY_EVERY_MS / 1000} s`),
+  );
+  assert.match(ex.HARD_TOGGLE_LINE, /Optional/);
+});
+
+test("budget label and twist message are self-explanatory", async () => {
+  const ex = await import("./explain.ts");
+  assert.equal(ex.budgetLabel(1, 5), "Moves left 4 of 5");
+  assert.equal(ex.budgetLabel(7, 5), "Moves left 0 of 5");
+  const a = priceHardAdapter(50004, { vol: "Corn implied vol" })!;
+  const p = planRun(a)!;
+  const run = commitMove(a, p, startRun(a), "vol", { ...a.start, vol: 15 });
+  const msg = ex.twistMessage(a, p, run)!;
+  assert.match(msg, /Corn implied vol is locked at 15\.0%/);
+  assert.match(
+    msg,
+    /Why: the story fixed Corn implied vol, the lever you just used, so it is now locked/,
+  );
+  assert.match(msg, new RegExp(`You still have ${p.budget - 1} moves`));
+  assert.equal(ex.twistMessage(a, p, startRun(a)), null);
+});
+
+test("explainer is open the first time and remembers being collapsed", async () => {
+  const ex = await import("./explain.ts");
+  const mem = new Map<string, string>();
+  const store = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+  };
+  assert.equal(ex.explainerOpen(store), true);
+  ex.rememberExplainer(store, false);
+  assert.equal(ex.explainerOpen(store), false);
+  ex.rememberExplainer(store, true);
+  assert.equal(ex.explainerOpen(store), true);
+  const broken = {
+    getItem: () => {
+      throw new Error("blocked");
+    },
+    setItem: () => {
+      throw new Error("blocked");
+    },
+  };
+  assert.equal(ex.explainerOpen(broken), true);
+  assert.doesNotThrow(() => ex.rememberExplainer(broken, false));
+  assert.equal(ex.explainerOpen(null), true);
+  const panel = src("../../components/hard-mode-panel.tsx");
+  assert.match(panel, /data-testid="hard-explainer"/);
+  assert.match(panel, /How hard mode works/);
+  assert.match(
+    src("../../routes/price.tsx"),
+    /<HardExplainer hard=\{hard\} adapter=\{hardAdapter\} \/>/,
+  );
+});

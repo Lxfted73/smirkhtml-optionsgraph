@@ -66,16 +66,36 @@ const labels = await page.evaluate(() =>
 console.log("sliders:", labels.join(" | "));
 await page.getByTestId("hard-mode-toggle").tap();
 await page.getByTestId("hard-status").waitFor({ timeout: 15000 });
-ok(/Moves 0\/4/.test(await text("hard-budget")), `budget line: ${await text("hard-status")}`);
-ok((await text("hard-clock")).includes("97d"), "clock shows the start tenor");
+ok((await text("hard-mode-line")).includes("Optional"), "one-line description under the toggle");
+ok(await page.getByTestId("hard-explainer").evaluate((d) => d.open), "explainer open the first time");
+const explain = await text("hard-explainer");
+for (const want of ["Move budget", "gives you 4 moves", "0.7 s", "Retry", "Twist", "never makes the case impossible", "every 12 s", "stops at 59 days (60% of the start)", "Type mode", "Slide mode only", "Ghost run"]) {
+  ok(explain.includes(want), `explainer says “${want}”`);
+}
+await scrollTo("hard-explainer", 70);
+await page.screenshot({ path: `${shots}/price-hard-explainer-402.png` });
+// Collapse, reload, turn hard mode on again: stays collapsed.
+await page.locator('[data-testid="hard-explainer"] summary').tap();
+await wait(300);
+await page.reload({ waitUntil: "networkidle" });
+await wait(800);
+await page.getByTestId("hard-mode-toggle").tap();
+await page.getByTestId("hard-status").waitFor({ timeout: 15000 });
+await wait(300);
+ok(!(await page.getByTestId("hard-explainer").evaluate((d) => d.open)), "explainer remembers collapsed (localStorage)");
+await scrollTo("hard-mode", 70);
+await page.screenshot({ path: `${shots}/price-hard-explainer-collapsed-402.png` });
+ok(/Moves left 4 of 4/.test(await text("hard-budget")), `budget line: ${await text("hard-status")}`);
+ok((await text("hard-clock")).includes("Days left 97"), "clock shows the start tenor");
 await scrollTo("chart-dock", 70);
 await page.screenshot({ path: `${shots}/price-hard-budget-402.png` });
 
 // Move 1: vol → 15. The twist locks vol (seeded twist after move 1 on this case).
 await setSlider(2, 15);
 await wait(1100);
-ok(/Moves 1\/4/.test(await text("hard-budget")), "one committed move counted");
+ok(/Moves left 3 of 4/.test(await text("hard-budget")), "one committed move counted");
 ok((await text("hard-twist")).includes("locked"), `twist: ${await text("hard-twist")}`);
+ok(/Why: the story fixed .*implied vol, the lever you just used/.test(await text("hard-twist")), "twist says why and which lever");
 ok(await page.locator("input[type=range]").nth(2).isDisabled(), "twist disabled the vol slider");
 await scrollTo("hard-panel", 330);
 await page.screenshot({ path: `${shots}/price-hard-twist-402.png` });
@@ -92,11 +112,11 @@ await page.screenshot({ path: `${shots}/price-hard-ghost-402.png` });
 // Retry, one move, then one clock tick.
 await page.getByTestId("hard-retry").tap();
 await wait(600);
-ok(/Moves 0\/4/.test(await text("hard-budget")), "retry resets the budget");
+ok(/Moves left 4 of 4/.test(await text("hard-budget")), "retry resets the budget");
 await setSlider(4, 6);
 await wait(13500);
 const clock = await text("hard-clock");
-ok(clock.includes("96d"), `time decay took a day: ${clock}`);
+ok(clock.includes("Days left 96"), `time decay took a day: ${clock}`);
 await scrollTo("chart-dock", 70);
 await page.screenshot({ path: `${shots}/price-hard-decay-402.png` });
 ok(errors.length === 0, `no page errors ${errors.join(" ")}`);

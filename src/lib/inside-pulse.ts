@@ -39,12 +39,20 @@ export const INSIDE_BREATHE_MS = 5000;
 /** Highest flash rate any inside cue may run at, in Hz (well under the 3 Hz guideline). */
 export const INSIDE_MAX_HZ = 1000 / INSIDE_BREATHE_MS;
 
+/** Glow fade-in when a case lands inside the band (styles.css `.inside-glow-host::after`). */
+export const INSIDE_FADE_IN_MS = 400;
+/** Glow fade-out after leaving the band: slow ease-out, so it never vanishes at once. */
+export const INSIDE_FADE_OUT_MS = 1800;
+/** Under reduced motion both fades are this short (static glow, no breathing). */
+export const INSIDE_FADE_REDUCED_MS = 150;
+
 /**
- * Classes for a case surface. `lit` (Type mode, a submitted answer inside) takes the chart-lit
+ * Classes for a case surface. Always includes `inside-glow-host` (the fading ::after overlay; the
+ * host must be positioned). `lit` (Type mode, a submitted answer inside) takes the chart-lit
  * look, which breathes the same way. `pulse` adds the one-shot entry pulse on top.
  */
 export function insideGlowClass(input: { inside: boolean; pulse?: boolean; lit?: boolean }): string {
-  const classes: string[] = [];
+  const classes: string[] = ["inside-glow-host"];
   if (input.lit) classes.push("chart-lit");
   else if (input.inside) classes.push("inside-breathe");
   if (input.pulse) classes.push("inside-enter");

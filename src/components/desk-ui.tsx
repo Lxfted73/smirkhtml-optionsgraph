@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { DOCK_MARK, dockLineText, type DockPart } from "@/lib/dock-target";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CartesianGrid,
@@ -662,7 +663,7 @@ export function CaseMark({
   return (
     <section
       className={
-        "mb-4 rounded-card border border-line bg-surface p-4 " + insideGlowClass({ inside, pulse })
+        "relative mb-4 rounded-card border border-line bg-surface p-4 " + insideGlowClass({ inside, pulse })
       }
     >
       <div className="flex items-center justify-between gap-3">
@@ -1038,7 +1039,7 @@ export function ChartDock({
       data-lit={lit ? "true" : "false"}
       data-pulse={pulse ? "true" : "false"}
       className={
-        "sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-[5] -mx-4 border-b border-line bg-bg px-4 pt-2 pb-1 [touch-action:pan-y] md:static md:mx-0 md:border-0 md:px-0 md:pt-0 md:pb-0" +
+        "sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-[5] -mx-4 border-b border-line bg-bg px-4 pt-2 pb-1 [touch-action:pan-y] md:relative md:mx-0 md:border-0 md:px-0 md:pt-0 md:pb-0" +
         " " +
         insideGlowClass({ inside, pulse, lit })
       }
@@ -2250,3 +2251,37 @@ export function HideBar({ label, testId }: { label: string; testId?: string }) {
     </div>
   );
 }
+
+/**
+ * One compact line pinned in the chart dock with the case target(s), band(s) and your live value(s),
+ * so the goal stays on screen while you scroll the levers (Greeks, Book). See `dock-target.ts`.
+ */
+export function DockTarget({ parts, testId = "dock-target" }: { parts: readonly DockPart[]; testId?: string }) {
+  if (!parts.length) return null;
+  return (
+    <p
+      data-testid={testId}
+      aria-label={dockLineText(parts)}
+      className="mt-0.5 overflow-x-auto text-[11px] leading-5 whitespace-nowrap text-fg tabular-nums [scrollbar-width:none] md:text-sm"
+    >
+      <span aria-hidden="true">
+        {parts.length === 1 ? <span className="text-brass">Target </span> : null}
+        {parts.map((p, i) => (
+          <span key={p.name + i} data-testid={`${testId}-part`}>
+            {i > 0 ? <span className="text-muted"> | </span> : null}
+            <span className="font-medium">{p.name}</span>{" "}
+            <span className="text-muted">{p.band ?? "band hidden"}</span>
+            <span className="text-muted">{parts.length === 1 ? " · now " : " · "}</span>
+            <span className={p.state === "in" ? "text-brass" : ""}>{p.now}</span>
+            {DOCK_MARK[p.state] ? (
+              <span className={p.state === "in" ? "text-brass" : "text-muted"}>
+                {DOCK_MARK[p.state]}
+              </span>
+            ) : null}
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
+

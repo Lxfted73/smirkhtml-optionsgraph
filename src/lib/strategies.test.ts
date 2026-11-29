@@ -5,6 +5,11 @@ import {
   STRATEGIES_EXAMPLE,
   callsToShort,
   deltaHedgeAt,
+  legPnl,
+  strategyBreakeven,
+  strategyCap,
+  strategyCaption,
+  strategyFloor,
   putsToLong,
   strategyBook,
   strategyPayoff,
@@ -74,5 +79,42 @@ describe("strategy identities", () => {
     assert.ok(Math.abs(start.callContracts * 100 - start.callsToSell) < 1e-12);
     assert.ok(up.callDelta > start.callDelta);
     assert.ok(up.callsToSell < start.callsToSell);
+  });
+});
+
+describe("payoff chart helpers (floor, cap, breakeven, legs)", () => {
+  const b = strategyBook();
+  it("protective put: floor = put strike − spot − put premium, breakeven = spot + premium, no cap", () => {
+    assert.ok(
+      Math.abs(strategyFloor("protective-put", b)! - (b.putStrike - b.spot - b.put)) < 1e-9,
+    );
+    assert.equal(strategyCap("protective-put", b), null);
+    assert.ok(Math.abs(strategyBreakeven("protective-put", b) - (b.spot + b.put)) < 1e-6);
+  });
+  it("covered call: no floor, cap = call strike − spot + credit, breakeven = spot − credit", () => {
+    assert.equal(strategyFloor("covered-call", b), null);
+    assert.ok(Math.abs(strategyCap("covered-call", b)! - (b.callStrike - b.spot + b.call)) < 1e-9);
+    assert.ok(Math.abs(strategyBreakeven("covered-call", b) - (b.spot - b.call)) < 1e-6);
+  });
+  it("collar: floor and cap both set; the package P/L is the stock plus both legs", () => {
+    assert.ok(strategyFloor("collar", b)! < 0 && strategyCap("collar", b)! > 0);
+    for (const s of [70, 95, 100, 105, 130]) {
+      const legs = legPnl(s, "collar", b);
+      assert.ok(
+        Math.abs(strategyPnl(s, "collar", b) - (s - b.spot + legs.put! + legs.call!)) < 1e-9,
+      );
+    }
+    assert.equal(legPnl(100, "protective-put", b).call, null);
+    assert.equal(legPnl(100, "covered-call", b).put, null);
+  });
+  it("caption numbers come from the book", () => {
+    const pp = strategyCaption(
+      strategyFloor("protective-put", b),
+      null,
+      strategyBreakeven("protective-put", b),
+    );
+    assert.ok(pp.includes((b.spot - b.putStrike + b.put).toFixed(2)));
+    assert.ok(pp.includes((b.spot + b.put).toFixed(2)));
+    assert.match(strategyCaption(null, 5, 99), /not capped/);
   });
 });

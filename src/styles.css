@@ -231,35 +231,66 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-.inside-breathe {
+/*
+ * Inside glow with a slow fade-out (inside-pulse.ts INSIDE_FADE_IN_MS / INSIDE_FADE_OUT_MS /
+ * INSIDE_FADE_REDUCED_MS). The breathing shadow lives on a ::after overlay that always runs; only
+ * its opacity changes. Entering the band fades it in over 400ms; leaving fades it out over 1.8s
+ * (plain ease-out), so it does not vanish at once. Re-entering mid-fade transitions from the current
+ * opacity back to 1, so the glow resumes smoothly with the breath in phase. The host must be
+ * positioned (relative or sticky): CaseMark and ChartDock are.
+ */
+.inside-glow-host::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
   animation: inside-breathe 5s ease-in-out infinite;
+  opacity: 0;
+  transition: opacity 1800ms ease-out;
+}
+
+.inside-glow-host {
+  transition: background-color 1800ms ease-out;
+}
+
+.inside-breathe {
   border-radius: 0.5rem;
 }
 
-.chart-lit {
-  animation: inside-breathe 5s ease-in-out infinite;
-  background: color-mix(in srgb, var(--color-brass) 8%, var(--color-bg));
+.inside-glow-host.inside-breathe::after,
+.inside-glow-host.chart-lit::after {
+  opacity: 1;
+  transition: opacity 400ms ease-out;
 }
 
-.inside-breathe.inside-enter,
-.chart-lit.inside-enter {
-  animation:
-    inside-glow 400ms ease-out 1,
-    inside-breathe 5s ease-in-out 400ms infinite;
+.chart-lit {
+  background-color: color-mix(in srgb, var(--color-brass) 8%, var(--color-bg));
+}
+
+.inside-glow-host.inside-breathe,
+.inside-glow-host.chart-lit {
+  transition-duration: 400ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .inside-breathe,
-  .chart-lit,
-  .inside-breathe.inside-enter,
-  .chart-lit.inside-enter {
+  /* Static glow; a short fade (150ms) instead of the slow one, no breathing, no flashing. */
+  .inside-glow-host::after {
     animation: none;
     box-shadow:
       inset 0 0 0 1.5px var(--color-brass),
       0 0 12px color-mix(in srgb, var(--color-brass) 25%, transparent);
+    transition-duration: 150ms;
+  }
+  .inside-glow-host,
+  .inside-glow-host.inside-breathe,
+  .inside-glow-host.chart-lit,
+  .inside-glow-host.inside-breathe::after,
+  .inside-glow-host.chart-lit::after {
+    transition-duration: 150ms;
   }
   .chart-lit {
-    background: var(--color-bg);
+    background-color: var(--color-bg);
   }
 }
 
