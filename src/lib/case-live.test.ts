@@ -49,8 +49,9 @@ describe("live cases and stories", () => {
 
   it("makes a Forward futures constraint target F = S, with a start off that band", () => {
     let seen = 0;
+    // Futures (q = r, one lever) is an L3 Forward case since the level-progression change.
     for (let n = 0; n < 200; n++) {
-      const id = 10000 + n;
+      const id = 30000 + n;
       const live = forwardLiveCase(id);
       if (!hasKind(live.constraint, "futures")) continue;
       seen++;
@@ -61,7 +62,7 @@ describe("live cases and stories", () => {
         Math.exp(((start.ratePct - start.divPct) / 100) * (start.days / 365));
       assert.ok(F < live.low || F > live.high, `${id} start inside futures band`);
     }
-    assert.ok(seen > 10, "expected some L1 futures cases");
+    assert.ok(seen > 10, "expected some L3 futures cases");
   });
 
   it("keeps a Price live start outside the live band", () => {

@@ -110,16 +110,17 @@ export const FORWARD_CASE: Record<PriceLevelId, Partial<Record<ForwardLeverKey, 
  * rate or dividend step moves F by about $0.008 at 30 days and $0.049 at 180 days; a 0.01%
  * step is a tenth of that. L1 (±$0.25, days only) is a neighborhood of about a month. L2
  * (±$0.12) still leaves room on days and a 0.1% rate grid. L3 (±$0.05) is about one 0.1%
- * carry step at 90 days, so rate and dividend both have to be close. L4 (±$0.02) and L5
- * (±$0.01) are tighter than a 0.1% step at most tenors in the range, so a coarse rate or
- * dividend move overshoots and the 0.01% steps are what land you in the band.
+ * carry step at 90 days, so rate and dividend both have to be close. L4 (±$0.03) and L5
+ * (±$0.015) are about a 0.1% step at most tenors: every L4/L5 case starts where no single
+ * lever can land it (see FORWARD_MULTI_LEVER_LEVELS in case-live.ts), so the band was widened
+ * a little from ±$0.02 / ±$0.01 to keep two-lever landings fair; the fine steps still matter.
  */
 export const FORWARD_TOLERANCE: Record<PriceLevelId, number> = {
   1: 0.25,
   2: 0.12,
   3: 0.05,
-  4: 0.02,
-  5: 0.01,
+  4: 0.03,
+  5: 0.015,
 };
 
 /** Slider and generator steps for each Forward lever, by level. Days stay at 1. */

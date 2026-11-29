@@ -206,7 +206,7 @@ describe("forward levels", () => {
         FORWARD_TOLERANCE[level] > FORWARD_TOLERANCE[(level + 1) as PriceLevelId],
         `tolerance should tighten from ${level} to ${level + 1}`,
       );
-    assert.deepEqual(FORWARD_TOLERANCE, { 1: 0.25, 2: 0.12, 3: 0.05, 4: 0.02, 5: 0.01 });
+    assert.deepEqual(FORWARD_TOLERANCE, { 1: 0.25, 2: 0.12, 3: 0.05, 4: 0.03, 5: 0.015 });
     assert.equal(FORWARD_STEPS[1].rate, 0.1);
     assert.equal(FORWARD_STEPS[4].rate, 0.01);
     assert.equal(FORWARD_STEPS[5].div, 0.01);

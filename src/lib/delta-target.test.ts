@@ -146,22 +146,16 @@ describe("Delta wording follows the asked delta and never prints the answer", ()
 });
 
 describe("Delta live starts", () => {
-  it("a live case starts outside its band unless an earnings pin leaves too little room", () => {
-    let inherent = 0;
+  it("every live case starts outside its band (earnings pins too)", () => {
     for (const level of LEVELS) {
-      for (const id of ids(level, 400)) {
+      for (const id of ids(level, 600)) {
         const live = deltaLiveCase(id);
         const s = deltaLiveStart(id);
         const v = deltaTargetRatio(live.ask, s.days, s.atmPct, s.slope, live.ratePct, live.divPct);
-        if (v < live.low || v > live.high) continue;
-        // Inside at the start: only allowed when the case is earnings-pinned (7 days, and from L3 vol held too), which
-        // leaves too little room for any pool delta (this was already true of the old 25Δ put).
-        assert.ok(live.constraint.kinds.includes("earnings"), `${id} ${deltaTargetName(live.ask)} starts inside`);
-        inherent++;
+        assert.ok(v < live.low || v > live.high, `${id} ${deltaTargetName(live.ask)} starts inside`);
+        assert.ok(live.high - live.low >= 0.008, `${id} band too narrow to be fair`);
       }
     }
-    // Pre-existing (the old 25Δ put had it too): about a quarter of cases are earnings-pinned this way.
-    assert.ok(inherent < 700, `${inherent}`);
   });
 });
 

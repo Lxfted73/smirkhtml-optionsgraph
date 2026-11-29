@@ -96,9 +96,9 @@ describe("Folded definitions", () => {
 });
 
 describe("Case stories match the live case", () => {
-  it("Forward 33186 (futures) says the forward sits at spot, not above or below", () => {
-    assert.ok(hasKind(forwardLiveCase(33186).constraint, "futures"));
-    const story = forwardCaseStory(33186);
+  it("Forward 30008 (futures) says the forward sits at spot, not above or below", () => {
+    assert.ok(hasKind(forwardLiveCase(30008).constraint, "futures"));
+    const story = forwardCaseStory(30008);
     assert.ok(/at spot/.test(story), story);
     assert.ok(!/(above|below) spot/.test(story), story);
   });

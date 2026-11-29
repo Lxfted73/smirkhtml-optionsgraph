@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * WebKit iPhone (402×874) shot of the Smile-page 90% / 25ΔP / 25ΔC markers.
+ * WebKit iPhone (402×874) shot of the Smile-page 25ΔP / 25ΔC markers. The chart dots are the 25Δ put
+ * (white) and 25Δ call (brass) only; the old 90% dot was dropped (AGENTS.md, smileReadMarkers), and the
+ * wing readout under the chart lists each marked strike's vol and Black-76 price.
  * Usage:
  *   SMILE_MARK_URL=http://127.0.0.1:8080/smile node scripts/smile-markers-mobile.mjs
  */
@@ -46,15 +48,24 @@ try {
     failures.push(`horizontal overflow: scrollWidth ${overflow.scrollWidth} > ${overflow.clientWidth}`);
   }
 
-  const body = await page.locator("body").innerText();
-  for (const label of ["90%", "25ΔP", "25ΔC"]) {
-    if (!body.includes(label)) failures.push(`missing label or caption text: ${label}`);
+  const dock = await page.getByTestId("chart-dock").innerText();
+  for (const label of ["25ΔP", "25ΔC"]) {
+    if (!dock.includes(label)) failures.push(`missing chart/readout label: ${label}`);
   }
-  if (!body.includes("K = 0.90") && !body.includes("K = 0.90×F")) {
-    // The readout should tie the 90% skew number to the 90% dot.
-    if (!/90% skew/.test(body) || !/90% dot/.test(body)) {
-      failures.push("readout does not tie the 90% skew number to the 90% dot");
+  // The 90% point is no longer drawn as a dot or labelled on the chart.
+  const svgText = await page.evaluate(() =>
+    [...document.querySelectorAll("[data-testid=chart-dock] svg text")].map((t) => t.textContent ?? ""),
+  );
+  if (svgText.some((t) => t.trim() === "90%")) failures.push("chart still labels a 90% dot");
+  // Each marked strike shows its vol and price in the wing readout.
+  const wings = page.getByTestId("smile-wing-readout");
+  if (!(await wings.count())) failures.push("wing readout missing");
+  else {
+    const text = await wings.innerText();
+    if (!/25Δ ?P|25ΔP|25Δ put/.test(text) || !/25Δ ?C|25ΔC|25Δ call/.test(text)) {
+      failures.push(`wing readout does not name both 25Δ strikes: ${text}`);
     }
+    if (!/%/.test(text)) failures.push(`wing readout has no vols: ${text}`);
   }
 
   await page.screenshot({

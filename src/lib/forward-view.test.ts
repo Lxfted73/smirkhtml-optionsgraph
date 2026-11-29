@@ -37,11 +37,11 @@ describe("forward carry readout", () => {
 });
 
 describe("forward task line from the live case", () => {
-  it("futures case 10842 frees the dividend and holds the rest", () => {
-    const live = forwardLiveCase(10842);
-    const free = KEYS.filter((k) => !forwardHeldByCase(1, live, k));
+  it("futures case 30002 frees the dividend and holds the rest", () => {
+    const live = forwardLiveCase(30002);
+    const free = KEYS.filter((k) => !forwardHeldByCase(3, live, k));
     assert.deepEqual(free, ["div"]);
-    const line = forwardTaskLine(1, free);
+    const line = forwardTaskLine(3, free);
     assert.match(line, /^Dividend yield moves\./);
     assert.match(line, /Days, rate and spot are held\./);
     assert.doesNotMatch(line, /Only days/);

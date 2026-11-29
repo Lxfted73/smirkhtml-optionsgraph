@@ -21,7 +21,9 @@ export type ConstraintKind =
   | "futures"
   | "rate-shock"
   | "parity"
-  | "breakeven";
+  | "breakeven"
+  /** No story lock: every lever the level frees is the learner's (Forward). */
+  | "open";
 
 export type ConstraintPage = "forward" | "price" | "delta" | "iv" | "smile";
 
@@ -49,6 +51,7 @@ const LINES: Record<ConstraintKind, string> = {
   "rate-shock": "A rate shock just reprinted the carry; time and the dividend stay put.",
   parity: "The call and the put share this strike. Parity ties their prices: land the put.",
   breakeven: "Land the fee so the breakeven — strike plus the premium — sits in the band.",
+  open: "No story lock this time: every lever this level frees is yours.",
 };
 
 /** Page-specific wording where the shared line would be vague. */
@@ -75,12 +78,17 @@ function lineOf(kinds: readonly ConstraintKind[], page?: ConstraintPage): string
 
 /** Allowed constraint bundles, by page and level. Combos appear only at L4–L5. */
 export const CONSTRAINT_POOL: Record<ConstraintPage, Record<CaseLevel, readonly (readonly ConstraintKind[])[]>> = {
+  // Level progression (AGENTS.md “Level progression”): each level frees a lever (or, from L4, finer steps
+  // and wider travel) and layers a constraint on levers already free. L1 days; L2 + rate, and a rate
+  // shock holds days; L3 + dividend, and futures (q = r) or a rate shock hold the others; L4/L5 keep all
+  // three free and layer the multi-lever rule (the start is placed so no single lever can land the band),
+  // so the one-lever futures and rate-shock cases stop at L3.
   forward: {
-    1: [["futures"]],
-    2: [["futures"]],
-    3: [["futures"], ["rate-shock"]],
-    4: [["futures"], ["rate-shock"]],
-    5: [["futures"], ["rate-shock"]],
+    1: [["open"]],
+    2: [["open"], ["rate-shock"]],
+    3: [["open"], ["futures"], ["rate-shock"]],
+    4: [["open"]],
+    5: [["open"]],
   },
   price: {
     1: [["atm-call"], ["futures"], ["earnings"]],
@@ -163,7 +171,7 @@ export const CONSTRAINT_POOL: Record<ConstraintPage, Record<CaseLevel, readonly 
 };
 
 const FALLBACK: Record<ConstraintPage, readonly ConstraintKind[]> = {
-  forward: ["futures"],
+  forward: ["open"],
   price: ["atm-call"],
   delta: ["fixed-delta"],
   iv: ["atm-call"],

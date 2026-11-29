@@ -69,10 +69,10 @@ export function solvableOnSteps(
 }
 
 describe("Forward precision by level", () => {
-  it("tolerance tightens at every step, L1 is 0.25 and L5 is 0.01", () => {
+  it("tolerance tightens at every step, L1 is 0.25 and L5 is 0.015", () => {
     assert.deepEqual(
       [1, 2, 3, 4, 5].map((l) => FORWARD_TOLERANCE[l as PriceLevelId]),
-      [0.25, 0.12, 0.05, 0.02, 0.01],
+      [0.25, 0.12, 0.05, 0.03, 0.015],
     );
   });
 
@@ -102,7 +102,8 @@ describe("Forward precision by level", () => {
     // The case only scores F, and the player may set any values in range, so a global coarse-grid
     // search is the wrong test: when carry is small, days alone can fine-tune F. What matters is
     // that once you are on the case's levers, a coarse 0.1 nudge overshoots and a 0.01 nudge does not.
-    const want = { 4: 0.6, 5: 0.8 } as const;
+    // L4/L5 bands were widened a little (±0.03 / ±0.015) when every L4/L5 case became multi-lever.
+    const want = { 4: 0.4, 5: 0.7 } as const;
     for (const level of [4, 5] as const) {
       const tol = FORWARD_TOLERANCE[level];
       let overshoot = 0;

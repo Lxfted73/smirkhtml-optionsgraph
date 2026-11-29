@@ -34,13 +34,31 @@ type TaleDef = {
 const COMMODITY_YIELD = (asset: string) => (value: string) =>
   `The yield is ${value}. In this model it stands for what holding ${asset} earns or saves, net of storage, so the forward is lower. A higher yield makes this at-the-money call cheaper. A lower yield makes it more expensive.`;
 
+/**
+ * Time words in a tale's need follow the case's time to expiry, so a 7-day case never says
+ * “in a few months”. Without days (no case) the wording stays in months, as before.
+ */
+export function timeWords(days?: number): { coming: string; next: string; due: string } {
+  if (days == null) return { coming: "the coming months", next: "the next few months", due: "in a few months" };
+  if (days <= 10) return { coming: "the coming week", next: "the next week or so", due: "in about a week" };
+  if (days <= 45) return { coming: "the coming weeks", next: "the next few weeks", due: "in a few weeks" };
+  if (days <= 120) return { coming: "the coming months", next: "the next few months", due: "in a few months" };
+  return { coming: "the coming months", next: "the next several months", due: "in several months" };
+}
+
+/** Fill a need's {coming} / {next} / {due} slots from the case's days. */
+export function fillTime(text: string, days?: number): string {
+  const w = timeWords(days);
+  return text.replace("{coming}", w.coming).replace("{next}", w.next).replace("{due}", w.due);
+}
+
 export const TALES: Record<Exclude<Tale, "mill" | "stock">, TaleDef> = {
   airline: {
     label: "Airline fuel",
     who: "the airline",
     asset: "jet fuel",
     Asset: "Jet fuel",
-    need: "An airline has sold tickets for the coming months at fixed fares and has not bought all the jet fuel to fly them",
+    need: "An airline has sold tickets for {coming} at fixed fares and has not bought all the jet fuel to fly them",
     pain: "If fuel rises first, the fares are stuck and the airline eats the difference",
     wild: "a refinery outage or a war",
     yieldLine: COMMODITY_YIELD("fuel"),
@@ -52,7 +70,7 @@ export const TALES: Record<Exclude<Tale, "mill" | "stock">, TaleDef> = {
     who: "the roaster",
     asset: "coffee beans",
     Asset: "Coffee beans",
-    need: "A coffee roaster has promised cafés a price for the next few months and still has to buy the green beans",
+    need: "A coffee roaster has promised cafés a price for {next} and still has to buy the green beans",
     pain: "If beans rise first, the café price is stuck and the roaster pays the difference",
     wild: "a frost in a big growing region",
     yieldLine: COMMODITY_YIELD("beans"),
@@ -76,7 +94,7 @@ export const TALES: Record<Exclude<Tale, "mill" | "stock">, TaleDef> = {
     who: "the importer",
     asset: "euros",
     Asset: "Euros",
-    need: "An importer owes a European supplier in euros in a few months and sells the goods at home in dollars",
+    need: "An importer owes a European supplier in euros {due} and sells the goods at home in dollars",
     pain: "If the euro rises first, the bill in dollars grows and the margin shrinks",
     wild: "a currency crisis",
     yieldLine: (value) =>
@@ -119,13 +137,18 @@ export function taleLabel(tale: Tale): string {
   return TALES[tale].label;
 }
 
-export function taleText(tale: Tale, full: boolean, band: { low: string; high: string } | null): string {
+export function taleText(
+  tale: Tale,
+  full: boolean,
+  band: { low: string; high: string } | null,
+  days?: number,
+): string {
   const fee = band
     ? `A manager said that fee should land between ${band.low} and ${band.high}. Move the levers that are not held until it does. The manager is made up.`
     : "The case is off, so nothing is pulling the levers back. The ATM call is the fee at the numbers where you set them.";
   if (tale === "mill") return full ? millFull(fee) : millShort(fee);
   if (tale === "stock") return full ? stockFull(fee) : stockShort(fee);
-  const t = TALES[tale];
+  const t = { ...TALES[tale], need: fillTime(TALES[tale].need, days) };
   if (!full) {
     return `${t.need}. A call is the fee for the right to buy ${t.asset} later. ${fee} Dragging the ${t.asset} price here does not mean ${t.asset} rallied after the call was bought. The strike is redrawn at the money, so you are pricing a new call.`;
   }

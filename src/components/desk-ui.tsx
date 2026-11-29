@@ -709,7 +709,7 @@ export function CaseMark({
             </p>
           ))
         : null}
-      <p className="mt-3 text-sm text-muted">{task}</p>
+      <p data-testid="case-task" className="mt-3 text-sm text-muted">{task}</p>
       <div className="mt-3 space-y-4">
         {rows.map((row) => {
           const rowInside = row.yours >= row.low && row.yours <= row.high;
@@ -2028,7 +2028,7 @@ export function ProbePresetRow() {
               aria-pressed={on}
               onClick={() => apply(preset)}
               className={
-                "min-h-11 rounded-full border px-3 text-sm " +
+                "min-h-9 rounded-full border px-2.5 text-xs md:min-h-11 md:text-sm " +
                 (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
               }
             >

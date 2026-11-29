@@ -195,6 +195,7 @@ function ProbePage() {
             snapOn={snapOn}
             pulseKey={snapPulse}
             testIdPrefix="probe"
+            dense
             onToggle={() => setSnapOn((on) => !on)}
             onPick={jumpToTarget}
           >
@@ -212,12 +213,22 @@ function ProbePage() {
             <ProbePresetRow />
           </PresetSlot>
         ) : null}
-        <div className="mt-2" data-testid="probe-probe-slider">
+        <p className="mt-2 text-xs text-muted" data-testid="probe-held">
+          Carried in, not moved here: Spot {num(spot, 0)} · Rate {pct(ratePct / 100)}/yr · Yield{" "}
+          {pct(divPct / 100)}/yr (set them on Forward or Price).
+        </p>
+        <div
+          className="mt-2 rounded-card border border-dashed border-line px-3 pt-2"
+          data-testid="probe-probe-slider"
+        >
+          <p className="text-xs tracking-[0.16em] text-brass uppercase">
+            Reader · moves the gold line, not the curve
+          </p>
           <SliderField
-            label="Strike, percent of forward"
+            label="Read at strike (doesn't change the curve)"
             definition="strike"
             reason={caseOn ? PROBE_WHY.strike : undefined}
-            hint="Snap pulls this strike to ATM or a usual call delta. It does not move the other levers."
+            hint="Picks the strike every row below is read at. Snap pulls it to ATM or a usual call delta. It does not move the levers below."
             value={probePct}
             min={strikeRange.min}
             max={strikeRange.max}
@@ -226,6 +237,9 @@ function ProbePage() {
             onChange={setInspectionPct}
           />
         </div>
+        <h3 className="mt-3 text-xs tracking-[0.16em] text-brass uppercase" data-testid="probe-levers">
+          Levers · these move the curve and the prices
+        </h3>
         <SliderField
           label="Days to expiry"
           definition="days"
@@ -290,6 +304,22 @@ function ProbePage() {
           "d1 and d2 say how far the strike sits from the forward, in volatility units. C−P and DF·(F−K) are the two sides of put-call parity. The gap should stay at zero. Parity does not care what the smile looks like.",
         ]}
         terms={[
+          {
+            term: "Tenor (from Forward)",
+            def: "Time left until expiry. Here it is the Days lever; it changes d1, d2, the prices and the Greeks, not the smile σ(k).",
+          },
+          {
+            term: "Vol σ (from Price)",
+            def: "The yearly swing Black-76 prices with. Here each strike reads its own vol off the smile: σ(K).",
+          },
+          {
+            term: "Delta (from Delta)",
+            def: "How much the option moves for a small move in the forward. The snap ticks are named by forward call delta.",
+          },
+          {
+            term: "Smile (from Smile)",
+            def: "σ(k) = σATM + αk + βk², with k = ln(K/F). ATM vol sets the level, α the tilt, β the bend.",
+          },
           BLACK76_TERM,
           {
             term: "d1 and d2",

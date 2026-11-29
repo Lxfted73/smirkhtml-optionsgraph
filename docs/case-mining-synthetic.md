@@ -130,7 +130,7 @@ A record:
 
 `inputs` keys: forward `spot, days, ratePct, divPct`. price `spot, days, ratePct, divPct, atmPct`. delta `days, atmPct, slope`. smile `atmPct, slope, convexity, days`.
 
-`target` keys: forward `forward` (dollars). price `atmCall` (dollars). delta `strikeOverForward` (ratio: K/F of the strike with the delta the case number asks for, `deltaTarget(caseNumber)` in `src/lib/delta-target.ts`; 30421 asks for the 30Δ put). smile `atm`, `skew90`, `rr` (decimals, 0.05 is 5 vol points).
+`target` keys: forward `forward` (dollars). price `atmCall` (dollars). delta `strikeOverForward` (ratio: K/F of the strike with the delta the case number asks for, `deltaTarget(caseNumber)` in `src/lib/delta-target.ts`; 30421 asks for the 30Δ call). smile `atm`, `skew90`, `rr` (decimals, 0.05 is 5 vol points).
 
 `tailSigma` keys: forward `ratePct, divPct`. price `ratePct, divPct, atmPct`. delta `atmPct, slope`. smile `atmPct, slope, convexity`.
 
@@ -154,7 +154,7 @@ Leave a cell empty when the page has no such input or target. The JSON file is t
       "level": 3,
       "origin": "synthetic",
       "inputs": { "days": 32, "atmPct": 37, "slope": -0.3 },
-      "target": { "strikeOverForward": 0.9478751815933844 },
+      "target": { "strikeOverForward": 1.0621623897231396 },
       "tailSigma": { "atmPct": 2.4, "slope": 1 }
     }
   ]

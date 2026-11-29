@@ -75,9 +75,10 @@ async function forwardInside(reduced) {
   await page.goto(base + "/?case=10001", { waitUntil: "networkidle" });
   await wait(800);
   await page.evaluate(() => {
-    const el = document.querySelector('input[type=range][aria-label="Dividend yield (per year)"]');
+    // Case 10001 is an L1 "open" case: only days moves; the live target sits at 47 days.
+    const el = document.querySelector('input[type=range][aria-label^="Days"]');
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-    set.call(el, "4"); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+    set.call(el, "47"); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await wait(1200);
   const info = await page.evaluate(() => {

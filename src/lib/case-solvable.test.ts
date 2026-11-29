@@ -15,11 +15,11 @@ import {
 
 /**
  * Sampled on purpose to keep `npm test` quick (about 9 s): every 4th seed in each level
- * (2,500 per level, 12,500 per page), plus seed 3186 so 33186 is always in. The exhaustive
+ * (2,500 per level, 12,500 per page), plus seed 8 so 30008 (an L3 futures case whose raw rate sits off the dividend travel) is always in. The exhaustive
  * 10000–59999 sweep lives in case-solvability.test.ts; this is an independent cross-check
  * that walks each page's actual slider stops.
  */
-const SEEDS = [...Array.from({ length: 2500 }, (_, i) => i * 4), 3186];
+const SEEDS = [...Array.from({ length: 2500 }, (_, i) => i * 4), 8];
 
 describe("case solvability sweep (page slider stops)", () => {
   it("lands every sampled live case on Forward, Price, Delta, IV, and Smile, L1–L5", () => {
@@ -36,15 +36,15 @@ describe("case solvability sweep (page slider stops)", () => {
     }
   });
 
-  it("Forward 33186 (futures) has its q = r answer on the dividend slider", () => {
-    const live = forwardLiveCase(33186);
+  it("Forward 30008 (futures) has its q = r answer on the dividend slider", () => {
+    const live = forwardLiveCase(30008);
     assert.ok(hasKind(live.constraint, "futures"));
-    const div = forwardPageRange(33186, "div")!;
+    const div = forwardPageRange(30008, "div")!;
     const rate = live.locks.ratePct!;
     assert.ok(rate >= div.min && rate <= div.max, `rate ${rate} off dividend travel ${JSON.stringify(div)}`);
-    assert.equal(forwardPageRange(33186, "rate"), null);
-    assert.equal(forwardPageRange(33186, "days"), null);
-    const hit = solveCase(forwardSolveSpec(33186));
+    assert.equal(forwardPageRange(30008, "rate"), null);
+    assert.equal(forwardPageRange(30008, "days"), null);
+    const hit = solveCase(forwardSolveSpec(30008));
     assert.ok(hit, "no dividend stop lands F in the band");
   });
 

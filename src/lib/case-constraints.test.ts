@@ -34,11 +34,13 @@ describe("case constraints", () => {
   });
 
   it("scales difficulty: L1–L2 stay simple, L3 adds mid constraints, L4–L5 add parity and combos", () => {
-    const simple: ConstraintKind[] = ["atm-call", "futures", "earnings", "fixed-delta"];
+    const simple: ConstraintKind[] = ["atm-call", "futures", "earnings", "fixed-delta", "open"];
     const mid: ConstraintKind[] = ["premium-budget", "rate-shock", "breakeven"];
     for (const page of PAGES) {
       for (const level of [1, 2] as const) {
         for (const kinds of CONSTRAINT_POOL[page][level]) {
+          // Level progression: Forward L2 frees the rate and layers a rate shock that holds days (L1's lever).
+          if (page === "forward" && level === 2 && kinds.join() === "rate-shock") continue;
           assert.equal(kinds.length, 1, `${page} L${level} should be a single constraint`);
           assert.ok(
             simple.includes(kinds[0]!),

@@ -15,7 +15,9 @@ import {
   type ConstraintPick,
 } from "./case-constraints.ts";
 import {
+  DELTA_CASE,
   DELTA_TOLERANCE,
+  deltaRange,
   FORWARD_CASE,
   FORWARD_OPEN,
   FORWARD_STEPS,
@@ -277,7 +279,7 @@ export function forwardLiveCase(caseId: number): ForwardLive {
     };
   }
   const quiz = forwardCase(caseId);
-  return {
+  const base: ForwardLive = {
     level: input.level,
     input,
     target: quiz.target,
@@ -288,9 +290,132 @@ export function forwardLiveCase(caseId: number): ForwardLive {
     freeDiv,
     constraint,
   };
+  if (!FORWARD_MULTI_LEVER_LEVELS.includes(input.level)) return base;
+  return forwardMultiLeverCase(caseId, base);
+}
+
+const multiCache = new Map<number, ForwardInputs>();
+
+function liveWithInput(live: ForwardLive, input: ForwardInputs): ForwardLive {
+  const target = forwardAt(input);
+  const tol = FORWARD_TOLERANCE[live.level];
+  return { ...live, input, target, low: target - tol, high: target + tol };
+}
+
+/**
+ * L4/L5: the target must be one no single lever can reach from some start. A target at or near spot
+ * (r ≈ q) can always be hit by one lever (set r = q), so such a case re-draws its dividend (then rate) on the
+ * slider grid, in a seeded order, until a two-lever start exists. Deterministic per case number.
+ */
+function forwardMultiLeverCase(caseId: number, live: ForwardLive): ForwardLive {
+  const cached = multiCache.get(caseId);
+  if (cached) return liveWithInput(live, cached);
+  let pick = live.input;
+  if (!findMultiStart(caseId, live, live.input)) {
+    const free = forwardFreeLevers(live);
+    const rand = seeded(caseId * 1000 + 911);
+    const alts: ForwardInputs[] = [];
+    for (const lever of free.filter((l) => l.key !== "days")) {
+      for (const v of gridPoints(lever.range, lever.step, 17)) alts.push(withKnob(live.input, lever.key, v));
+    }
+    const order = alts.map((c) => ({ c, k: rand() })).sort((x, y) => x.k - y.k);
+    for (const { c } of order) {
+      if (findMultiStart(caseId, liveWithInput(live, c), c)) {
+        pick = c;
+        break;
+      }
+    }
+  }
+  multiCache.set(caseId, pick);
+  return liveWithInput(live, pick);
+}
+
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type ForwardKnob = "days" | "rate" | "div";
+
+/** Free Forward levers of a live case, with the case travel and slider step the page uses. */
+export function forwardFreeLevers(live: ForwardLive): { key: ForwardKnob; range: Range; step: number }[] {
+  const steps = FORWARD_STEPS[live.level];
+  const out: { key: ForwardKnob; range: Range; step: number }[] = [];
+  for (const key of ["days", "rate", "div"] as const) {
+    const freeDiv = live.freeDiv && key === "div";
+    if (!freeDiv && (live.extraHoldKeys.includes(key) || !FORWARD_CASE[live.level][key])) continue;
+    out.push({ key, range: FORWARD_CASE[live.level][key] ?? FORWARD_OPEN[key], step: steps[key] });
+  }
+  return out;
+}
+
+function forwardAt(s: ForwardInputs): number {
+  return forwardPrice(s.spot, s.ratePct / 100, s.divPct / 100, s.days / 365);
+}
+
+function withKnob(s: ForwardInputs, key: ForwardKnob, v: number): ForwardInputs {
+  return key === "days" ? { ...s, days: v } : key === "rate" ? { ...s, ratePct: v } : { ...s, divPct: v };
+}
+
+/**
+ * The free levers that land the band on their own (one slider, the others left where they are).
+ * F is monotone in each lever, so a lever can land the band alone iff the band overlaps the span between
+ * its two travel ends; the fine steps (0.01% rate/dividend, 1 day) are narrower than every L4/L5 band.
+ */
+export function forwardSingleLeverWins(caseId: number, start: ForwardInputs, live = forwardLiveCase(caseId)): ForwardKnob[] {
+  const wins: ForwardKnob[] = [];
+  for (const lever of forwardFreeLevers(live)) {
+    const a = forwardAt(withKnob(start, lever.key, lever.range.min));
+    const b = forwardAt(withKnob(start, lever.key, lever.range.max));
+    if (Math.max(a, b) >= live.low && Math.min(a, b) <= live.high) wins.push(lever.key);
+  }
+  return wins;
+}
+
+/** L4 and L5 cases with two or more free levers start where no single lever can land the band. */
+export const FORWARD_MULTI_LEVER_LEVELS: readonly PriceLevel[] = [4, 5];
+
+function gridPoints(range: Range, step: number, count: number): number[] {
+  const n = Math.round((range.max - range.min) / step);
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) out.push(Number((range.min + Math.round((i * n) / (count - 1)) * step).toFixed(4)));
+  return out;
+}
+
+/** A start outside the band where no single free lever can land it, or null. Seeded order over a coarse slider grid. */
+function findMultiStart(caseId: number, live: ForwardLive, first: ForwardInputs): ForwardInputs | null {
+  const free = forwardFreeLevers(live);
+  const ok = (s: ForwardInputs) => {
+    const f = forwardAt(s);
+    return (f < live.low || f > live.high) && forwardSingleLeverWins(caseId, s, live).length === 0;
+  };
+  if (ok(first)) return first;
+  let cands: ForwardInputs[] = [first];
+  for (const lever of free) {
+    const next: ForwardInputs[] = [];
+    for (const c of cands) for (const v of gridPoints(lever.range, lever.step, 17)) next.push(withKnob(c, lever.key, v));
+    cands = next;
+  }
+  const rand = seeded(caseId * 1000 + 909);
+  const order = cands.map((c) => ({ c, k: rand() })).sort((x, y) => x.k - y.k);
+  for (const { c } of order) if (ok(c)) return c;
+  return null;
 }
 
 export function forwardLiveStart(caseId: number): ForwardInputs {
+  const start = forwardLiveStartBase(caseId);
+  const live = forwardLiveCase(caseId);
+  const free = forwardFreeLevers(live);
+  if (!FORWARD_MULTI_LEVER_LEVELS.includes(live.level) || free.length < 2) return start;
+  return findMultiStart(caseId, live, start) ?? start;
+}
+
+function forwardLiveStartBase(caseId: number): ForwardInputs {
   const live = forwardLiveCase(caseId);
   const start = { ...forwardStart(caseId) };
   if (live.locks.ratePct != null) start.ratePct = live.locks.ratePct;
@@ -344,20 +469,28 @@ export function deltaLiveCase(caseId: number): DeltaLive {
     divPct = ratePct;
   }
   if (hasKind(constraint, "earnings")) {
+    // Earnings hold time at 7 days. From L3 the tape is priced for a jump, so the case's vol is at least
+    // 40% (capped at the level's travel), but vol stays a free lever: at 7 days the slope alone barely
+    // moves a delta strike, so holding vol too used to leave cases that started inside their band.
     input.days = 7;
     extraHoldKeys.push("days");
     if (input.level >= 3) {
-      input.atmPct = Math.max(input.atmPct, 40);
-      extraHoldKeys.push("vol");
+      const volMax = DELTA_CASE[input.level].vol?.max ?? 40;
+      input.atmPct = Math.min(volMax, Math.max(input.atmPct, 40));
     }
   }
   const ask = deltaAsk(caseId);
   const target = deltaMoneyness(ask, input.days, input.atmPct, input.slope, ratePct, divPct);
-  const tol = DELTA_TOLERANCE[input.level];
   const quiz = deltaCase(caseId);
   const locks: DeltaLive["locks"] = { ...quiz.locks };
   if (extraHoldKeys.includes("days")) locks.days = input.days;
   if (extraHoldKeys.includes("vol")) locks.atmPct = input.atmPct;
+  // The band never covers everything the free levers can reach: when a pin (earnings: 7 days, and from
+  // L3 vol held) leaves little room, the half-width shrinks to 40% of the larger reach on either side of
+  // the target, so some free-lever corner always starts outside while the target stays reachable.
+  const reach = deltaReach(ask, input.level, locks, input, ratePct, divPct);
+  const room = Math.max(target - reach.min, reach.max - target);
+  const tol = Math.min(DELTA_TOLERANCE[input.level], 0.4 * room);
   const line = hasKind(constraint, "fixed-delta")
     ? constraint.line.replace(DELTA_FIXED_GENERIC, deltaFixedLine(ask))
     : constraint.line;
@@ -374,6 +507,57 @@ export function deltaLiveCase(caseId: number): DeltaLive {
     divPct,
     constraint: { ...constraint, line },
   };
+}
+
+type DeltaKnob = "days" | "vol" | "slope";
+
+/** Free Delta levers (case travel) given the level and the case's locks. */
+function deltaFreeRanges(level: PriceLevel, locks: DeltaLive["locks"]): [DeltaKnob, Range][] {
+  const out: [DeltaKnob, Range][] = [];
+  const locked = { days: locks.days != null, vol: locks.atmPct != null, slope: locks.slope != null };
+  for (const key of ["days", "vol", "slope"] as const) {
+    if (DELTA_CASE[level][key] && !locked[key]) out.push([key, deltaRange(level, key, true)]);
+  }
+  return out;
+}
+
+/** Every corner of the free levers' travel (held levers at their case value). */
+function deltaCorners(level: PriceLevel, locks: DeltaLive["locks"], base: DeltaInputs): DeltaInputs[] {
+  const free = deltaFreeRanges(level, locks);
+  const out: DeltaInputs[] = [];
+  for (let m = 0; m < 1 << free.length; m++) {
+    const c = { ...base };
+    if (locks.days != null) c.days = locks.days;
+    if (locks.atmPct != null) c.atmPct = locks.atmPct;
+    if (locks.slope != null) c.slope = locks.slope;
+    free.forEach(([key, range], i) => {
+      const v = (m >> i) & 1 ? range.max : range.min;
+      if (key === "days") c.days = v;
+      else if (key === "vol") c.atmPct = v;
+      else c.slope = v;
+    });
+    out.push(c);
+  }
+  return out;
+}
+
+/** Lowest and highest K/F the free levers can reach (the asked strike is monotone in each lever). */
+function deltaReach(
+  ask: DeltaTarget,
+  level: PriceLevel,
+  locks: DeltaLive["locks"],
+  base: DeltaInputs,
+  ratePct: number,
+  divPct: number,
+): { min: number; max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const c of deltaCorners(level, locks, base)) {
+    const v = deltaMoneyness(ask, c.days, c.atmPct, c.slope, ratePct, divPct);
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
+  return { min, max };
 }
 
 export function deltaLiveStart(caseId: number): DeltaInputs {
@@ -394,7 +578,18 @@ export function deltaLiveStart(caseId: number): DeltaInputs {
     const w = deltaMoneyness(live.ask, bumped.days, bumped.atmPct, bumped.slope, live.ratePct, live.divPct);
     if (w < live.low || w > live.high) return bumped;
   }
-  return start;
+  // Still inside (a pinned case): start from the free-lever corner farthest from the band.
+  let best = start;
+  let bestGap = 0;
+  for (const c of deltaCorners(live.level, live.locks, start)) {
+    const w = deltaMoneyness(live.ask, c.days, c.atmPct, c.slope, live.ratePct, live.divPct);
+    const gap = w < live.low ? live.low - w : w > live.high ? w - live.high : 0;
+    if (gap > bestGap) {
+      bestGap = gap;
+      best = c;
+    }
+  }
+  return best;
 }
 
 export type IvLive = {

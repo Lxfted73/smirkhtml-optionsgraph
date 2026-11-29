@@ -17,7 +17,7 @@ import {
   pickPriceScenario,
   tonesOf,
 } from "./price-case-scenarios.ts";
-import { TALES, TALE_ORDER, taleLabel, type Tale } from "./price-stories.ts";
+import { TALES, TALE_ORDER, fillTime, taleLabel, type Tale } from "./price-stories.ts";
 import { GENERIC_PRICE_NOUNS, caseLineNote, caseLineNouns, type PriceNouns } from "./scenario-nouns.ts";
 
 export type TaleChoice = "random" | Tale;
@@ -155,7 +155,7 @@ function constraintFor(line: string, tale: Tale, kinds: { earnings: boolean; fut
   return out.replace(/the dividend/g, "the yield");
 }
 
-function taleStory(tale: Tale, futures: boolean): string {
+function taleStory(tale: Tale, futures: boolean, days?: number): string {
   if (tale === "stock") {
     return futures
       ? "This case is a buyer who wants stock-index exposure later and is quoted on index futures. Find the at-the-money call fee for that right."
@@ -163,7 +163,7 @@ function taleStory(tale: Tale, futures: boolean): string {
   }
   const b = bits(tale);
   const quote = futures ? ` ${tale === "importer" ? "The euro" : b.Asset} is quoted here as a futures price.` : "";
-  return `${b.need}.${quote} Find the at-the-money call fee ${b.who} would pay for the right to buy ${b.asset} at expiry.`;
+  return `${fillTime(b.need, days)}.${quote} Find the at-the-money call fee ${b.who} would pay for the right to buy ${b.asset} at expiry.`;
 }
 
 function scenarioLineLive(caseId: number): string {
@@ -200,7 +200,7 @@ export function priceCaseText(caseId: number, choice: TaleChoice): PriceCaseText
   return {
     tale,
     line: null,
-    story: taleStory(tale, futures),
+    story: taleStory(tale, futures, live.input.days),
     constraintLine: constraintFor(live.constraint.line, tale, { earnings, futures }),
     nouns: taleNouns(tale, futures),
     note: null,
@@ -220,17 +220,57 @@ export function shortNoun(label: string): string {
 
 
 /** Task line for the case card, in the chosen story’s nouns. */
-export function priceTaskLine(level: 1 | 2 | 3 | 4 | 5, nouns: PriceNouns): string {
-  const spot = lower(shortNoun(nouns.labels.spot));
+type PriceLeverName = "spot" | "vol" | "days" | "rate" | "div";
+export const PRICE_LEVEL_HELD: Record<1 | 2 | 3 | 4 | 5, readonly PriceLeverName[]> = {
+  1: ["spot", "days", "rate", "div"],
+  2: ["days", "rate", "div"],
+  3: ["rate", "div"],
+  4: ["div"],
+  5: [],
+};
+
+function listWords(words: string[]): string {
+  if (words.length <= 1) return words.join("");
+  if (words.length === 2) return `${words[0]} and ${words[1]}`;
+  return `${words.slice(0, -1).join(", ")}, and ${words[words.length - 1]}`;
+}
+
+/**
+ * The task line names exactly which levers move and which are held, from the level's holds plus the
+ * live case's extra holds (earnings hold days and from L3 vol, rate shock holds rate, futures hold the
+ * yield). The strike is a readout on Price, not a lever, so a strike hold is not listed.
+ */
+export function priceTaskLine(
+  level: 1 | 2 | 3 | 4 | 5,
+  nouns: PriceNouns,
+  extraHolds: readonly string[] = [],
+): string {
   const divLabel = shortNoun(nouns.labels.div);
-  const div = /equal to the rate/.test(divLabel) ? "implied yield" : lower(divLabel);
-  const vol = lower(shortNoun(nouns.labels.vol));
-  if (level === 1) return `Only ${vol} moves. The other switches are held.`;
-  if (level === 2) return `${upper(spot)} is free. Days, rate, and ${div} stay held.`;
-  if (level === 3) return `${upper(spot)} and days are free. Rate and ${div} stay held.`;
-  if (level === 4)
-    return `${upper(div)} stays held. The other levers move. A rare but plausible setup: rate and vol sit about 2 standard deviations from normal.`;
-  return `No switch is held. All five levers move, each inside its level-5 range, because the book still has to be one a manager would look at. A rarer but plausible setup: rate, ${div}, and vol sit about 3 standard deviations from normal.`;
+  const word: Record<PriceLeverName, string> = {
+    spot: lower(shortNoun(nouns.labels.spot)),
+    vol: lower(shortNoun(nouns.labels.vol)),
+    days: "days",
+    rate: "rate",
+    div: /equal to the rate/.test(divLabel) ? "implied yield" : lower(divLabel),
+  };
+  const order: PriceLeverName[] = ["spot", "vol", "days", "rate", "div"];
+  const heldSet = new Set<string>([...PRICE_LEVEL_HELD[level], ...extraHolds]);
+  const free = order.filter((k) => !heldSet.has(k)).map((k) => word[k]);
+  const held = order.filter((k) => heldSet.has(k)).map((k) => word[k]);
+  const moves =
+    free.length === 1
+      ? `Only ${free[0]} moves.`
+      : free.length === order.length
+        ? "No lever is held. All five move."
+        : `${upper(listWords(free))} move.`;
+  const stays = held.length ? ` ${upper(listWords(held))} ${held.length === 1 ? "stays" : "stay"} held.` : "";
+  const rare =
+    level === 4
+      ? " A rare but plausible setup: rate and vol sit about 2 standard deviations from normal."
+      : level === 5
+        ? ` Each lever stays inside its level-5 range, because the book still has to be one a manager would look at. A rarer but plausible setup: rate, ${word.div}, and vol sit about 3 standard deviations from normal.`
+        : "";
+  return `${moves}${stays}${rare}`;
 }
 
 /** First use of “fee” on Price: defined once, on the case card. */

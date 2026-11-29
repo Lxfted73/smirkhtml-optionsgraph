@@ -69,6 +69,9 @@ import { STRATEGY_SECTIONS } from "@/lib/strategies";
 import { BLACK76_DEF_ID, BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
+import { priceHardAdapter } from "@/lib/hard-mode/price-adapter";
+import { useHardMode } from "@/lib/hard-mode/use-hard-mode";
+import { HardModeToggle, HardPanel, HardStatusLine } from "@/components/hard-mode-panel";
 
 export const Route = createFileRoute("/price")({ component: PricePage });
 
@@ -79,7 +82,6 @@ const LEVELS: { id: PriceLevel; band: string }[] = [
   { id: 4, band: "40k" },
   { id: 5, band: "50k" },
 ];
-
 
 type HoldKey = "spot" | "days" | "rate" | "div";
 
@@ -343,6 +345,37 @@ function PricePage() {
     dirty: guess.dirty,
     inside,
   });
+  // Hard mode (template in src/lib/hard-mode, AGENTS.md “Hard mode template”): L4/L5 with a case on.
+  const hardAvailable = caseOn && level >= 4;
+  const [hardOn, setHardOn] = useState(false);
+  const hardLabels = useMemo(
+    () => Object.fromEntries(Object.entries(nouns.labels).map(([k, v]) => [k, shortNoun(v)])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [caseId, taleChoice, caseOn],
+  );
+  const hardAdapter = useMemo(
+    () => (hardAvailable && hardOn ? priceHardAdapter(caseId, hardLabels) : null),
+    [hardAvailable, hardOn, caseId, hardLabels],
+  );
+  const hard = useHardMode({
+    adapter: hardAdapter,
+    enabled: hardAvailable && hardOn,
+    paused: typed,
+    values: { spot, vol: atmPct, days, rate: ratePct, div: divPct },
+    apply: (s) => {
+      const keys = Object.keys(s);
+      if (keys.length === 1 && keys[0] === "days") return setDays(s.days!);
+      applyPriceLevers({
+        spot: s.spot ?? spot,
+        atmPct: s.vol ?? atmPct,
+        days: s.days ?? days,
+        ratePct: s.rate ?? ratePct,
+        divPct: s.div ?? divPct,
+      });
+    },
+  });
+  const hardActive = hardAvailable && hardOn && hard.plan != null && !typed;
+  const hardLock = (key: string) => hardActive && hard.lockedLever(key);
   const rowLabel =
     live.targetKind === "put"
       ? "Put"
@@ -423,12 +456,57 @@ function PricePage() {
         />
       </div>
       <ModeTabs mode={mode} onChange={setMode} />
+      {hardAvailable ? (
+        <HardModeToggle on={hardOn} onToggle={() => setHardOn((v) => !v)} typed={typed} />
+      ) : null}
+      <div className="mb-3" data-testid="price-story">
+        <label className="block">
+          <span className="mb-1 block text-sm text-muted">
+            Story: who would buy this call. It rewrites the case card, lever names and held list;
+            the numbers stay the same.
+          </span>
+          <span className="relative block">
+            <select
+              data-testid="price-story-select"
+              aria-label="Price story"
+              value={taleChoice}
+              onChange={(event) => setTaleChoice(event.target.value as TaleChoice)}
+              className="min-h-11 w-full appearance-none rounded-lg border border-line bg-raised px-3 pr-9 text-sm text-fg [color-scheme:dark]"
+            >
+              {TALE_CHOICES.map((id) => (
+                <option key={id} value={id}>
+                  {taleChoiceLabel(id)}
+                </option>
+              ))}
+            </select>
+            {/* appearance-none: WebKit on iOS paints its own light menu box otherwise, hiding the label. */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+            >
+              ▾
+            </span>
+          </span>
+        </label>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Choice on={!fullTale} onClick={() => setFullTale(false)} label="Short" />
+          <Choice on={fullTale} onClick={() => setFullTale(true)} label="Full" />
+        </div>
+        <TaleBlock
+          text={taleText(
+            tale,
+            fullTale,
+            caseOn ? { low: num(band.low), high: num(band.high) } : null,
+            caseOn ? live.input.days : days,
+          )}
+        />
+      </div>
       {caseOn ? (
         <CaseMark
           caseId={caseId}
           onNew={() => rerollPrice(level)}
           onEnter={setCaseNumber}
-          task={priceTaskLine(level, nouns)}
+          task={priceTaskLine(level, nouns, live.extraHoldKeys)}
           scenario={`${FEE_DEFINITION} ${caseText.story}`}
           constraint={
             live.targetKind === "breakeven"
@@ -455,7 +533,9 @@ function PricePage() {
             Forward {num(model.forward)} · K {num(model.probeStrike)} ({probePct.toFixed(0)}% of F)
             · call {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
           </p>
+          {hardActive ? <HardStatusLine hard={hard} adapter={hardAdapter} /> : null}
         </ChartDock>
+        {hardActive ? <HardPanel hard={hard} adapter={hardAdapter} /> : null}
         <p className="mt-1 text-xs text-muted md:text-sm">
           Gold curve is the call · White curve is the put.{" "}
           {moneynessCaption(model.probeStrike, model.forward)} <PriceMoneynessLink local />
@@ -525,37 +605,6 @@ function PricePage() {
             <PricePresetRow onApply={() => guess.reset()} />
           </PresetSlot>
         ) : null}
-        <div className="mt-4" data-testid="price-story">
-          <label className="block">
-            <span className="mb-1 block text-sm text-muted">
-              Story: who would buy this call. It rewrites the case card, lever names and held list; the numbers stay the same.
-            </span>
-            <select
-              data-testid="price-story-select"
-              aria-label="Price story"
-              value={taleChoice}
-              onChange={(event) => setTaleChoice(event.target.value as TaleChoice)}
-              className="min-h-11 w-full rounded-lg border border-line bg-raised px-3 text-sm text-fg"
-            >
-              {TALE_CHOICES.map((id) => (
-                <option key={id} value={id}>
-                  {taleChoiceLabel(id)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <Choice on={!fullTale} onClick={() => setFullTale(false)} label="Short" />
-            <Choice on={fullTale} onClick={() => setFullTale(true)} label="Full" />
-          </div>
-          <TaleBlock
-            text={taleText(
-              tale,
-              fullTale,
-              caseOn ? { low: num(band.low), high: num(band.high) } : null,
-            )}
-          />
-        </div>
         {typed ? (
           <TypePanel
             fields={typeFields}
@@ -605,7 +654,7 @@ function PricePage() {
               step={1}
               display={num(spot, 0)}
               onChange={setSpot}
-              disabled={held.spot}
+              disabled={held.spot || hardLock("spot")}
             />
             <SliderField
               label={nouns.labels.vol}
@@ -620,7 +669,7 @@ function PricePage() {
               step={0.5}
               display={pct(atmPct / 100)}
               onChange={setAtmPct}
-              disabled={volHeld}
+              disabled={volHeld || hardLock("vol")}
             />
             <SliderField
               label={nouns.labels.days}
@@ -635,7 +684,7 @@ function PricePage() {
               step={1}
               display={`${days}d`}
               onChange={setDays}
-              disabled={held.days}
+              disabled={held.days || hardLock("days")}
             />
             <SliderField
               label={nouns.labels.rate}
@@ -650,7 +699,7 @@ function PricePage() {
               step={0.1}
               display={pct(ratePct / 100)}
               onChange={setRatePct}
-              disabled={held.rate}
+              disabled={held.rate || hardLock("rate")}
             />
             <SliderField
               label={nouns.labels.div}
@@ -665,7 +714,7 @@ function PricePage() {
               step={0.1}
               display={pct(divPct / 100)}
               onChange={setDivPct}
-              disabled={held.div}
+              disabled={held.div || hardLock("div")}
             />
           </div>
         )}

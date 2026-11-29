@@ -23,12 +23,12 @@ describe("snapToGrid", () => {
 });
 
 describe("live case solvability", () => {
-  it("makes Forward 33186 winnable without changing the raw draw", () => {
-    const raw = forwardInputs(33186);
-    assert.equal(raw.ratePct, 4.8);
-    assert.equal(raw.divPct, 0.4);
-    assert.equal(raw.days, 73);
-    const live = forwardLiveCase(33186);
+  it("makes Forward 30008 winnable without changing the raw draw", () => {
+    const raw = forwardInputs(30008);
+    assert.equal(raw.ratePct, 4.3);
+    assert.equal(raw.divPct, 0);
+    assert.equal(raw.days, 51);
+    const live = forwardLiveCase(30008);
     assert.deepEqual(live.constraint.kinds, ["futures"]);
     assert.equal(live.target, 100);
     assert.equal(live.locks.ratePct, 2);
@@ -42,7 +42,7 @@ describe("live case solvability", () => {
       );
     assert.equal(F(2), 100);
     assert.ok(F(2) >= live.low && F(2) <= live.high);
-    const start = forwardLiveStart(33186);
+    const start = forwardLiveStart(30008);
     const startF = forwardPrice(
       start.spot,
       start.ratePct / 100,
@@ -50,9 +50,9 @@ describe("live case solvability", () => {
       start.days / 365,
     );
     assert.ok(startF < live.low || startF > live.high, `start F ${startF} inside the band`);
-    assert.equal(caseUnwinnable("forward", 33186, "slider"), null);
-    assert.equal(caseUnwinnable("forward", 33186, "type"), null);
-    assert.deepEqual(forwardInputs(33186), raw);
+    assert.equal(caseUnwinnable("forward", 30008, "slider"), null);
+    assert.equal(caseUnwinnable("forward", 30008, "type"), null);
+    assert.deepEqual(forwardInputs(30008), raw);
   });
 
   it("has a reachable slider state and a Type answer on every live case 10000–59999", () => {

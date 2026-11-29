@@ -325,8 +325,8 @@ export function deltaAsk(caseId: number): DeltaTarget {
     input.days = 7;
     held.days = true;
     if (level >= 3) {
-      input.atmPct = Math.max(input.atmPct, 40);
-      held.vol = true;
+      // Mirrors deltaLiveCase: vol starts priced for a jump (≥ 40%, capped at the travel) and stays free.
+      input.atmPct = Math.min(DELTA_CASE[level].vol?.max ?? 40, Math.max(input.atmPct, 40));
     }
   }
   const tol = DELTA_TOLERANCE[level];

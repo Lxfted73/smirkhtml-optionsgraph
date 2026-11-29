@@ -34,6 +34,14 @@ async function reveal(page, testId) {
 
 /** Touch-tap at the element's viewport box so Playwright's auto-scroll cannot fight the sticky dock. */
 async function tapVisible(page, locator) {
+  // Probe's chips sit in one horizontally scrollable row on phones (as on Delta): swipe the row, not the page.
+  await locator.evaluate((el) => {
+    const row = el.parentElement;
+    if (row && row.scrollWidth > row.clientWidth) {
+      row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - el.clientWidth) / 2;
+    }
+  });
+  await pad(100);
   const box = await locator.boundingBox();
   if (!box) throw new Error("tapVisible: element has no box");
   if (box.y + box.height * 0.5 < 0 || box.y > 874) {
@@ -104,10 +112,10 @@ try {
   if (toggleText !== "Snap off") failures.push(`toggle after tap was: ${toggleText}`);
 
   await reveal(page, "probe-probe-slider");
-  const typeValue = page.getByRole("button", { name: "Type Strike, percent of forward value" });
+  const typeValue = page.getByRole("button", { name: "Type Read at strike (doesn't change the curve) value" });
   await tapVisible(page, typeValue);
   await pad(150);
-  const valueBox = page.getByLabel("Strike, percent of forward value");
+  const valueBox = page.getByLabel("Read at strike (doesn't change the curve) value");
   await valueBox.fill("108");
   await valueBox.blur();
   await pad(250);
