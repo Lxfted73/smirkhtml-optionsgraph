@@ -20,6 +20,8 @@ import { SYMBOLS, type PageEquations } from "@/lib/equations";
 import { FORWARD_PRESETS } from "@/lib/forward-presets";
 import { PRICE_PRESETS } from "@/lib/price-presets";
 import { DELTA_PRESETS, deltaPresetLine } from "@/lib/delta-presets";
+import { PROBE_PRESETS } from "@/lib/probe-presets";
+import { jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
 import { PROBE_TRAVEL } from "@/lib/case-ranges";
 
 const PRESETS = [
@@ -120,6 +122,7 @@ const HELP_SECTIONS = [
   { id: "how-to-read", label: "How to read the graph" },
   { id: "definitions", label: "Definitions" },
   { id: "equations", label: "Equations" },
+  { id: "deeper-notes", label: "Deeper notes" },
 ] as const;
 
 function sectionEl(id: string): HTMLElement | null {
@@ -131,7 +134,7 @@ function presentHelpIds(): string[] {
 }
 
 function jumpTo(id: string) {
-  sectionEl(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  jumpToSection(id);
 }
 
 function StuckLink() {
@@ -174,6 +177,21 @@ function HelpJump() {
   }, [path]);
 
   useEffect(() => {
+    function goHash() {
+      const id = window.location.hash.replace(/^#/, "");
+      if (id && presentHelpIds().includes(id)) {
+        requestAnimationFrame(() => jumpToSection(id, "auto"));
+      }
+    }
+    const timer = window.setTimeout(goHash, 0);
+    window.addEventListener("hashchange", goHash);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", goHash);
+    };
+  }, [path, ids]);
+
+  useEffect(() => {
     const onRemember = (event: Event) => {
       const y = (event as CustomEvent<number>).detail;
       if (typeof y === "number") setReturnY(y);
@@ -187,7 +205,7 @@ function HelpJump() {
     if (!els.length) return;
     const io = new IntersectionObserver(
       (entries) => setInView(entries.some((entry) => entry.isIntersecting)),
-      { threshold: 0.15, rootMargin: "-12% 0px -12% 0px" },
+      { threshold: 0, rootMargin: "-4px 0px -35% 0px" },
     );
     for (const el of els) io.observe(el);
     return () => io.disconnect();
@@ -209,13 +227,13 @@ function HelpJump() {
     const y = returnY ?? 0;
     setReturnY(null);
     setMenu(false);
-    window.scrollTo({ top: y, behavior: "smooth" });
+    scrollPageTo(y);
   }
 
   return (
     <div
       data-testid="help-jump"
-      className="fixed z-20 flex flex-col items-end gap-2"
+      className="fixed z-30 flex flex-col items-end gap-2 [touch-action:manipulation]"
       style={{
         right: "max(0.75rem, env(safe-area-inset-right))",
         bottom: "max(1rem, env(safe-area-inset-bottom))",
@@ -279,7 +297,7 @@ export function PageShell({
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pt-4 pb-24">
-      <nav className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2">
+      <nav data-testid={APP_NAV_ID} className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2">
         {NAV.map((item) => {
           const active = path === item.to;
           return (
@@ -532,6 +550,7 @@ export function CaseMark({
   onEnter,
   task,
   note,
+  scenario,
   rows,
 }: {
   caseId: number;
@@ -540,6 +559,8 @@ export function CaseMark({
   onEnter?: (caseNumber: number) => void;
   task: string;
   note?: string;
+  /** One-line illustrative scenario. Price cases only. */
+  scenario?: string;
   rows: {
     label: string;
     yours: number;
@@ -598,6 +619,12 @@ export function CaseMark({
         </button>
       </div>
       {onEnter ? <CaseNumberEntry onEnter={onEnter} /> : null}
+      {scenario ? (
+        <p data-testid="case-scenario" className="mt-3 text-sm text-muted">
+          {scenario}
+          <span> · illustrative</span>
+        </p>
+      ) : null}
       {note ? (
         <p className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">Synthesized</p>
       ) : null}
@@ -699,6 +726,7 @@ export function Guide({
   purpose,
   steps,
   terms,
+  afterDefinitions,
   equations,
 }: {
   /** The page's equation(s) with a "where" list of every symbol, shown last. */
@@ -707,6 +735,8 @@ export function Guide({
   purpose: string[];
   steps: string[];
   terms: { term: string; def: string }[];
+  /** Optional note or link shown under Definitions, before Equations. */
+  afterDefinitions?: ReactNode;
 }) {
   return (
     <section className="mt-8 border-t border-line pt-5">
@@ -729,7 +759,8 @@ export function Guide({
         ))}
       </ol>
       </div>
-      <h3 id="definitions" className="mt-5 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))] text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
+      <div id="definitions" className="mt-5 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))]">
+      <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
       <dl className="mt-3 space-y-3">
         {terms.map((item) => (
           <div key={item.term}>
@@ -738,6 +769,8 @@ export function Guide({
           </div>
         ))}
       </dl>
+      </div>
+      {afterDefinitions}
       <EquationBlock equations={equations} />
     </section>
   );
@@ -1367,6 +1400,62 @@ export function PricePresetRow({ onApply }: { onApply?: () => void }) {
       </div>
       {active ? (
         <p data-testid="price-preset-desc" className="mt-2 text-sm text-muted">
+          {active.description}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function ProbePresetRow() {
+  const spot = useDeskStore((s) => s.spot);
+  const ratePct = useDeskStore((s) => s.ratePct);
+  const divPct = useDeskStore((s) => s.divPct);
+  const days = useDeskStore((s) => s.days);
+  const atmPct = useDeskStore((s) => s.atmPct);
+  const slope = useDeskStore((s) => s.slope);
+  const convexity = useDeskStore((s) => s.convexity);
+  const probePct = useDeskStore((s) => s.probePct);
+  const apply = useDeskStore((s) => s.applyProbePreset);
+  const active = PROBE_PRESETS.find(
+    (preset) =>
+      Math.abs(spot - preset.spot) < 1e-9 &&
+      Math.abs(ratePct - preset.ratePct) < 1e-9 &&
+      Math.abs(divPct - preset.divPct) < 1e-9 &&
+      Math.abs(days - preset.days) < 1e-9 &&
+      Math.abs(atmPct - preset.atmPct) < 1e-9 &&
+      Math.abs(slope - preset.slope) < 1e-9 &&
+      Math.abs(convexity - preset.convexity) < 1e-9 &&
+      Math.abs(probePct - preset.probePct) < 1e-9,
+  );
+  return (
+    <div className="mt-2" data-testid="probe-presets">
+      <p className="mb-2 text-sm text-muted">
+        Examples of a single-strike quote. Picking one turns the tighter strike range off and sets
+        the levers. Rates, vols, and yields are illustrative, for teaching only.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {PROBE_PRESETS.map((preset) => {
+          const on = active?.id === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              data-testid={`probe-preset-${preset.id}`}
+              aria-pressed={on}
+              onClick={() => apply(preset)}
+              className={
+                "min-h-11 rounded-full border px-3 text-sm " +
+                (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+              }
+            >
+              {preset.name}
+            </button>
+          );
+        })}
+      </div>
+      {active ? (
+        <p data-testid="probe-preset-desc" className="mt-2 text-sm text-muted">
           {active.description}
         </p>
       ) : null}
