@@ -418,6 +418,16 @@ export type IvInputs = {
   strikes: readonly number[];
 };
 
+
+/** One strike per case. L1–L2 are always ATM; L3–L5 pick from the level's pool with a forked seed. */
+function pickIvStrike(caseId: number, level: PriceLevel): number {
+  const pool = IV_STRIKES[level];
+  if (pool.length === 1) return pool[0];
+  const rand = rng(caseId * 1000 + 5 + 19);
+  const i = Math.min(pool.length - 1, Math.floor(rand() * pool.length));
+  return pool[i];
+}
+
 /** Hidden true smile used to print the market prices. Offset 5, so existing pages stay put. */
 export function ivInputs(caseId: number): IvInputs {
   const level = levelOfCase(caseId);
@@ -448,7 +458,7 @@ export function ivInputs(caseId: number): IvInputs {
     atmPct,
     slope,
     convexity,
-    strikes: IV_STRIKES[level],
+    strikes: [pickIvStrike(caseId, level)],
   };
 }
 
@@ -547,4 +557,13 @@ export function ivHeldFixed(
     );
   }
   return items;
+}
+
+/** The price window shown on the IV chart and in Type mode. Absent when the case is off. */
+export function ivPriceBand(
+  caseOn: boolean,
+  row: { low: number; high: number },
+): { low: number; high: number } | undefined {
+  if (!caseOn) return undefined;
+  return { low: row.low, high: row.high };
 }

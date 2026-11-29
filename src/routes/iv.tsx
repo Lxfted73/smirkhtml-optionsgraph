@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CaseMark,
@@ -6,7 +6,6 @@ import {
   ChartDock,
   Guide,
   IvPriceChart,
-  IvSmileChart,
   PageShell,
   SliderField,
   num,
@@ -16,11 +15,12 @@ import { IV_DAYS_OPEN, IV_HELD, ivRange, type PriceLevelId } from "@/lib/case-ra
 import { ivWhy } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { useCaseUrl } from "@/lib/use-case-url";
-import { ivCallPrice, ivCase, ivHeldFixed, ivInputs, ivMarketVol } from "@/lib/cases";
+import { ivCallPrice, ivCase, ivHeldFixed, ivInputs, ivMarketVol, ivPriceBand } from "@/lib/cases";
 import { ivStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
-import { forwardPrice, smileVol } from "@/lib/black76";
+import { forwardPrice } from "@/lib/black76";
+import { appHref } from "@/lib/app-href";
 import {
   ivGuessMessage,
   ivGuessMiss,
@@ -28,6 +28,7 @@ import {
   searchWithMode,
   type IvMode,
 } from "@/lib/iv-type";
+import { ivSolveSteps, type IvStepInputs } from "@/lib/iv-steps";
 
 export const Route = createFileRoute("/iv")({ component: ImpliedVolPage });
 
@@ -36,9 +37,9 @@ const LEVELS: PriceLevelId[] = [1, 2, 3, 4, 5];
 const TASK: Record<PriceLevelId, string> = {
   1: "One at-the-money call. Only vol moves. Days are held at 30. Match the model price to the market price.",
   2: "One at-the-money call. Only vol moves. Days are held at 30. The match window is tighter.",
-  3: "Three strikes, 90%, 100%, and 110% of the forward. Days vary by case. The hidden vols follow a smile. Match each market price. A mild, ordinary smile.",
-  4: "Five strikes. Days vary by case. A rare but plausible smile: ATM vol, slope, and convexity sit about 2 standard deviations from normal. Match each market price.",
-  5: "Five strikes over the widest vol range. Days vary by case. A rarer but plausible smile: ATM vol, slope, and convexity sit about 3 standard deviations from normal. Match each market price.",
+  3: "One call. The strike is one of 90%, 100%, or 110% of the forward. Days vary by case. The hidden vol follows a mild, ordinary smile. Match the market price.",
+  4: "One call. The strike is one of 90%, 95%, 100%, 105%, or 110% of the forward. Days vary by case. A rare but plausible hidden smile: ATM vol, slope, and convexity sit about 2 standard deviations from normal. Match the market price.",
+  5: "One call. The strike is one of 90%, 95%, 100%, 105%, or 110% of the forward, over the widest vol range. Days vary by case. A rarer but plausible hidden smile: ATM vol, slope, and convexity sit about 3 standard deviations from normal. Match the market price.",
 };
 
 type Guess = { vol: number; model: number; message: string; inside: boolean };
@@ -75,7 +76,6 @@ function ImpliedVolPage() {
   }, [mode]);
 
   const volRange = ivRange(level, "vol", caseOn);
-  const [active, setActive] = useState(quiz.rows[0]?.strikePct ?? 100);
   const [vols, setVols] = useState<Record<number, number>>({});
   const [readyId, setReadyId] = useState<number | null>(null);
   const [practiceDays, setPracticeDays] = useState(quiz.days);
@@ -106,7 +106,6 @@ function ImpliedVolPage() {
     const next: Record<number, number> = {};
     for (const r of nextQuiz.rows) next[r.strikePct] = start.atmPct;
     setVols(next);
-    setActive(nextQuiz.rows[0]?.strikePct ?? 100);
     setReadyId(caseId);
     setHistory({});
     setDrafts({});
@@ -114,7 +113,7 @@ function ImpliedVolPage() {
     setPracticeDays(nextQuiz.days);
   }, [caseOn, caseId, applyIvLevers]);
 
-  const row = quiz.rows.find((r) => r.strikePct === active) ?? quiz.rows[0];
+  const row = quiz.rows[0];
   const lastGuess = (strikePct: number) => {
     const list = history[strikePct];
     return list && list.length ? list[list.length - 1] : undefined;
@@ -129,14 +128,7 @@ function ImpliedVolPage() {
 
   function setVol(value: number) {
     setAtmPct(value);
-    setVols((current) => ({ ...current, [active]: value }));
-  }
-
-  function pickStrike(strikePct: number) {
-    setActive(strikePct);
-    const v = typed ? lastGuess(strikePct)?.vol : vols[strikePct];
-    if (v != null) setAtmPct(v);
-    setTypeError(null);
+    setVols((current) => ({ ...current, [row.strikePct]: value }));
   }
 
   function submitGuess(strikePct: number) {
@@ -154,9 +146,10 @@ function ImpliedVolPage() {
     const target = quiz.rows.find((r) => r.strikePct === strikePct) ?? row;
     const trueVol = ivMarketVol(hidden, strikePct);
     const inside = caseOn && model >= target.low && model <= target.high;
-    const message = caseOn
-      ? ivGuessMessage(ivGuessMiss(parsed, trueVol, model, target.market), inside)
-      : `Model ${num(model)} vs market ${num(target.market)}.`;
+    const message = ivGuessMessage(ivGuessMiss(parsed, trueVol, model, target.market), inside, {
+      level,
+      caseOn,
+    });
     setHistory((current) => ({
       ...current,
       [strikePct]: [...(current[strikePct] ?? []), { vol: parsed, model, message, inside }],
@@ -164,57 +157,40 @@ function ImpliedVolPage() {
     setAtmPct(parsed);
     setVols((current) => ({ ...current, [strikePct]: parsed }));
     setTypeError(null);
-    setActive(strikePct);
   }
 
-  const smilePoints = quiz.rows
-    .filter((r) => !typed || lastGuess(r.strikePct))
-    .map((r) => {
-      const guess = lastGuess(r.strikePct);
-      const price = typed && guess ? guess.model : modelOf(r.strikePct);
-      return {
-        strikePct: r.strikePct,
-        volPct: volOf(r.strikePct),
-        inside: price >= r.low && price <= r.high,
-      };
-    });
   const allInside = quiz.rows.every((r) => {
     if (typed) return lastGuess(r.strikePct)?.inside === true;
     const p = modelOf(r.strikePct);
     return p >= r.low && p <= r.high;
   });
-  const smileCurve = useMemo(() => {
-    if (!allInside || quiz.rows.length < 2) return undefined;
-    const out = [];
-    for (let pctPt = 80; pctPt <= 120; pctPt += 2) {
-      const k = Math.log(pctPt / 100);
-      out.push({
-        strikePct: pctPt,
-        volPct: smileVol(k, hidden.atmPct / 100, hidden.slope, hidden.convexity) * 100,
-      });
-    }
-    return out;
-  }, [allInside, quiz.rows.length, hidden.atmPct, hidden.slope, hidden.convexity]);
 
   const guessCount = Object.values(history).reduce((n, list) => n + list.length, 0);
-  const markerVol = typed ? lastGuess(active)?.vol : volOf(active);
-  const markRows = quiz.rows.map((r) => {
-    const guess = lastGuess(r.strikePct);
-    const pending = typed && !guess;
-    const yours = pending ? r.low - 1 : typed ? guess!.model : modelOf(r.strikePct);
-    return {
-      label: `${r.strikePct}% call`,
+  const markerVol = typed ? lastGuess(row.strikePct)?.vol : volOf(row.strikePct);
+  const pending = typed && !lastGuess(row.strikePct);
+  const yours = pending ? row.low - 1 : typed ? lastGuess(row.strikePct)!.model : modelOf(row.strikePct);
+  const markRows = [
+    {
+      label: `${row.strikePct}% call`,
       yours,
-      low: r.low,
-      high: r.high,
-      format: (v: number) => (pending ? "—" : num(v)),
-    };
-  });
-
+      low: row.low,
+      high: row.high,
+      format: (v: number) => num(v),
+      yoursLabel: pending ? "—" : undefined,
+    },
+  ];
+  const band = ivPriceBand(caseOn, row);
   const heldRow = { strikePct: row.strikePct, strike: liveStrike(row.strikePct) };
+  const stepInputs: IvStepInputs = {
+    forward: liveForward,
+    strike: liveStrike(row.strikePct),
+    days,
+    ratePct: IV_HELD.ratePct,
+    market: row.market,
+  };
 
   return (
-    <PageShell kicker="The vol the price implies" title="Implied vol" formula="C(σ) = Cmkt">
+    <PageShell kicker="The vol the price implies" title="Implied vol" formula="C_model(σ) = C_mkt">
       <div className="mb-3">
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("iv", !caseOn)} />
       </div>
@@ -278,7 +254,7 @@ function ImpliedVolPage() {
         <ChartDock>
           <IvPriceChart
             market={row.market}
-            band={caseOn ? { low: row.low, high: row.high } : undefined}
+            band={band}
             volMin={volRange.min}
             volMax={volRange.max}
             strike={liveStrike(row.strikePct)}
@@ -290,112 +266,86 @@ function ImpliedVolPage() {
           />
           <p className="mt-1 text-sm text-muted">
             Market {num(row.market)}
-            {markerVol != null && !(typed && !lastGuess(active))
+            {markerVol != null && !pending
               ? ` · model ${num(modelOf(row.strikePct, markerVol))} · vol ${pct(markerVol / 100)}`
               : " · type or slide a vol to see the model price"}
             {` · K ${num(liveStrike(row.strikePct))}`}
           </p>
         </ChartDock>
-        {quiz.rows.length > 1 ? (
-          <div className="mt-3">
-            <p className="mb-2 text-sm text-muted">
-              Pick a strike and match that call. Solved IVs plot the smile.
-              {allInside ? " The gold curve is σ(k) = σATM + α·k + β·k²." : ""}
-            </p>
-            <div className="mb-2 flex flex-wrap gap-2">
-              {quiz.rows.map((r) => {
-                const on = r.strikePct === active;
-                const guess = lastGuess(r.strikePct);
-                const inside = typed
-                  ? guess?.inside === true
-                  : (() => {
-                      const p = modelOf(r.strikePct);
-                      return p >= r.low && p <= r.high;
-                    })();
-                return (
-                  <button
-                    key={r.strikePct}
-                    type="button"
-                    onClick={() => pickStrike(r.strikePct)}
-                    className={
-                      "min-h-11 rounded-full border px-3 text-sm " +
-                      (on
-                        ? "border-brass bg-brass text-bg"
-                        : inside
-                          ? "border-brass bg-raised text-fg"
-                          : "border-line bg-raised text-fg")
-                    }
-                  >
-                    {r.strikePct}%{inside ? " ✓" : ""}
-                  </button>
-                );
-              })}
-            </div>
-            <IvSmileChart points={smilePoints} curve={smileCurve} />
-          </div>
+        {caseOn && allInside ? (
+          <p className="mt-3 text-sm text-muted" data-testid="smile-handoff">
+            Each strike has its own IV —{" "}
+            <a className="text-brass underline" href={appHref("/smile", `case=${caseId}`)}>
+              see Smile
+            </a>
+            .
+          </p>
         ) : null}
         {typed ? (
           <div className="mt-3 space-y-3">
-            {(quiz.rows.length > 1 ? quiz.rows : [row]).map((r) => {
-              const guesses = history[r.strikePct] ?? [];
-              const latest = guesses[guesses.length - 1];
-              return (
-                <form
-                  key={r.strikePct}
-                  className="rounded-card border border-line bg-surface p-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    submitGuess(r.strikePct);
+            <form
+              className="rounded-card border border-line bg-surface p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitGuess(row.strikePct);
+              }}
+              aria-label={`Guess vol for the ${row.strikePct}% call`}
+            >
+              <p className="mb-2 text-sm text-fg">
+                {row.strikePct}% call · market {num(row.market)}
+              </p>
+              {band ? (
+                <p className="mb-2 text-sm text-muted" data-testid="iv-band">
+                  Band {num(band.low)} to {num(band.high)}
+                </p>
+              ) : null}
+              <div className="flex items-center gap-2">
+                <input
+                  value={drafts[row.strikePct] ?? ""}
+                  onChange={(event) => {
+                    setDrafts((current) => ({ ...current, [row.strikePct]: event.target.value }));
+                    setTypeError(null);
                   }}
-                  aria-label={`Guess vol for the ${r.strikePct}% call`}
+                  inputMode="decimal"
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  placeholder="Vol %"
+                  aria-label={`Vol percent for the ${row.strikePct}% call`}
+                  className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-base text-fg tabular-nums"
+                />
+                <button
+                  type="submit"
+                  className="min-h-11 rounded-full border border-line bg-raised px-4 text-sm text-fg"
                 >
-                  <p className="mb-2 text-sm text-fg">
-                    {r.strikePct}% call · market {num(r.market)}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      value={drafts[r.strikePct] ?? ""}
-                      onChange={(event) => {
-                        setDrafts((current) => ({ ...current, [r.strikePct]: event.target.value }));
-                        setTypeError(null);
-                      }}
-                      inputMode="decimal"
-                      enterKeyHint="done"
-                      autoComplete="off"
-                      placeholder="Vol %"
-                      aria-label={`Vol percent for the ${r.strikePct}% call`}
-                      className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-base text-fg tabular-nums"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-11 rounded-full border border-line bg-raised px-4 text-sm text-fg"
-                    >
-                      Submit
-                    </button>
-                  </div>
-                  {latest ? (
-                    <p className={"mt-2 text-sm " + (latest.inside ? "text-brass" : "text-fg")}>
-                      {latest.message}
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-sm text-muted">Commit a vol, then see how far off you were.</p>
-                  )}
-                  {guesses.length ? (
-                    <ol className="mt-2 space-y-1 text-xs text-muted">
-                      {guesses.map((g, i) => (
-                        <li key={`${g.vol}-${i}`} className="tabular-nums">
-                          {g.vol}% · {g.message}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : null}
-                </form>
-              );
-            })}
+                  Submit
+                </button>
+              </div>
+              {lastGuess(row.strikePct) ? (
+                <p
+                  className={
+                    "mt-2 text-sm " + (lastGuess(row.strikePct)!.inside ? "text-brass" : "text-fg")
+                  }
+                >
+                  {lastGuess(row.strikePct)!.message}
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-muted">Commit a vol, then see how far off you were.</p>
+              )}
+              {(history[row.strikePct] ?? []).length ? (
+                <ol className="mt-2 space-y-1 text-xs text-muted">
+                  {(history[row.strikePct] ?? []).map((g, i) => (
+                    <li key={`${g.vol}-${i}`} className="tabular-nums">
+                      {g.vol}% · {g.message}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+            </form>
             <p className="text-sm text-muted" data-testid="guess-count">
               {guessCount === 1 ? "1 guess" : `${guessCount} guesses`}
             </p>
             {typeError ? <p className="text-sm text-fg">{typeError}</p> : null}
+            <IvSolveStepsPanel inputs={stepInputs} />
           </div>
         ) : (
           <SliderField
@@ -426,36 +376,64 @@ function ImpliedVolPage() {
       </div>
       <Guide
         purpose={[
-          "This page finds implied volatility: the vol that makes Black-76 reproduce a market call price. The market price is printed from a hidden true vol (you do not see that number). In Slide mode you move the vol lever until the model price meets the market price. In Type mode you commit a vol first, then see how far off you were.",
-          "It matters because traders quote options in vol, not in dollars. One number like 25% can be compared across strikes, expiries, and stocks. When several strikes are quoted, the implied vols you find are points on the smile, the same curve the Smile page writes as σ(k) = σATM + α·k + β·k².",
+          "This page asks: given one option’s market price, what vol makes the model price match it? The Smile page is the next step: how that vol changes across strikes.",
+          "Market is the option price you are shown — what someone would pay for it now. In this app that price is synthetic, printed from a hidden vol you are not told. Model is the Black-76 formula: it takes the forward, the strike, days, the rate, and a vol you choose, and works out what the call should cost. Everything in the model is known except vol. The vol that makes the model equal the market is the implied vol.",
+          "On the graph, the dashed flat line is the market price, and the rising curve is the model price at each vol. The point where they cross is the answer. In Slide mode you move the vol lever until they meet. In Type mode you commit a vol first, then see how far off you were.",
         ]}
         steps={[
-          "The horizontal axis is vol, in percent. The vertical axis is the call price, in dollars. The gold curve is the model price C(σ) at every vol.",
-          "The dashed line is the market price. The vertical gold line is your vol. Where the curve meets the dashed line is the implied vol. In Type mode that line appears only after you submit a guess.",
-          "The shaded strip is the case band. Move or type vol until the model price sits in the strip.",
-          "The same market price implies a lower vol when there are more days to expiry, because the option's value grows with σ√T. Days are held at 30 on L1 and L2, and vary by case from L3 up. With the case off you can move days yourself to see that trade-off.",
-          "At harder levels you get several strikes. Pick one, match its price, then the next. Your IVs plot as points against strike. When every strike is inside, the gold smile σ(k) appears so you can see what you traced.",
+          "The horizontal axis is vol, in percent. The vertical axis is the call price, in dollars. The gold curve is the model price C_model(σ) at every vol.",
+          "The dashed line is the market price C_mkt. The vertical gold line is your vol. Where the curve meets the dashed line is the implied vol. In Type mode that line appears only after you submit a guess.",
+          "The shaded strip is the case band, shown in both Slide and Type mode whenever a case is on, at every level. Move or type vol until the model price sits in the strip.",
+          "The same market price implies a lower vol when there are more days to expiry, because the option’s value grows with σ√T. Days are held at 30 on L1 and L2, and vary by case from L3 up. With the case off you can move days yourself to see that trade-off.",
+          "Each strike has its own IV. After you are inside, a link hands off to the Smile page, which is about the curve across strikes.",
         ]}
         terms={[
           {
             term: "Implied vol",
-            def: "The σ that makes C(σ) equal the market price. It is the price, written in vol units. Nobody observes it directly.",
+            def: "The σ that makes C_model(σ) equal the market price C_mkt. It is the price, written in vol units. Nobody observes it directly, and there is no closed form; it is solved numerically.",
           },
           {
-            term: "Market price",
-            def: "The call price the case printed from a hidden true vol. You match it; you are not told the vol that made it.",
+            term: "Market",
+            def: "The option price you are shown: what someone would pay for it now. In this app it is a synthetic price printed from a hidden true vol.",
+          },
+          {
+            term: "Model",
+            def: "The Black-76 call C_model, computed from F, K, T, r and the vol you choose. Change vol until the model price equals the market price.",
           },
           {
             term: "Time to expiry T",
-            def: "Days until the option expires, as a fraction of a year (days ÷ 365). The same price needs less vol when T is larger, because a move of σ over a year shrinks to about σ√T over the option's life.",
-          },
-          {
-            term: "Smile points",
-            def: "At several strikes, each implied vol is one point. Together they form the smile σ(k) = σATM + α·k + β·k².",
+            def: "Days until the option expires, as a fraction of a year (days ÷ 365). The same price needs less vol when T is larger, because a move of σ over a year shrinks to about σ√T over the option’s life.",
           },
         ]}
         equations={PAGE_EQUATIONS.iv}
       />
     </PageShell>
+  );
+}
+
+function IvSolveStepsPanel({ inputs }: { inputs: IvStepInputs }) {
+  const [open, setOpen] = useState(false);
+  const steps = ivSolveSteps(inputs);
+  return (
+    <div data-testid="iv-steps">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="min-h-11 rounded-full border border-line bg-raised px-4 text-sm text-fg"
+      >
+        {open ? "Hide steps" : "Show steps"}
+      </button>
+      {open ? (
+        <ol className="mt-3 list-none space-y-3 rounded-card border border-line bg-surface p-3">
+          {steps.map((step) => (
+            <li key={step.title}>
+              <p className="text-sm text-fg">{step.title}</p>
+              <p className="mt-1 text-sm text-muted">{step.body}</p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
   );
 }

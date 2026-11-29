@@ -27,11 +27,12 @@ const PRESETS = [
 ] as const;
 
 const NAV = [
+  { to: "/intro", label: "Intro" },
   { to: "/", label: "Forward" },
   { to: "/price", label: "Price" },
   { to: "/delta", label: "Delta" },
-  { to: "/smile", label: "Smile" },
   { to: "/iv", label: "IV" },
+  { to: "/smile", label: "Smile" },
   { to: "/probe", label: "Probe" },
 ] as const;
 
@@ -126,7 +127,7 @@ export function PageShell({
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pt-4 pb-8">
-      <nav className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-6 gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2">
+      <nav className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2">
         {NAV.map((item) => {
           const active = path === item.to;
           return (
@@ -134,7 +135,7 @@ export function PageShell({
               key={item.to}
               to={item.to}
               className={
-                "flex min-h-11 items-center justify-center rounded-full px-1 text-xs whitespace-nowrap sm:text-sm " +
+                "flex min-h-11 min-w-[3.25rem] flex-1 items-center justify-center rounded-full px-1 text-[11px] whitespace-nowrap sm:text-sm " +
                 (active ? "bg-brass text-bg" : "text-muted")
               }
             >
@@ -391,6 +392,8 @@ export function CaseMark({
     low: number;
     high: number;
     format: (value: number) => string;
+    /** When set, shown instead of format(yours). The band still uses format. */
+    yoursLabel?: string;
   }[];
 }) {
   const inside = rows.every((row) => row.yours >= row.low && row.yours <= row.high);
@@ -466,7 +469,7 @@ export function CaseMark({
                     (pulse ? " inside-enter" : "")
                   }
                 >
-                  {row.format(row.yours)}
+                  {row.yoursLabel ?? row.format(row.yours)}
                 </span>
               </div>
               <p className="text-xs text-muted">
@@ -525,7 +528,7 @@ function BandTrack({
       <div
         className={
           "absolute inset-y-0 rounded-full transition-colors duration-200 " +
-          (inside ? "bg-brass" : "bg-raised") +
+          (inside ? "bg-brass" : "bg-brass/45") +
           (pulse ? " inside-enter" : "")
         }
         style={{ left: `${bandLeft}%`, width: `${bandWidth}%` }}
@@ -603,7 +606,7 @@ function EquationBlock({ equations }: { equations: PageEquations }) {
         {equations.where.map((id) => {
           const def = SYMBOLS[id];
           return (
-            <div key={id} className="grid grid-cols-[3.5rem_1fr] gap-x-3">
+            <div key={id} className="grid grid-cols-[5rem_1fr] gap-x-3">
               <dt className="font-serif text-base text-brass">{def.symbol}</dt>
               <dd className="text-sm text-muted">
                 {def.meaning} <span className="text-fg">Units:</span> {def.units}
@@ -937,7 +940,7 @@ export function IvPriceChart({
           />
           <Tooltip content={<ChartTip labelPrefix="Vol " suffix="" digits={3} />} />
           {low != null && high != null ? (
-            <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.2} />
+            <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.32} ifOverflow="visible" />
           ) : null}
           <ReferenceLine y={market} stroke="var(--color-muted)" strokeDasharray="4 4" />
           {volPct != null ? <ReferenceLine x={volPct} stroke="var(--color-brass)" /> : null}

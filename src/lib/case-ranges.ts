@@ -260,7 +260,7 @@ export const IV_DAYS: Record<PriceLevelId, Range | null> = {
 /** Practice (case off) travel for the days control on the IV page. */
 export const IV_DAYS_OPEN = r(7, 365);
 
-/** Strike as a percent of the forward, per level. */
+/** Allowed strikes (% of F). Each case uses exactly one, drawn from this pool. */
 export const IV_STRIKES: Record<PriceLevelId, readonly number[]> = {
   1: [100],
   2: [100],

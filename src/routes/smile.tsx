@@ -96,7 +96,7 @@ function SmilePage() {
   } as const;
 
   return (
-    <PageShell kicker="The shape" title="Implied vol" formula="σ(k) = σATM + α·k + β·k²">
+    <PageShell kicker="The shape" title="Smile" formula="σ(k) = σATM + α·k + β·k²">
       <div className="mb-3">
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("smile", !caseOn)} />
       </div>
@@ -197,7 +197,7 @@ function SmilePage() {
       </div>
       <Guide
         purpose={[
-          "This page computes implied volatility at every strike from three numbers: the level σATM, α (slope), and β (curvature), as σ(k) = σATM + α·k + β·k², with k = ln(K/F).",
+          "This page asks how implied vol changes across strikes: given the smile σ(k) = σATM + α·k + β·k², with k = ln(K/F), what vol does each strike have, and how do the level, α (slope), and β (curvature) change the curve? The IV page is the opposite step: one option’s price, one vol.",
           "It matters because Black-76 uses one volatility, but the market gives each strike its own. The shape of that curve is how options price the chance of a big move. For equities, puts below the forward cost more vol than calls above it, which is the skew. A flat line is the Black-76 assumption. A tilted one shows what the market is paying to be protected from.",
         ]}
         steps={[

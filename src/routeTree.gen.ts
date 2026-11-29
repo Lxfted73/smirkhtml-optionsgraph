@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DeltaRouteImport } from './routes/delta'
+import { Route as IntroRouteImport } from './routes/intro'
 import { Route as IvRouteImport } from './routes/iv'
 import { Route as PriceRouteImport } from './routes/price'
 import { Route as ProbeRouteImport } from './routes/probe'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const DeltaRoute = DeltaRouteImport.update({
   id: '/delta',
   path: '/delta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntroRoute = IntroRouteImport.update({
+  id: '/intro',
+  path: '/intro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IvRoute = IvRouteImport.update({
@@ -50,6 +56,7 @@ const SmileRoute = SmileRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/delta': typeof DeltaRoute
+  '/intro': typeof IntroRoute
   '/iv': typeof IvRoute
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/delta': typeof DeltaRoute
+  '/intro': typeof IntroRoute
   '/iv': typeof IvRoute
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/delta': typeof DeltaRoute
+  '/intro': typeof IntroRoute
   '/iv': typeof IvRoute
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
@@ -74,15 +83,24 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/delta' | '/iv' | '/price' | '/probe' | '/smile'
+  fullPaths: '/' | '/delta' | '/intro' | '/iv' | '/price' | '/probe' | '/smile'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/delta' | '/iv' | '/price' | '/probe' | '/smile'
-  id: '__root__' | '/' | '/delta' | '/iv' | '/price' | '/probe' | '/smile'
+  to: '/' | '/delta' | '/intro' | '/iv' | '/price' | '/probe' | '/smile'
+  id:
+    | '__root__'
+    | '/'
+    | '/delta'
+    | '/intro'
+    | '/iv'
+    | '/price'
+    | '/probe'
+    | '/smile'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DeltaRoute: typeof DeltaRoute
+  IntroRoute: typeof IntroRoute
   IvRoute: typeof IvRoute
   PriceRoute: typeof PriceRoute
   ProbeRoute: typeof ProbeRoute
@@ -103,6 +121,13 @@ declare module '@tanstack/react-router' {
       path: '/delta'
       fullPath: '/delta'
       preLoaderRoute: typeof DeltaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/intro': {
+      id: '/intro'
+      path: '/intro'
+      fullPath: '/intro'
+      preLoaderRoute: typeof IntroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/iv': {
@@ -139,6 +164,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DeltaRoute: DeltaRoute,
+  IntroRoute: IntroRoute,
   IvRoute: IvRoute,
   PriceRoute: PriceRoute,
   ProbeRoute: ProbeRoute,

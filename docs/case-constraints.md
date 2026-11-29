@@ -165,12 +165,12 @@ Normal, from `NORMAL` in `src/lib/case-ranges.ts`: vol 25% (sd 5 points), rate 4
 
 Which levers are tailed: Price rate, vol (L4) and rate, dividend, vol (L5). Forward rate and dividend. Delta vol and slope. Smile vol, slope and convexity.
 
-**Implied vol** (call price in dollars; only vol is a solve lever; spot 100, rate 4%, dividend 1.5% are held. Days are held at 30 on L1–L2 and drawn, seeded, from the Delta day ranges on L3–L5. Market prices are printed from a hidden true vol / smile. Seed offset 5; days use a forked seed so the smile draws stay put.)
+**Implied vol** (call price in dollars; one option per case; only vol is a solve lever; spot 100, rate 4%, dividend 1.5% are held. Days are held at 30 on L1–L2 and drawn, seeded, from the Delta day ranges on L3–L5. Each case quotes a single strike, always ATM on L1–L2 and one draw from the strike pool on L3–L5. Market prices are printed from a hidden true vol / smile. Seed offset 5; days and the strike use forked seeds so the smile draws stay put. Multi-strike curve work lives on the Smile page.)
 
-| Level | Days    | Vol % | Strikes (% of F)      | Band ± $ | Hidden smile                          |
-| ----- | ------- | ----- | --------------------- | -------- | ------------------------------------- |
-| 1     | held 30 | 15–40 | 100                   | 0.15     | Flat (ATM only)                       |
-| 2     | held 30 | 15–40 | 100                   | 0.10     | Flat (ATM only)                       |
-| 3     | 14–120  | 15–40 | 90, 100, 110          | 0.06     | Mild slope and convexity              |
-| 4     | 10–160  | 12–45 | 90, 95, 100, 105, 110 | 0.04     | 2σ tails on ATM vol, slope, convexity |
-| 5     | 7–180   | 10–50 | 90, 95, 100, 105, 110 | 0.025    | 3σ tails on ATM vol, slope, convexity |
+| Level | Days    | Vol % | Strike (% of F)             | Band ± $ | Hidden smile                          |
+| ----- | ------- | ----- | --------------------------- | -------- | ------------------------------------- |
+| 1     | held 30 | 15–40 | 100                         | 0.15     | Flat (ATM only)                       |
+| 2     | held 30 | 15–40 | 100                         | 0.10     | Flat (ATM only)                       |
+| 3     | 14–120  | 15–40 | one of 90, 100, 110         | 0.06     | Mild slope and convexity              |
+| 4     | 10–160  | 12–45 | one of 90, 95, 100, 105, 110 | 0.04     | 2σ tails on ATM vol, slope, convexity |
+| 5     | 7–180   | 10–50 | one of 90, 95, 100, 105, 110 | 0.025    | 3σ tails on ATM vol, slope, convexity |

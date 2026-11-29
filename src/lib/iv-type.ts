@@ -36,15 +36,38 @@ export function ivGuessMiss(
   };
 }
 
+export type IvGuessTone = {
+  /** Case on at L1 or L2: coarse direction + bucket, no numbers. Otherwise exact. */
+  level?: number;
+  caseOn?: boolean;
+};
+
+function missDirection(miss: IvGuessMiss): "low" | "high" {
+  return miss.volPts < 0 || (miss.volPts === 0 && miss.price < 0) ? "low" : "high";
+}
+
+/** L1/L2 only: no figures, just direction and how far. */
+export function ivCoarseMessage(miss: IvGuessMiss, inside: boolean): string {
+  if (inside) return "Inside.";
+  const dir = missDirection(miss) === "low" ? "Too low" : "Too high";
+  const vol = Math.abs(miss.volPts);
+  const bucket = vol > 5 ? "a lot" : vol >= 1 ? "a bit" : "very close";
+  return `${dir} — ${bucket}`;
+}
+
 /**
- * Signed miss in plain words. The dollar figure is the absolute price gap.
+ * Feedback after a Type-mode guess.
+ * L1 and L2 (case on) are coarse: direction and a bucket, no numbers.
+ * L3 and up, and free practice with the case off, stay an exact signed miss.
  * When the guess is already inside the band, the sentence starts with "Inside."
  */
-export function ivGuessMessage(miss: IvGuessMiss, inside: boolean): string {
+export function ivGuessMessage(miss: IvGuessMiss, inside: boolean, tone: IvGuessTone = {}): string {
+  const coarse = Boolean(tone.caseOn && tone.level != null && tone.level <= 2);
+  if (coarse) return ivCoarseMessage(miss, inside);
   const vol = Math.abs(miss.volPts);
   const dollars = Math.abs(miss.price);
   if (inside && vol < 0.05) return "Inside.";
-  const dir = miss.volPts < 0 || (miss.volPts === 0 && miss.price < 0) ? "low" : "high";
+  const dir = missDirection(miss);
   const body = `by ${vol.toFixed(1)} vol pts ($${dollars.toFixed(2)})`;
   if (inside) return `Inside. ${dir === "low" ? "Low" : "High"} ${body}`;
   return `Too ${dir} ${body}`;

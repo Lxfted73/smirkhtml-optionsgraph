@@ -85,6 +85,18 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
       "The observed market price of the call. Implied vol is the σ that makes the Black-76 call equal this price.",
     units: "Dollars per option.",
   },
+  "C_model": {
+    symbol: "C_model",
+    meaning:
+      "The model price: the Black-76 call computed from F, K, T, r and the vol you choose. Everything in the formula is known except σ.",
+    units: "Dollars per option.",
+  },
+  "C_mkt": {
+    symbol: "C_mkt",
+    meaning:
+      "The market price of the call: what someone would pay for it now. In this app it is a synthetic price printed from a hidden vol.",
+    units: "Dollars per option.",
+  },
   F: {
     symbol: "F",
     meaning:
@@ -214,18 +226,21 @@ export const PAGE_EQUATIONS = {
   },
   iv: {
     equations: [
-      { label: "Implied vol", formula: "C(σ) = Cmkt" },
-      F_EQ,
-      DF_EQ,
+      {
+        label: "Implied vol: the σ that solves this (no closed form; solved numerically)",
+        formula: "C_model(σ) = C_mkt",
+      },
+      {
+        label: "Black-76 call, the model",
+        formula: "C_model = exp(−rT)·[F·N(d1) − K·N(d2)]",
+      },
       D1_EQ,
       D2_EQ,
-      { label: "Call", formula: "C = DF·[F·N(d1) − K·N(d2)]" },
-      { label: "Smile, when several strikes are quoted", formula: "σ(k) = σATM + α·k + β·k²" },
-      { label: "Log-moneyness", formula: "k = ln(K/F)" },
+      F_EQ,
     ],
     where: [
-      "C",
-      "Cmkt",
+      "C_model",
+      "C_mkt",
       "σ",
       "F",
       "S",
@@ -233,14 +248,9 @@ export const PAGE_EQUATIONS = {
       "r",
       "q",
       "T",
-      "DF",
       "d1",
       "d2",
       "N",
-      "σATM",
-      "α",
-      "β",
-      "k",
       "exp",
       "ln",
     ],
@@ -304,7 +314,7 @@ export const PAGE_EQUATIONS = {
 export function symbolsIn(formula: string): string[] {
   const found = new Set<string>();
   for (const m of formula.matchAll(
-    /Cmkt|σATM|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
+    /C_model|C_mkt|Cmkt|σATM|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
   ))
     found.add(m[0]);
   return [...found];

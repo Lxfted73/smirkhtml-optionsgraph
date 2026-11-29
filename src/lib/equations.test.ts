@@ -50,8 +50,18 @@ describe("equation symbols", () => {
     assert.match(text, /P = DF·\[K·N\(−d2\) − F·N\(−d1\)\]/);
   });
 
+  it("the IV equation set is the defining identity and Black-76", () => {
+    const text = PAGE_EQUATIONS.iv.equations.map((e) => e.formula).join("\n");
+    assert.match(text, /C_model\(σ\) = C_mkt/);
+    assert.match(text, /C_model = exp\(−rT\)·\[F·N\(d1\) − K·N\(d2\)\]/);
+    assert.match(text, /d1 = \[ln\(F\/K\) \+ ½σ²T\] \/ \(σ√T\)/);
+    assert.match(text, /d2 = d1 − σ√T/);
+    assert.doesNotMatch(text, /σ\(k\)/);
+    assert.match(PAGE_EQUATIONS.iv.equations[0].label, /no closed form/i);
+  });
+
   it("every page's guide shows its equations", () => {
-    for (const file of ["index", "price", "delta", "smile", "probe"]) {
+    for (const file of ["index", "price", "delta", "smile", "iv", "probe"]) {
       const src = readFileSync(new URL(`../routes/${file}.tsx`, import.meta.url), "utf8");
       assert.match(src, /equations=\{PAGE_EQUATIONS\.\w+\}/, file);
     }
