@@ -171,6 +171,46 @@ function IntroPage() {
           switch to <strong>Type</strong> and enter a guess so you have to estimate first.
         </p>
       </Section>
+      <section
+        id="definitions"
+        className="mb-8 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))] border-t border-line pt-5"
+      >
+        <h2 className="font-serif text-2xl text-fg">Definitions</h2>
+        <p className="mt-3 text-base text-fg">
+          Short reminders of the words used on this page. Each other page also has this list, plus
+          the equations, at the bottom — tap Stuck? or the ? button to jump there.
+        </p>
+        <dl className="mt-4 space-y-3">
+          <div>
+            <dt className="text-sm text-fg">Call and put</dt>
+            <dd className="text-sm text-muted">A call is the right to buy at the strike. A put is the right to sell at the strike.</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg">Strike and expiry</dt>
+            <dd className="text-sm text-muted">The strike is the price written in the contract. Expiry is the last day the right is good.</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg">Forward</dt>
+            <dd className="text-sm text-muted">The price, agreed today, for delivery of the stock at expiry that leaves nobody a free profit. It is spot adjusted for the rate minus the dividend yield.</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg">Implied vol</dt>
+            <dd className="text-sm text-muted">The volatility that makes the pricing formula reproduce a market price. It is the price, written in vol units.</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg">Smile</dt>
+            <dd className="text-sm text-muted">The curve of implied vol against strike. Its level, slope, and curvature are three dials.</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg">Delta</dt>
+            <dd className="text-sm text-muted">How much the option’s price moves when the forward moves a little, and a rough probability of finishing in the money. Desks often name strikes by delta, such as a 25-delta put.</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg">Inside</dt>
+            <dd className="text-sm text-muted">Your value sits in the case’s match window. A short pulse and a check mark play when you first land there.</dd>
+          </div>
+        </dl>
+      </section>
     </PageShell>
   );
 }

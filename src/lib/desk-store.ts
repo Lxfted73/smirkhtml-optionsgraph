@@ -73,6 +73,20 @@ export type DeskState = {
     divPct: number;
     days: number;
   }) => void;
+  applyPricePreset: (value: {
+    spot: number;
+    ratePct: number;
+    divPct: number;
+    days: number;
+    atmPct: number;
+    probePct: number;
+  }) => void;
+  applyDeltaPreset: (value: {
+    days: number;
+    atmPct: number;
+    slope: number;
+    probePct: number;
+  }) => void;
 };
 
 export const useDeskStore = create<DeskState>((set) => ({
@@ -123,5 +137,23 @@ export const useDeskStore = create<DeskState>((set) => ({
       divPct,
       days,
       caseOn: { ...state.caseOn, forward: false },
+    })),
+  applyPricePreset: ({ spot, ratePct, divPct, days, atmPct, probePct }) =>
+    set((state) => ({
+      spot,
+      ratePct,
+      divPct,
+      days,
+      atmPct,
+      probePct,
+      caseOn: { ...state.caseOn, price: false },
+    })),
+  applyDeltaPreset: ({ days, atmPct, slope, probePct }) =>
+    set((state) => ({
+      days,
+      atmPct,
+      slope,
+      probePct,
+      caseOn: { ...state.caseOn, delta: false },
     })),
 }));

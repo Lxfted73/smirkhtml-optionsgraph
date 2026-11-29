@@ -30,6 +30,11 @@ import { forwardStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
+import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { forwardPrice } from "@/lib/black76";
+import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
+import { missToBand, typeOutputMessage } from "@/lib/type-mode";
+import { forwardTypeSteps } from "@/lib/page-type-steps";
 
 export const Route = createFileRoute("/")({ component: ForwardPage });
 
@@ -70,6 +75,11 @@ function ForwardPage() {
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
   useCaseUrl(caseId, setCaseNumber, caseOn);
   const [manual, setManual] = useState<ForwardLeverKey[]>([]);
+  const { mode, setMode, typed } = useTypeMode();
+  const guess = useTypedGuess();
+  useEffect(() => {
+    guess.reset();
+  }, [caseOn, caseId, guess.reset]);
 
   // Case on: a lever the case does not free is held. Case off: only what you hold yourself.
   const heldByCase = (key: ForwardLeverKey) => caseOn && !FORWARD_CASE[level][key];
@@ -102,6 +112,58 @@ function ForwardPage() {
   }
 
   const why = (key: ForwardLeverKey) => (caseOn ? forwardWhy(level, key) : undefined);
+
+  const typeFields = (
+    [
+      ["spot", "Spot", range("spot")],
+      ["days", "Days", range("days")],
+      ["rate", "Rate %", range("rate")],
+      ["div", "Dividend yield %", range("div")],
+    ] as const
+  )
+    .filter(([key]) => !isHeld(key))
+    .map(([key, label, travel]) => ({
+      key,
+      label,
+      min: travel.min,
+      max: travel.max,
+      suffix: key === "days" ? "d" : key === "spot" ? "" : "%",
+    }));
+
+  function submitForwardGuess() {
+    const next = { spot, ratePct, divPct, days };
+    for (const field of typeFields) {
+      const parsed = parseTypedNumber(guess.drafts[field.key] ?? "", field.min, field.max);
+      if (typeof parsed === "string") {
+        guess.setError(parsed);
+        return;
+      }
+      if (field.key === "rate") next.ratePct = parsed;
+      else if (field.key === "div") next.divPct = parsed;
+      else if (field.key === "spot") next.spot = parsed;
+      else if (field.key === "days") next.days = parsed;
+    }
+    applyForwardLevers(next);
+    const value = forwardPrice(next.spot, next.ratePct / 100, next.divPct / 100, next.days / 365);
+    if (!caseOn) {
+      guess.push({ message: `Forward ${num(value)}.`, summary: num(value), inside: false });
+      return;
+    }
+    const { miss, inside } = missToBand(value, band.low, band.high);
+    guess.push({
+      message: typeOutputMessage(miss, inside, { level, caseOn }, { unit: "dollars", digits: 2, aLot: 2, aBit: 0.5 }),
+      summary: num(value),
+      inside,
+    });
+  }
+
+  const typeSteps = forwardTypeSteps({
+    spot,
+    days: isHeld("days") ? days : undefined,
+    ratePct: isHeld("rate") ? ratePct : undefined,
+    divPct: isHeld("div") ? divPct : undefined,
+    free: typeFields.map((field) => field.label),
+  });
 
   return (
     <PageShell kicker="Where the center sits" title="Forward" formula="F = S · exp((r − q) · T)">
@@ -143,6 +205,7 @@ function ForwardPage() {
           />
         ))}
       </div>
+      <ModeTabs mode={mode} onChange={setMode} />
       {caseOn ? (
         <CaseMark
           caseId={caseId}
@@ -152,10 +215,11 @@ function ForwardPage() {
           rows={[
             {
               label: "Your forward",
-              yours: model.forward,
+              yours: typed && guess.pending ? band.low - 1 : model.forward,
               low: band.low,
               high: band.high,
               format: (v) => num(v),
+              yoursLabel: typed && guess.pending ? "—" : undefined,
             },
           ]}
         />
@@ -167,7 +231,26 @@ function ForwardPage() {
             Forward {num(model.forward)} · spot {num(spot, 0)} · carry {num(model.forward - spot)}
           </p>
         </ChartDock>
-        <ForwardPresetRow onApply={() => setManual([])} />
+        <ForwardPresetRow
+          onApply={() => {
+            setManual([]);
+            guess.reset();
+          }}
+        />
+        {typed ? (
+          <TypePanel
+            fields={typeFields}
+            drafts={guess.drafts}
+            onDraft={guess.onDraft}
+            onSubmit={submitForwardGuess}
+            error={guess.error}
+            latest={guess.latest}
+            history={guess.history}
+            band={caseOn ? { text: `Band ${num(band.low)} to ${num(band.high)}` } : undefined}
+            steps={typeSteps}
+          />
+        ) : (
+        <div>
         <SliderField
           label="Spot"
           definition="spot"
@@ -216,6 +299,8 @@ function ForwardPage() {
           onChange={setDays}
           disabled={isHeld("days")}
         />
+        </div>
+        )}
       </div>
       <Guide
         purpose={[

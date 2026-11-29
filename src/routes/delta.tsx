@@ -4,6 +4,7 @@ import {
   CaseMark,
   ChartDock,
   DeltaChart,
+  DeltaPresetRow,
   Guide,
   CaseSwitch,
   PageShell,
@@ -12,6 +13,11 @@ import {
   pct,
   useDeskModel,
 } from "@/components/desk-ui";
+import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { deltaStrikes, forwardPrice } from "@/lib/black76";
+import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
+import { missToBand, typeOutputMessage } from "@/lib/type-mode";
+import { deltaTypeSteps } from "@/lib/page-type-steps";
 import { DELTA_CASE, deltaRange, type DeltaLeverKey, type PriceLevelId } from "@/lib/case-ranges";
 import { deltaWhy } from "@/lib/case-reasons";
 import { useCaseUrl } from "@/lib/use-case-url";
@@ -42,6 +48,12 @@ function DeltaPage() {
   const setAtmPct = useDeskStore((s) => s.setAtmPct);
   const setSlope = useDeskStore((s) => s.setSlope);
   const applyDeltaLevers = useDeskStore((s) => s.applyDeltaLevers);
+  const spot = useDeskStore((s) => s.spot);
+  const ratePct = useDeskStore((s) => s.ratePct);
+  const divPct = useDeskStore((s) => s.divPct);
+  const convexity = useDeskStore((s) => s.convexity);
+  const { mode, setMode, typed } = useTypeMode();
+  const guess = useTypedGuess();
   const caseId = useDeskStore((s) => s.deltaCase);
   const reroll = useDeskStore((s) => s.rerollDelta);
   const setCaseNumber = useDeskStore((s) => s.setDeltaCase);
@@ -50,6 +62,9 @@ function DeltaPage() {
   const caseOn = useDeskStore((s) => s.caseOn.delta);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
   useCaseUrl(caseId, setCaseNumber, caseOn);
+  useEffect(() => {
+    guess.reset();
+  }, [caseOn, caseId, guess.reset]);
 
   // Case on: a lever the case does not free is held. Case off: open travel, nothing held.
   const heldByCase = (key: DeltaLeverKey) => caseOn && !DELTA_CASE[level][key];
@@ -72,6 +87,48 @@ function DeltaPage() {
   }, [caseOn, caseId, applyDeltaLevers]);
 
   const moneyness = model.marks.putStrike / model.forward;
+
+  const typeFields = [
+    !heldByCase("days") ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" } : null,
+    !heldByCase("vol") ? { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" } : null,
+    !heldByCase("slope") ? { key: "slope", label: "α (slope)", min: slopeRange.min, max: slopeRange.max } : null,
+  ].filter((field): field is NonNullable<typeof field> => Boolean(field));
+
+  function submitDeltaGuess() {
+    const next = { days, atmPct, slope };
+    for (const field of typeFields) {
+      const parsed = parseTypedNumber(guess.drafts[field.key] ?? "", field.min, field.max);
+      if (typeof parsed === "string") {
+        guess.setError(parsed);
+        return;
+      }
+      if (field.key === "vol") next.atmPct = parsed;
+      else if (field.key === "days") next.days = parsed;
+      else if (field.key === "slope") next.slope = parsed;
+    }
+    applyDeltaLevers(next);
+    const time = next.days / 365;
+    const forward = forwardPrice(spot, ratePct / 100, divPct / 100, time);
+    const marks = deltaStrikes(forward, time, next.atmPct / 100, next.slope, convexity, 0.25);
+    const ratio = marks.putStrike / forward;
+    if (!caseOn) {
+      guess.push({ message: `25Δ put at ${pct(ratio, 1)} of F.`, summary: pct(ratio, 1), inside: false });
+      return;
+    }
+    const { miss, inside } = missToBand(ratio, band.low, band.high);
+    guess.push({
+      message: typeOutputMessage(miss, inside, { level, caseOn }, { unit: "in K/F", digits: 3, aLot: 0.05, aBit: 0.015 }),
+      summary: pct(ratio, 1),
+      inside,
+    });
+  }
+
+  const steps = deltaTypeSteps({
+    days: heldByCase("days") ? days : undefined,
+    atmPct: heldByCase("vol") ? atmPct : undefined,
+    slope: heldByCase("slope") ? slope : undefined,
+    free: typeFields.map((field) => field.label),
+  });
 
   return (
     <PageShell
@@ -99,6 +156,7 @@ function DeltaPage() {
           ))}
         </div>
       ) : null}
+      <ModeTabs mode={mode} onChange={setMode} />
       {caseOn ? (
         <CaseMark
           caseId={caseId}
@@ -108,10 +166,11 @@ function DeltaPage() {
           rows={[
             {
               label: "25Δ put",
-              yours: moneyness,
+              yours: typed && guess.pending ? band.low - 0.01 : moneyness,
               low: band.low,
               high: band.high,
               format: (value) => pct(value, 1),
+              yoursLabel: typed && guess.pending ? "—" : undefined,
             },
           ]}
         />
@@ -123,6 +182,20 @@ function DeltaPage() {
             25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
           </p>
         </ChartDock>
+        <DeltaPresetRow />
+        {typed ? (
+          <TypePanel
+            fields={typeFields}
+            drafts={guess.drafts}
+            onDraft={guess.onDraft}
+            onSubmit={submitDeltaGuess}
+            error={guess.error}
+            latest={guess.latest}
+            history={guess.history}
+            band={caseOn ? { text: `Band ${pct(band.low, 1)} to ${pct(band.high, 1)}` } : undefined}
+            steps={steps}
+          />
+        ) : (
         <div className="mt-2">
           <SliderField
             label="Days"
@@ -163,6 +236,7 @@ function DeltaPage() {
             onChange={setSlope}
           />
         </div>
+        )}
       </div>
       <Guide
         purpose={[

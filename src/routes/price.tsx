@@ -8,15 +8,21 @@ import {
   HoldSwitch,
   PageShell,
   PriceChart,
+  PricePresetRow,
   SliderField,
   num,
   pct,
   useDeskModel,
 } from "@/components/desk-ui";
+import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { forwardPrice, quoteAt } from "@/lib/black76";
+import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
+import { missToBand, typeOutputMessage } from "@/lib/type-mode";
+import { priceTypeSteps } from "@/lib/page-type-steps";
 import { priceCase, priceLevel, type PriceLevel } from "@/lib/cases";
 import { priceStart } from "@/lib/case-starts";
 import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
-import { NORMAL, priceRange } from "@/lib/case-ranges";
+import { NORMAL, PROBE_TRAVEL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
@@ -62,7 +68,11 @@ function PricePage() {
   const setDivPct = useDeskStore((s) => s.setDivPct);
   const setDays = useDeskStore((s) => s.setDays);
   const setAtmPct = useDeskStore((s) => s.setAtmPct);
+  const probePct = useDeskStore((s) => s.probePct);
+  const setProbePct = useDeskStore((s) => s.setProbePct);
   const applyPriceLevers = useDeskStore((s) => s.applyPriceLevers);
+  const { mode, setMode, typed } = useTypeMode();
+  const guess = useTypedGuess();
   const caseId = useDeskStore((s) => s.priceCase);
   const rerollPrice = useDeskStore((s) => s.rerollPrice);
   const setCaseNumber = useDeskStore((s) => s.setPriceCase);
@@ -122,6 +132,9 @@ function PricePage() {
   }, [caseOn, caseId, quizLevel, applyPriceLevers]);
 
   useCaseUrl(caseId, setCaseNumber, caseOn);
+  useEffect(() => {
+    guess.reset();
+  }, [caseOn, caseId, guess.reset]);
 
   function pickLevel(id: PriceLevel) {
     if (!caseOn) {
@@ -143,6 +156,54 @@ function PricePage() {
       current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
     );
   }
+
+  const typeFields = [
+    !held.spot ? { key: "spot", label: "Spot", min: spotRange.min, max: spotRange.max } : null,
+    { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" },
+    !held.days ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" } : null,
+    !held.rate ? { key: "rate", label: "Rate %", min: rateRange.min, max: rateRange.max, suffix: "%" } : null,
+    !held.div ? { key: "div", label: "Dividend yield %", min: divRange.min, max: divRange.max, suffix: "%" } : null,
+  ].filter((field): field is NonNullable<typeof field> => Boolean(field));
+
+  function submitPriceGuess() {
+    const next = { spot, ratePct, divPct, days, atmPct };
+    for (const field of typeFields) {
+      const parsed = parseTypedNumber(guess.drafts[field.key] ?? "", field.min, field.max);
+      if (typeof parsed === "string") {
+        guess.setError(parsed);
+        return;
+      }
+      if (field.key === "vol") next.atmPct = parsed;
+      else if (field.key === "rate") next.ratePct = parsed;
+      else if (field.key === "div") next.divPct = parsed;
+      else if (field.key === "spot") next.spot = parsed;
+      else if (field.key === "days") next.days = parsed;
+    }
+    applyPriceLevers(next);
+    const time = next.days / 365;
+    const rate = next.ratePct / 100;
+    const dividend = next.divPct / 100;
+    const forward = forwardPrice(next.spot, rate, dividend, time);
+    const call = quoteAt(forward, forward, time, rate, dividend, next.atmPct / 100).call;
+    if (!caseOn) {
+      guess.push({ message: `Model call ${num(call)}.`, summary: `C ${num(call)}`, inside: false });
+      return;
+    }
+    const { miss, inside } = missToBand(call, band.low, band.high);
+    guess.push({
+      message: typeOutputMessage(miss, inside, { level, caseOn }, { unit: "dollars", digits: 2, aLot: 1, aBit: 0.25 }),
+      summary: `C ${num(call)}`,
+      inside,
+    });
+  }
+
+  const priceSteps = priceTypeSteps({
+    spot,
+    days: held.days ? days : undefined,
+    ratePct: held.rate ? ratePct : undefined,
+    divPct: held.div ? divPct : undefined,
+    free: typeFields.map((field) => field.label),
+  });
 
   return (
     <PageShell
@@ -171,6 +232,7 @@ function PricePage() {
           );
         })}
       </div>
+      <ModeTabs mode={mode} onChange={setMode} />
       <p className="mb-2 text-sm text-muted">
         Held levers stay where they are while you move the others. Tap one to hold or free it.
       </p>
@@ -238,10 +300,11 @@ function PricePage() {
           rows={[
             {
               label: "ATM call",
-              yours: model.atmCall,
+              yours: typed && guess.pending ? band.low - 1 : model.atmCall,
               low: band.low,
               high: band.high,
               format: (value) => num(value),
+              yoursLabel: typed && guess.pending ? "—" : undefined,
             },
           ]}
         />
@@ -250,11 +313,36 @@ function PricePage() {
         <ChartDock>
           <PriceChart />
           <p className="mt-1 text-sm text-muted">
-            Forward {num(model.forward)} · call at probe {num(model.probe.call, 2)} · put{" "}
-            {num(model.probe.put, 2)}
+            Forward {num(model.forward)} · K {num(model.probeStrike)} ({probePct.toFixed(0)}% of F) · call{" "}
+            {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
           </p>
         </ChartDock>
+        <PricePresetRow onApply={() => guess.reset()} />
+        {typed ? (
+          <TypePanel
+            fields={typeFields}
+            drafts={guess.drafts}
+            onDraft={guess.onDraft}
+            onSubmit={submitPriceGuess}
+            error={guess.error}
+            latest={guess.latest}
+            history={guess.history}
+            band={caseOn ? { text: `Band ${num(band.low)} to ${num(band.high)}` } : undefined}
+            steps={priceSteps}
+          />
+        ) : (
         <div className="mt-2">
+          <SliderField
+            label="Strike, percent of forward"
+            definition="strike"
+            hint="The gold line on the chart. This is a readout strike, not a case lever."
+            value={probePct}
+            min={PROBE_TRAVEL.strike.open.min}
+            max={PROBE_TRAVEL.strike.open.max}
+            step={1}
+            display={`${probePct.toFixed(0)}% F`}
+            onChange={setProbePct}
+          />
           <SliderField
             label="Spot"
             definition="spot"
@@ -320,6 +408,7 @@ function PricePage() {
             disabled={held.div}
           />
         </div>
+        )}
       </div>
       <Guide
         purpose={[

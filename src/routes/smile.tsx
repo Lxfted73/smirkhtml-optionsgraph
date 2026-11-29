@@ -26,6 +26,10 @@ import { smileCase, smileNow } from "@/lib/cases";
 import { smileStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
+import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
+import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
+import { missToBand, typeOutputMessage } from "@/lib/type-mode";
+import { smileTypeSteps } from "@/lib/page-type-steps";
 
 export const Route = createFileRoute("/smile")({ component: SmilePage });
 
@@ -59,6 +63,11 @@ function SmilePage() {
   const caseOn = useDeskStore((s) => s.caseOn.smile);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
   useCaseUrl(caseId, setCaseNumber, caseOn);
+  const { mode, setMode, typed } = useTypeMode();
+  const guess = useTypedGuess();
+  useEffect(() => {
+    guess.reset();
+  }, [caseOn, caseId, guess.reset]);
 
   // Case on: a lever the case does not free is held. Case off: open travel, nothing held.
   const heldByCase = (key: SmileLeverKey) => caseOn && !SMILE_CASE[level][key];
@@ -89,6 +98,58 @@ function SmilePage() {
     clampToRange(preset.slope, slopeRange) === preset.slope &&
     clampToRange(preset.convexity, convexityRange) === preset.convexity;
 
+  const typeFields = [
+    !heldByCase("vol") ? { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" } : null,
+    !heldByCase("slope") ? { key: "slope", label: "α (slope)", min: slopeRange.min, max: slopeRange.max } : null,
+    !heldByCase("convexity") ? { key: "convexity", label: "β (curvature)", min: convexityRange.min, max: convexityRange.max } : null,
+    !heldByCase("days") ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" } : null,
+  ].filter((field): field is NonNullable<typeof field> => Boolean(field));
+
+  function submitSmileGuess() {
+    const next = { atmPct, slope, convexity, days };
+    for (const field of typeFields) {
+      const parsed = parseTypedNumber(guess.drafts[field.key] ?? "", field.min, field.max);
+      if (typeof parsed === "string") {
+        guess.setError(parsed);
+        return;
+      }
+      if (field.key === "vol") next.atmPct = parsed;
+      else if (field.key === "slope") next.slope = parsed;
+      else if (field.key === "convexity") next.convexity = parsed;
+      else if (field.key === "days") next.days = parsed;
+    }
+    applySmileLevers(next);
+    const live = smileNow(next.atmPct, next.slope, next.convexity, next.days);
+    if (!caseOn) {
+      guess.push({
+        message: `ATM ${pct(live.atm)} · 90% skew ${pct(live.skew90)} · 25Δ gap ${pct(live.rr)}.`,
+        summary: pct(live.atm),
+        inside: false,
+      });
+      return;
+    }
+    const rows = target.rows.map((key) => {
+      const value = key === "atm" ? live.atm : key === "skew90" ? live.skew90 : live.rr;
+      const edge = missToBand(value, target[key].low, target[key].high);
+      return { key, value, ...edge };
+    });
+    const inside = rows.every((row) => row.inside);
+    const worst = rows.reduce((a, b) => (Math.abs(b.miss) > Math.abs(a.miss) ? b : a));
+    guess.push({
+      message: typeOutputMessage(worst.miss, inside, { level, caseOn }, { unit: "in vol", digits: 3, aLot: 0.05, aBit: 0.01 }),
+      summary: rows.map((row) => pct(row.value)).join(" · "),
+      inside,
+    });
+  }
+
+  const typeSteps = smileTypeSteps({
+    days: heldByCase("days") ? days : undefined,
+    atmPct: heldByCase("vol") ? atmPct : undefined,
+    slope: heldByCase("slope") ? slope : undefined,
+    convexity: heldByCase("convexity") ? convexity : undefined,
+    free: typeFields.map((field) => field.label),
+  });
+
   const rowDefs = {
     atm: { label: "ATM vol", yours: now.atm, band: target.atm },
     skew90: { label: "90% skew", yours: now.skew90, band: target.skew90 },
@@ -117,6 +178,7 @@ function SmilePage() {
           ))}
         </div>
       ) : null}
+      <ModeTabs mode={mode} onChange={setMode} />
       {caseOn ? (
         <CaseMark
           caseId={caseId}
@@ -125,10 +187,11 @@ function SmilePage() {
           task={TASK[level]}
           rows={target.rows.map((key) => ({
             label: rowDefs[key].label,
-            yours: rowDefs[key].yours,
+            yours: typed && guess.pending ? rowDefs[key].band.low - 0.01 : rowDefs[key].yours,
             low: rowDefs[key].band.low,
             high: rowDefs[key].band.high,
             format: pct,
+            yoursLabel: typed && guess.pending ? "—" : undefined,
           }))}
         />
       ) : null}
@@ -139,6 +202,27 @@ function SmilePage() {
             Live, at {days} days: 90% skew {pct(model.skew90)} · 25Δ gap {pct(model.riskReversal)}
           </p>
         </ChartDock>
+        {typed ? (
+          <TypePanel
+            fields={typeFields}
+            drafts={guess.drafts}
+            onDraft={guess.onDraft}
+            onSubmit={submitSmileGuess}
+            error={guess.error}
+            latest={guess.latest}
+            history={guess.history}
+            band={
+              caseOn
+                ? {
+                    text: target.rows
+                      .map((key) => `${rowDefs[key].label} ${pct(rowDefs[key].band.low)} to ${pct(rowDefs[key].band.high)}`)
+                      .join(" · "),
+                  }
+                : undefined
+            }
+            steps={typeSteps}
+          />
+        ) : (
         <div className="mt-2">
           <PresetRow fits={caseOn ? presetFits : undefined} blockedReason={SMILE_PRESETS_WHY} />
           {caseOn ? <p className="mt-1 text-sm text-muted">{SMILE_PRESETS_WHY}</p> : null}
@@ -194,6 +278,7 @@ function SmilePage() {
             onChange={setDays}
           />
         </div>
+        )}
       </div>
       <Guide
         purpose={[
