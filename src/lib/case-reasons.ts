@@ -9,6 +9,7 @@ import {
   SMILE_CASE,
   SMILE_HELD,
   SMILE_OPEN,
+  IV_CASE,
   type DeltaLeverKey,
   type SmileLeverKey,
   type ForwardLeverKey,
@@ -107,3 +108,8 @@ export const SMILE_PRESETS_WHY =
 export const PROBE_WHY = {
   strike: `You are reading around the forward, not a penny option. The strike stays between ${t(PROBE_TRAVEL.strike.case.min, PROBE_TRAVEL.strike.case.max)}% of the forward.`,
 };
+
+export function ivWhy(level: PriceLevelId): string {
+  const range = IV_CASE[level].vol!;
+  return `You are looking for the vol that makes the model price match the market price. Vol stays between ${range.min} and ${range.max}%.`;
+}

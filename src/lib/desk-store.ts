@@ -3,6 +3,7 @@ import {
   rollSmileCase,
   rollDeltaCase,
   rollForwardCase,
+  rollIvCase,
   rollPriceCase,
   type PriceLevel,
 } from "@/lib/cases";
@@ -42,6 +43,10 @@ export type DeskState = {
   setDeltaCase: (caseNumber: number) => void;
   rerollSmile: (level: PriceLevel) => void;
   setSmileCase: (caseNumber: number) => void;
+  ivCase: number;
+  rerollIv: (level: PriceLevel) => void;
+  setIvCase: (caseNumber: number) => void;
+  applyIvLevers: (value: { atmPct: number }) => void;
   applyForwardLevers: (value: {
     spot: number;
     ratePct: number;
@@ -88,12 +93,13 @@ export const useDeskStore = create<DeskState>((set) => ({
   setConvexity: (convexity) => set({ convexity }),
   setProbePct: (probePct) => set({ probePct }),
   setSmile: (slope, convexity) => set({ slope, convexity }),
-  caseOn: { price: true, forward: true, delta: true, smile: true, probe: true },
+  caseOn: { price: true, forward: true, delta: true, smile: true, probe: true, iv: true },
   setCaseOn: (page, on) => set((state) => ({ caseOn: { ...state.caseOn, [page]: on } })),
   forwardCase: 10842,
   priceCase: 10003,
   deltaCase: 10312,
   smileCase: 10188,
+  ivCase: 10420,
   rerollForward: (level) => set({ forwardCase: rollForwardCase(level) }),
   rerollPrice: (level) => set({ priceCase: rollPriceCase(level) }),
   rerollDelta: (level) => set({ deltaCase: rollDeltaCase(level) }),
@@ -102,6 +108,9 @@ export const useDeskStore = create<DeskState>((set) => ({
   setDeltaCase: (deltaCase) => set({ deltaCase }),
   rerollSmile: (level) => set({ smileCase: rollSmileCase(level) }),
   setSmileCase: (smileCase) => set({ smileCase }),
+  rerollIv: (level) => set({ ivCase: rollIvCase(level) }),
+  setIvCase: (ivCase) => set({ ivCase }),
+  applyIvLevers: ({ atmPct }) => set({ atmPct }),
   applyForwardLevers: ({ spot, ratePct, divPct, days }) => set({ spot, ratePct, divPct, days }),
   applyPriceLevers: ({ spot, ratePct, divPct, days, atmPct }) =>
     set({ spot, ratePct, divPct, days, atmPct }),

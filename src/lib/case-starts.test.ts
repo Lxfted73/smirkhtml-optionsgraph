@@ -23,8 +23,18 @@ import {
   smileCase,
   smileInputs,
   smileNow,
+  ivCallPrice,
+  ivCase,
+  ivInputs,
 } from "./cases.ts";
-import { START_OFFSET, deltaStart, forwardStart, priceStart, smileStart } from "./case-starts.ts";
+import {
+  START_OFFSET,
+  deltaStart,
+  forwardStart,
+  ivStart,
+  priceStart,
+  smileStart,
+} from "./case-starts.ts";
 
 const LEVELS: PriceLevelId[] = [1, 2, 3, 4, 5];
 
@@ -44,7 +54,7 @@ function inRange(
 describe("case starts stay outside the band", () => {
   it("start offsets are distinct from the target offsets 1–4", () => {
     const used = new Set(Object.values(START_OFFSET));
-    assert.equal(used.size, 4);
+    assert.equal(used.size, 5);
     for (const off of used) assert.ok(off >= 101);
   });
 
@@ -133,6 +143,23 @@ describe("case starts stay outside the band", () => {
         const inside = q.rows.every((key) => now[key] >= q[key].low && now[key] <= q[key].high);
         assert.equal(inside, false, `${id}: start already matches every asked row`);
         assert.deepEqual(smileInputs(id).level, level);
+      }
+    }
+  });
+
+  it("IV: start is never inside the band, over many case numbers, and targets use offset 5", () => {
+    for (const level of LEVELS) {
+      for (const id of sample(level)) {
+        const a = ivStart(id);
+        assert.deepEqual(a, ivStart(id));
+        const q = ivCase(id);
+        const inside = q.rows.every((row) => {
+          const price = ivCallPrice(100, 4, 1.5, 30, row.strikePct, a.atmPct);
+          return price >= row.low && price <= row.high;
+        });
+        assert.equal(inside, false, `${id}: start already matches every market price`);
+        const input = ivInputs(id);
+        assert.equal(input.level, level);
       }
     }
   });

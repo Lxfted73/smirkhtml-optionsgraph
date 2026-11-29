@@ -223,8 +223,67 @@ export function smileRange(level: PriceLevelId, lever: SmileLeverKey, caseOn: bo
   return SMILE_CASE[level][lever] ?? SMILE_OPEN[lever];
 }
 
+/**
+ * Implied vol. The user moves only vol. Spot, days, rate and dividend are held.
+ * Levels 1–2 quote one at-the-money call. Levels 3–5 quote several strikes whose
+ * hidden vols come from σ(k) = σATM + α·k + β·k². Levels 4 and 5 draw ATM vol,
+ * slope and convexity from the tails of NORMAL.
+ */
+export type IvLeverKey = "vol";
+
+export const IV_OPEN: Record<IvLeverKey, Range> = {
+  vol: r(5, 80),
+};
+
+export const IV_HELD = {
+  spot: 100,
+  days: 30,
+  ratePct: 4,
+  divPct: 1.5,
+  slope: 0,
+  convexity: 0,
+} as const;
+
+/** Strike as a percent of the forward, per level. */
+export const IV_STRIKES: Record<PriceLevelId, readonly number[]> = {
+  1: [100],
+  2: [100],
+  3: [90, 100, 110],
+  4: [90, 95, 100, 105, 110],
+  5: [90, 95, 100, 105, 110],
+};
+
+export const IV_CASE: Record<PriceLevelId, Partial<Record<IvLeverKey, Range>>> = {
+  1: { vol: r(15, 40) },
+  2: { vol: r(15, 40) },
+  3: { vol: r(15, 40) },
+  4: { vol: r(12, 45) },
+  5: { vol: r(10, 50) },
+};
+
+/** Mild smile ranges used to draw hidden slope and convexity at level 3 (not tails). */
+export const IV_SMILE_L3 = { slope: r(-0.85, -0.05), convexity: r(0, 1.6) } as const;
+
+/**
+ * Half-width of the band around each market call price, in dollars.
+ * Tightens as the level rises. The generated true vol sits on the 0.5 vol grid,
+ * so the exact price is always hittable.
+ */
+export const IV_TOLERANCE: Record<PriceLevelId, number> = {
+  1: 0.15,
+  2: 0.1,
+  3: 0.06,
+  4: 0.04,
+  5: 0.025,
+};
+
+export function ivRange(level: PriceLevelId, lever: IvLeverKey, caseOn: boolean): Range {
+  if (!caseOn) return IV_OPEN[lever];
+  return IV_CASE[level][lever] ?? IV_OPEN[lever];
+}
+
 export const PROBE_TRAVEL = {
   strike: { open: r(70, 130), case: r(80, 120) },
 } satisfies Record<string, Travel>;
 
-export type CasePage = "price" | "forward" | "delta" | "smile" | "probe";
+export type CasePage = "price" | "forward" | "delta" | "smile" | "probe" | "iv";

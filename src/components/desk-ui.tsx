@@ -31,6 +31,7 @@ const NAV = [
   { to: "/price", label: "Price" },
   { to: "/delta", label: "Delta" },
   { to: "/smile", label: "Smile" },
+  { to: "/iv", label: "IV" },
   { to: "/probe", label: "Probe" },
 ] as const;
 
@@ -125,7 +126,7 @@ export function PageShell({
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pt-4 pb-8">
-      <nav className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-5 gap-1 border-b border-line bg-bg px-2 py-2">
+      <nav className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-6 gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2">
         {NAV.map((item) => {
           const active = path === item.to;
           return (
@@ -869,6 +870,142 @@ export function DeltaChart() {
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
+  );
+}
+
+/** Model call price against vol, with the market price as a horizontal line. */
+export function IvPriceChart({
+  market,
+  band,
+  volMin,
+  volMax,
+  strike,
+  spot,
+  ratePct,
+  divPct,
+  days,
+  volPct,
+}: {
+  market: number;
+  band?: { low: number; high: number };
+  volMin: number;
+  volMax: number;
+  strike: number;
+  spot: number;
+  ratePct: number;
+  divPct: number;
+  days: number;
+  volPct: number;
+}) {
+  const points = useMemo(() => {
+    const time = days / 365;
+    const rate = ratePct / 100;
+    const dividend = divPct / 100;
+    const forward = forwardPrice(spot, rate, dividend, time);
+    const out = [];
+    for (let v = volMin; v <= volMax + 1e-9; v += 1) {
+      const price = quoteAt(forward, strike, time, rate, dividend, v / 100).call;
+      out.push({ vol: v, price: Number(price.toFixed(4)) });
+    }
+    return out;
+  }, [spot, ratePct, divPct, days, strike, volMin, volMax]);
+  const low = band?.low;
+  const high = band?.high;
+  return (
+    <ChartFrame>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={GRID.stroke} vertical={false} />
+          <XAxis
+            dataKey="vol"
+            type="number"
+            domain={[volMin, volMax]}
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            tickFormatter={(v: number) => `${v}`}
+          />
+          <YAxis
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            width={44}
+            domain={[
+              (min: number) => Math.floor(Math.min(min, low ?? min, market) * 10) / 10,
+              (max: number) => Math.ceil(Math.max(max, high ?? max, market) * 10) / 10,
+            ]}
+            tickFormatter={(v: number) => v.toFixed(2)}
+          />
+          <Tooltip content={<ChartTip labelPrefix="Vol " suffix="" digits={3} />} />
+          {low != null && high != null ? (
+            <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.2} />
+          ) : null}
+          <ReferenceLine y={market} stroke="var(--color-muted)" strokeDasharray="4 4" />
+          <ReferenceLine x={volPct} stroke="var(--color-brass)" />
+          <Line
+            type="monotone"
+            dataKey="price"
+            name="Model"
+            stroke="var(--color-brass)"
+            strokeWidth={2}
+            dot={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  );
+}
+
+/** Solved IVs at each quoted strike. The true smile appears once every strike is inside. */
+export function IvSmileChart({
+  points,
+  curve,
+}: {
+  points: { strikePct: number; volPct: number; inside: boolean }[];
+  curve?: { strikePct: number; volPct: number }[];
+}) {
+  const xs = points.map((p) => p.strikePct);
+  const minX = Math.min(80, ...xs) - 2;
+  const maxX = Math.max(120, ...xs) + 2;
+  return (
+    <div className="h-36 w-full md:h-44">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={GRID.stroke} vertical={false} />
+          <XAxis
+            dataKey="strikePct"
+            type="number"
+            domain={[minX, maxX]}
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            tickFormatter={(v: number) => `${v}%`}
+          />
+          <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} unit="%" domain={["auto", "auto"]} />
+          <Tooltip content={<ChartTip labelPrefix="K/F " suffix="%" digits={1} />} />
+          <ReferenceLine x={100} stroke="var(--color-muted)" strokeDasharray="4 4" />
+          {curve && curve.length ? (
+            <Line
+              type="monotone"
+              data={curve}
+              dataKey="volPct"
+              name="σ(k)"
+              stroke="var(--color-brass)"
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+          ) : null}
+          <Line
+            type="linear"
+            data={points}
+            dataKey="volPct"
+            name="Your IV"
+            stroke="var(--color-fg)"
+            strokeWidth={1.5}
+            dot={{ r: 4, fill: "var(--color-brass)", stroke: "var(--color-bg)", strokeWidth: 2 }}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 

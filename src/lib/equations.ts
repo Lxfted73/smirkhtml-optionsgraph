@@ -79,6 +79,12 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
     meaning: "The strike: the price at which the option can be exercised.",
     units: "Dollars per share. K/F is the strike as a percent of the forward, the Probe lever.",
   },
+  Cmkt: {
+    symbol: "Cmkt",
+    meaning:
+      "The observed market price of the call. Implied vol is the σ that makes the Black-76 call equal this price.",
+    units: "Dollars per option.",
+  },
   F: {
     symbol: "F",
     meaning:
@@ -206,6 +212,39 @@ export const PAGE_EQUATIONS = {
     ],
     where: ["σ", "σATM", "α", "β", "k", "K", "F", "T", "Δc", "Δp", "N", "d1", "ln"],
   },
+  iv: {
+    equations: [
+      { label: "Implied vol", formula: "C(σ) = Cmkt" },
+      F_EQ,
+      DF_EQ,
+      D1_EQ,
+      D2_EQ,
+      { label: "Call", formula: "C = DF·[F·N(d1) − K·N(d2)]" },
+      { label: "Smile, when several strikes are quoted", formula: "σ(k) = σATM + α·k + β·k²" },
+      { label: "Log-moneyness", formula: "k = ln(K/F)" },
+    ],
+    where: [
+      "C",
+      "Cmkt",
+      "σ",
+      "F",
+      "S",
+      "K",
+      "r",
+      "q",
+      "T",
+      "DF",
+      "d1",
+      "d2",
+      "N",
+      "σATM",
+      "α",
+      "β",
+      "k",
+      "exp",
+      "ln",
+    ],
+  },
   probe: {
     equations: [
       { label: "Put-call parity", formula: "C − P = DF·(F − K)" },
@@ -265,7 +304,7 @@ export const PAGE_EQUATIONS = {
 export function symbolsIn(formula: string): string[] {
   const found = new Set<string>();
   for (const m of formula.matchAll(
-    /σATM|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
+    /Cmkt|σATM|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
   ))
     found.add(m[0]);
   return [...found];

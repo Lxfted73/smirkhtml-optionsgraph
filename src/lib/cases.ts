@@ -16,6 +16,11 @@ import {
   SMILE_HELD,
   SMILE_ROWS,
   SMILE_TOLERANCE,
+  IV_CASE,
+  IV_HELD,
+  IV_SMILE_L3,
+  IV_STRIKES,
+  IV_TOLERANCE,
   type PriceLeverKey,
   type Range,
 } from "./case-ranges.ts";
@@ -394,4 +399,114 @@ export function smileNow(
   days: number,
 ): { atm: number; skew90: number; rr: number } {
   return smileReads(atmPct / 100, slope, convexity, days);
+}
+
+export function rollIvCase(level: PriceLevel): number {
+  return rollCaseNumber(level);
+}
+
+export type IvInputs = {
+  level: PriceLevel;
+  spot: number;
+  ratePct: number;
+  divPct: number;
+  days: number;
+  atmPct: number;
+  slope: number;
+  convexity: number;
+  strikes: readonly number[];
+};
+
+/** Hidden true smile used to print the market prices. Offset 5, so existing pages stay put. */
+export function ivInputs(caseId: number): IvInputs {
+  const level = levelOfCase(caseId);
+  const rand = rng(caseId * 1000 + 5);
+  const free = IV_CASE[level];
+  const sigma = TAIL_SIGMA[level];
+  const atmPct = free.vol ? gridPick(rand, free.vol, 0.5, NORMAL.vol, sigma) : 22;
+  let slope: number = IV_HELD.slope;
+  let convexity: number = IV_HELD.convexity;
+  if (level === 3) {
+    slope = gridPick(rand, IV_SMILE_L3.slope, 0.01);
+    convexity = gridPick(rand, IV_SMILE_L3.convexity, 0.05);
+  } else if (level >= 4) {
+    slope = gridPick(rand, { min: -1, max: 0.1 }, 0.01, NORMAL.slope, sigma);
+    convexity = gridPick(rand, { min: 0, max: 3 }, 0.05, NORMAL.convexity, sigma);
+  }
+  return {
+    level,
+    spot: IV_HELD.spot,
+    ratePct: IV_HELD.ratePct,
+    divPct: IV_HELD.divPct,
+    days: IV_HELD.days,
+    atmPct,
+    slope,
+    convexity,
+    strikes: IV_STRIKES[level],
+  };
+}
+
+export type IvRow = {
+  strikePct: number;
+  strike: number;
+  market: number;
+  low: number;
+  high: number;
+};
+
+export type IvQuiz = {
+  level: PriceLevel;
+  forward: number;
+  days: number;
+  rows: IvRow[];
+};
+
+export function ivCallPrice(
+  spot: number,
+  ratePct: number,
+  divPct: number,
+  days: number,
+  strikePct: number,
+  volPct: number,
+): number {
+  const time = days / 365;
+  const rate = ratePct / 100;
+  const dividend = divPct / 100;
+  const forward = forwardPrice(spot, rate, dividend, time);
+  const strike = forward * (strikePct / 100);
+  return quoteAt(forward, strike, time, rate, dividend, volPct / 100).call;
+}
+
+export function ivMarketVol(input: IvInputs, strikePct: number): number {
+  const time = input.days / 365;
+  const forward = forwardPrice(input.spot, input.ratePct / 100, input.divPct / 100, time);
+  const strike = forward * (strikePct / 100);
+  const k = Math.log(strike / forward);
+  return smileVol(k, input.atmPct / 100, input.slope, input.convexity) * 100;
+}
+
+export function ivCase(caseId: number): IvQuiz {
+  const input = ivInputs(caseId);
+  const time = input.days / 365;
+  const forward = forwardPrice(input.spot, input.ratePct / 100, input.divPct / 100, time);
+  const tol = IV_TOLERANCE[input.level];
+  const rows = input.strikes.map((strikePct) => {
+    const trueVol = ivMarketVol(input, strikePct);
+    const market = ivCallPrice(
+      input.spot,
+      input.ratePct,
+      input.divPct,
+      input.days,
+      strikePct,
+      trueVol,
+    );
+    return {
+      strikePct,
+      strike: forward * (strikePct / 100),
+      market,
+      low: market - tol,
+      high: market + tol,
+    };
+  });
+  return { level: input.level, forward, days: input.days, rows };
 }

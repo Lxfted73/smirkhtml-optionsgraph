@@ -40,10 +40,13 @@ describe("lever definitions", () => {
       for (const m of src.matchAll(/<SliderField\b[\s\S]*?(?:\/>)/g)) {
         sliders++;
         const id = /definition="(\w+)"/.exec(m[0])?.[1];
-        assert.ok(id && id in LEVER_DEFINITIONS, `${file}: slider without a known definition: ${m[0].slice(0, 60)}`);
+        assert.ok(
+          id && id in LEVER_DEFINITIONS,
+          `${file}: slider without a known definition: ${m[0].slice(0, 60)}`,
+        );
       }
     }
-    assert.equal(sliders, 5 + 4 + 3 + 4 + 1);
+    assert.equal(sliders, 5 + 4 + 3 + 4 + 1 + 1);
   });
 
   it("defines a lever as a changeable input value in the page's equation", () => {
@@ -58,7 +61,7 @@ describe("lever definitions", () => {
 
   it("every page's guide has a purpose section", () => {
     const dir = new URL("../routes/", import.meta.url);
-    for (const file of ["index", "price", "delta", "smile", "probe"]) {
+    for (const file of ["index", "price", "delta", "smile", "probe", "iv"]) {
       const src = readFileSync(new URL(`${file}.tsx`, dir), "utf8");
       assert.match(src, /<Guide\s+purpose=\{\[/, file);
     }

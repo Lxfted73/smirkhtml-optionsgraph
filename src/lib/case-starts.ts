@@ -10,6 +10,8 @@ import {
   FORWARD_CASE,
   FORWARD_HELD,
   FORWARD_STEPS,
+  IV_CASE,
+  IV_HELD,
   PRICE_CASE,
   PRICE_HELD,
   SMILE_CASE,
@@ -20,6 +22,8 @@ import {
   atmCall,
   deltaCase,
   forwardCase,
+  ivCallPrice,
+  ivCase,
   priceCase,
   smileCase,
   smileNow,
@@ -30,7 +34,7 @@ import {
 } from "./cases.ts";
 
 /** Offsets added to caseNumber×1000. Distinct from the target offsets 1–4. */
-export const START_OFFSET = { forward: 101, price: 102, delta: 103, smile: 104 } as const;
+export const START_OFFSET = { forward: 101, price: 102, delta: 103, smile: 104, iv: 105 } as const;
 
 const START_TRIES = 32;
 
@@ -208,5 +212,29 @@ export function smileStart(caseId: number): SmileInputs {
     convexity,
     days,
   }));
+  return pickOutside(draw, inside, corners);
+}
+
+export type IvStart = { atmPct: number };
+
+export function ivStart(caseId: number): IvStart {
+  const quiz = ivCase(caseId);
+  const level = quiz.level;
+  const volRange = IV_CASE[level].vol!;
+  const rand = rng(caseId * 1000 + START_OFFSET.iv);
+  const draw = (): IvStart => ({ atmPct: onGrid(rand, volRange, 0.5) });
+  const inside = (s: IvStart) =>
+    quiz.rows.every((row) => {
+      const price = ivCallPrice(
+        IV_HELD.spot,
+        IV_HELD.ratePct,
+        IV_HELD.divPct,
+        IV_HELD.days,
+        row.strikePct,
+        s.atmPct,
+      );
+      return price >= row.low && price <= row.high;
+    });
+  const corners = ends(volRange, 0.5).map((atmPct) => ({ atmPct }));
   return pickOutside(draw, inside, corners);
 }
