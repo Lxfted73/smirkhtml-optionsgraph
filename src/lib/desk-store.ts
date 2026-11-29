@@ -87,6 +87,16 @@ export type DeskState = {
     slope: number;
     probePct: number;
   }) => void;
+  applyProbePreset: (value: {
+    spot: number;
+    ratePct: number;
+    divPct: number;
+    days: number;
+    atmPct: number;
+    slope: number;
+    convexity: number;
+    probePct: number;
+  }) => void;
 };
 
 export const useDeskStore = create<DeskState>((set) => ({
@@ -155,5 +165,17 @@ export const useDeskStore = create<DeskState>((set) => ({
       slope,
       probePct,
       caseOn: { ...state.caseOn, delta: false },
+    })),
+  applyProbePreset: ({ spot, ratePct, divPct, days, atmPct, slope, convexity, probePct }) =>
+    set((state) => ({
+      spot,
+      ratePct,
+      divPct,
+      days,
+      atmPct,
+      slope,
+      convexity,
+      probePct,
+      caseOn: { ...state.caseOn, probe: false },
     })),
 }));

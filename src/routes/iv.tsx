@@ -18,6 +18,7 @@ import { useCaseUrl } from "@/lib/use-case-url";
 import { ivCallPrice, ivCase, ivHeldFixed, ivInputs, ivMarketVol, ivPriceBand } from "@/lib/cases";
 import { ivStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
+import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { forwardPrice } from "@/lib/black76";
 import { appHref } from "@/lib/app-href";
@@ -388,6 +389,7 @@ function ImpliedVolPage() {
           "Each strike has its own IV. After you are inside, a link hands off to the Smile page, which is about the curve across strikes.",
         ]}
         terms={[
+          BLACK76_TERM,
           {
             term: "Implied vol",
             def: "The σ that makes C_model(σ) equal the market price C_mkt. It is the price, written in vol units. Nobody observes it directly, and there is no closed form; it is solved numerically.",
@@ -405,6 +407,7 @@ function ImpliedVolPage() {
             def: "Days until the option expires, as a fraction of a year (days ÷ 365). The same price needs less vol when T is larger, because a move of σ over a year shrinks to about σ√T over the option’s life.",
           },
         ]}
+        afterDefinitions={<ProbeDeeperLink />}
         equations={PAGE_EQUATIONS.iv}
       />
     </PageShell>

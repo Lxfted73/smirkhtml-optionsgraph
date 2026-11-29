@@ -115,6 +115,8 @@ Named teaching examples, not case numbers. Picking one turns that page’s Case 
 - **Price** (`price-presets.ts`): Calm blue-chip, Earnings week, Deep ITM call, OTM lottery call, 180-day LEAP, High-rate 2023, High-dividend stock, Put-call parity
 - **Delta** (`delta-presets.ts`): the Price-like set where it still makes sense, plus a 25-delta put. The dollar line (stock up $1, option move, 100-contract hedge, rough ITM probability) is computed from `quoteAt`, not invented
 - **Smile** also has in-page shape chips in `desk-ui.tsx` (Flat, Equity smirk, Steep fear, FX smile): these set α and β, and are not the same as the named scenario rows above
+- **Price case scenarios** (`price-case-scenarios.ts`, offset **202**, distinct from the target offset 2 and the start offset 102): every Price case gets one short illustrative line, chosen from a pool of twenty, that fits its vol / days / rate / dividend buckets (high vol → event or earnings style; days ≥ 90 → a LEAP line). Same muted one-line style, no new colors. Shown in the case card as “· illustrative”
+- **Probe** has six teaching presets reused from Delta (calm blue-chip, earnings week, deep ITM call, OTM lottery, 180-day LEAP, 25-delta put). Probe has no case numbers, levels, or Type mode
 
 ## Type mode
 
@@ -147,7 +149,8 @@ The running app still regenerates every case from its number; it has no import p
 - Ranges only widen as the level rises; bands only tighten. A harder level does not re-hold a lever an easier one freed.
 - Every symbol in a page equation has a definition in `equations.ts` (“where”). α and β are slope and curvature; they are not \(\ln(K/F)\).
 - Each teaching page has “How to read the graph” (purpose, graph steps, definitions) and an Equations block at the **bottom**, not next to the chart. Intro has Definitions only.
-- Help: “Stuck? Definitions & equations ↓” under the title; a floating `?` (bottom-right, safe-area) opens a short menu — How to read the graph, Definitions, Equations — only for sections that exist on that page. After a jump, Back returns to the prior scroll position. The button hides while those sections are in view (`HelpJump` / `StuckLink` in `desk-ui.tsx`).
+- Help: “Stuck? Definitions & equations ↓” under the title; a floating `?` (bottom-right, safe-area) opens a short menu — How to read the graph, Definitions, Equations, and Deeper notes when that section exists. Jumps use `jumpToSection` in `src/lib/help-jump.ts`: they scroll the document so the target sits just under the sticky nav, which also unsticks the phone `ChartDock`. (WebKit `scrollIntoView` plus a nav-only `scroll-margin` was stopping short, leaving the heading mid-screen under the chart.) After a jump, Back returns to the prior scroll position. The button hides while those sections are in view (`HelpJump` / `StuckLink` in `desk-ui.tsx`). `npm run test:help-jump` taps each item in WebKit at 402×874.
+- Black-76: Price, Delta, IV, Smile, and Probe all include the one-line definition from `BLACK76_ONE_LINER`. The Black–Scholes contrast and a live d1 walk-through live only in Probe’s collapsible **Deeper notes**. Price, Delta, IV, and Smile link there with “Go deeper on Probe →”.
 - Phone layout targets an iPhone 17-sized viewport (402×874 in the Playwright smokes). `ChartDock` is sticky under the nav on small screens (`top: calc(3.75rem + env(safe-area-inset-top))`, height `38svh`) and static on `md+`.
 - Touch targets use `min-h-11`. Do not overflow horizontally at 402px.
 

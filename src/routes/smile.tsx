@@ -25,6 +25,7 @@ import { useCaseClamp } from "@/lib/use-case-clamp";
 import { smileCase, smileNow } from "@/lib/cases";
 import { smileStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
+import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
 import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
@@ -292,6 +293,7 @@ function SmilePage() {
           "Raise ATM vol and the whole curve lifts. Drag α (slope) more negative and the left wing lifts and the right wing sinks. Drag β (curvature) up and both wings lift off the middle.",
         ]}
         terms={[
+          BLACK76_TERM,
           {
             term: "ATM",
             def: "The strike at the forward. Its vol, σATM, is the level of the whole curve.",
@@ -311,6 +313,7 @@ function SmilePage() {
           },
           { term: "25Δ gap", def: "IV of the 25-delta put minus IV of the 25-delta call." },
         ]}
+        afterDefinitions={<ProbeDeeperLink />}
         equations={PAGE_EQUATIONS.smile}
       />
     </PageShell>

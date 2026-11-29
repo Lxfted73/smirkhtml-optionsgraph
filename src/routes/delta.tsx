@@ -25,6 +25,7 @@ import { useCaseClamp } from "@/lib/use-case-clamp";
 import { deltaCase } from "@/lib/cases";
 import { deltaStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
+import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 
 export const Route = createFileRoute("/delta")({ component: DeltaPage });
@@ -251,20 +252,25 @@ function DeltaPage() {
           "A more negative α (slope) does not rewrite the delta formula. It changes which strike has 25 delta, because that strike’s own vol changed.",
         ]}
         terms={[
+          BLACK76_TERM,
           {
             term: "Forward call delta",
-            def: "N(d1). The Black-76 weight on the forward, before dividend discount.",
+            def: "How much the call price changes for a $1 change in the forward, per share. This app uses N(d1), not the discounted e^{−rT}N(d1). A reading of 0.40 means the call gains about $0.40 if the forward rises $1, a rough 40% guide to finishing in the money, and a hedge of about 0.40 shares per option. Black-76 is written in F, so this is a forward delta; spot delta is this times exp(−qT).",
           },
-          { term: "Forward put delta", def: "−N(−d1). Same distance below zero." },
+          {
+            term: "Forward put delta",
+            def: "−N(−d1). How much the put price changes for a $1 change in the forward, per share.",
+          },
           {
             term: "Spot delta",
-            def: "Forward delta times exp(−qT). That is the change in price for a one-point move in the spot.",
+            def: "Forward delta times exp(−qT). That is the change in price for a $1 move in the spot.",
           },
           {
             term: "25Δ put",
             def: "The strike where put forward delta is −0.25. It sits below the forward.",
           },
         ]}
+        afterDefinitions={<ProbeDeeperLink />}
         equations={PAGE_EQUATIONS.delta}
       />
     </PageShell>
