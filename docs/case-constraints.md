@@ -118,11 +118,13 @@ Held values: Price spot 100, days 30, rate 4%, dividend 1.5%. Forward spot 100, 
 
 | Level | Spot | Days | Rate % | Div % | Vol % | Band |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | held | held | held | held | 15–40 | 10%, floor 0.35 |
-| 2 | 70–150 | held | held | held | 15–40 | 6%, floor 0.25 |
+| 1 | held | held | held | held | 15–40 | 6.5%, floor 0.26 |
+| 2 | 70–150 | held | held | held | 15–40 | 5.5%, floor 0.235 |
 | 3 | 70–150 | 10–120 | held | held | 15–40 | 5%, floor 0.22 |
 | 4 | 50–180 | 10–160 | 0–6 | held | 12–45 | 4.5%, floor 0.20 |
 | 5 | 40–200 | 10–180 | 0–8 | 0–4 | 10–50 | 4%, floor 0.20 |
+
+L1 and L2 Price bands were tightened (share from 10% to 6.5% and 6% to 5.5%; floor from 0.35 to 0.26 and 0.25 to 0.235). L2 can only tighten a little and still stay wider than L3 (5%, floor 0.22). When a case loads, free levers start at a seeded position that is outside the match band, so you do not begin already inside. The Forward page also has named teaching presets (Utility short, Growth tech, and others). Picking one turns Case off and loads those lever values. They are not case numbers.
 
 **Forward** (forward price, dollars; band tightens with the level)
 

@@ -14,6 +14,7 @@ import {
   useDeskModel,
 } from "@/components/desk-ui";
 import { priceCase, priceLevel, type PriceLevel } from "@/lib/cases";
+import { priceStart } from "@/lib/case-starts";
 import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
 import { NORMAL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
@@ -61,12 +62,12 @@ function PricePage() {
   const setDivPct = useDeskStore((s) => s.setDivPct);
   const setDays = useDeskStore((s) => s.setDays);
   const setAtmPct = useDeskStore((s) => s.setAtmPct);
+  const applyPriceLevers = useDeskStore((s) => s.applyPriceLevers);
   const caseId = useDeskStore((s) => s.priceCase);
   const rerollPrice = useDeskStore((s) => s.rerollPrice);
   const setCaseNumber = useDeskStore((s) => s.setPriceCase);
   const band = priceCase(caseId);
   const quizLevel = priceLevel(caseId);
-  const fixed = band.locks;
   const caseOn = useDeskStore((s) => s.caseOn.price);
   const setCaseOnFor = useDeskStore((s) => s.setCaseOn);
   const setCaseOn = (on: boolean) => setCaseOnFor("price", on);
@@ -117,23 +118,8 @@ function PricePage() {
       return;
     }
     setHolds(LEVEL_HOLDS[quizLevel]);
-    if (fixed.spot != null) setSpot(fixed.spot);
-    if (fixed.ratePct != null) setRatePct(fixed.ratePct);
-    if (fixed.divPct != null) setDivPct(fixed.divPct);
-    if (fixed.days != null) setDays(fixed.days);
-  }, [
-    caseOn,
-    caseId,
-    quizLevel,
-    fixed.spot,
-    fixed.ratePct,
-    fixed.divPct,
-    fixed.days,
-    setSpot,
-    setRatePct,
-    setDivPct,
-    setDays,
-  ]);
+    applyPriceLevers(priceStart(caseId));
+  }, [caseOn, caseId, quizLevel, applyPriceLevers]);
 
   useCaseUrl(caseId, setCaseNumber, caseOn);
 

@@ -5,6 +5,8 @@ import {
   forwardInputs,
   priceCase,
   priceInputs,
+  PRICE_TOLERANCE,
+  atmCall,
 } from "./cases.ts";
 import { forwardWhy } from "./case-reasons.ts";
 import { sigmaFrom } from "./cases.ts";
@@ -120,6 +122,36 @@ describe("price case ranges match the spec table", () => {
     const quiz = priceCase(30042);
     assert.equal(quiz.level, 3);
     assert.ok(quiz.low < quiz.target && quiz.target < quiz.high);
+  });
+
+  it("Price L1 and L2 bands tightened, and share and floor stay strictly wider than the next level through L3", () => {
+    assert.deepEqual(PRICE_TOLERANCE, {
+      1: { share: 0.065, floor: 0.26 },
+      2: { share: 0.055, floor: 0.235 },
+      3: { share: 0.05, floor: 0.22 },
+      4: { share: 0.045, floor: 0.2 },
+      5: { share: 0.04, floor: 0.2 },
+    });
+    for (const level of [1, 2, 3, 4] as const) {
+      const cur = PRICE_TOLERANCE[level];
+      const nxt = PRICE_TOLERANCE[(level + 1) as 2 | 3 | 4 | 5];
+      assert.ok(cur.share > nxt.share, `share ${level} !> ${level + 1}`);
+      assert.ok(cur.floor >= nxt.floor, `floor ${level} < ${level + 1}`);
+    }
+  });
+
+  it("every Price target is reachable: the sampled inputs land inside their own band", () => {
+    for (const level of [1, 2, 3, 4, 5] as const) {
+      for (let n = 0; n < 2000; n++) {
+        const id = level * 10000 + n * Math.floor(9999 / 2000);
+        const q = priceCase(id);
+        const i = priceInputs(id);
+        const price = atmCall(i.spot, i.ratePct, i.divPct, i.days, i.atmPct);
+        assert.ok(Math.abs(price - q.target) < 1e-9, `${id}: price ${price} != target ${q.target}`);
+        assert.ok(price >= q.low && price <= q.high, `${id}: generated price outside its band`);
+        assert.equal(q.level, level);
+      }
+    }
   });
 });
 

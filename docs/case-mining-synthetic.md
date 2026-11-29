@@ -70,8 +70,8 @@ Tolerance (the band around the target that counts as a match) tightens with the 
 
 | Level | Price: max(share × price, floor) | Forward ± $ | Delta ± ratio | Smile ± vol |
 | --- | --- | --- | --- | --- |
-| 1 | 10%, floor 0.35 | 0.25 | 0.020 | 0.008 |
-| 2 | 6%, floor 0.25 | 0.12 | 0.015 | 0.007 |
+| 1 | 6.5%, floor 0.26 | 0.25 | 0.020 | 0.008 |
+| 2 | 5.5%, floor 0.235 | 0.12 | 0.015 | 0.007 |
 | 3 | 5%, floor 0.22 | 0.05 | 0.012 | 0.006 |
 | 4 | 4.5%, floor 0.20 | 0.02 | 0.010 | 0.005 |
 | 5 | 4%, floor 0.20 | 0.01 | 0.008 | 0.004 |

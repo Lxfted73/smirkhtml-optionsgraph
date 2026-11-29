@@ -23,6 +23,7 @@ import { SMILE_PRESETS_WHY, smileWhy } from "@/lib/case-reasons";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { smileCase, smileNow } from "@/lib/cases";
+import { smileStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
@@ -51,6 +52,7 @@ function SmilePage() {
   const setSlope = useDeskStore((s) => s.setSlope);
   const setConvexity = useDeskStore((s) => s.setConvexity);
   const setDays = useDeskStore((s) => s.setDays);
+  const applySmileLevers = useDeskStore((s) => s.applySmileLevers);
   const target = smileCase(caseId);
   const level = target.level;
   const now = smileNow(atmPct, slope, convexity, days);
@@ -74,25 +76,11 @@ function SmilePage() {
     { value: days, range: daysRange, set: setDays },
   ]);
 
-  // Held levers sit at the case constants.
+  // Case on: held levers at the case constants, free levers at a seeded start outside the band.
   useEffect(() => {
     if (!caseOn) return;
-    if (target.locks.atmPct != null) setAtmPct(target.locks.atmPct);
-    if (target.locks.slope != null) setSlope(target.locks.slope);
-    if (target.locks.convexity != null) setConvexity(target.locks.convexity);
-    if (target.locks.days != null) setDays(target.locks.days);
-  }, [
-    caseOn,
-    caseId,
-    target.locks.atmPct,
-    target.locks.slope,
-    target.locks.convexity,
-    target.locks.days,
-    setAtmPct,
-    setSlope,
-    setConvexity,
-    setDays,
-  ]);
+    applySmileLevers(smileStart(caseId));
+  }, [caseOn, caseId, applySmileLevers]);
 
   // A preset sets slope and convexity together, so it needs both free and inside the case range.
   const presetFits = (preset: { slope: number; convexity: number }) =>

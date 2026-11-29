@@ -12,16 +12,12 @@ import {
   pct,
   useDeskModel,
 } from "@/components/desk-ui";
-import {
-  DELTA_CASE,
-  deltaRange,
-  type DeltaLeverKey,
-  type PriceLevelId,
-} from "@/lib/case-ranges";
+import { DELTA_CASE, deltaRange, type DeltaLeverKey, type PriceLevelId } from "@/lib/case-ranges";
 import { deltaWhy } from "@/lib/case-reasons";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { deltaCase } from "@/lib/cases";
+import { deltaStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 
@@ -45,6 +41,7 @@ function DeltaPage() {
   const setDays = useDeskStore((s) => s.setDays);
   const setAtmPct = useDeskStore((s) => s.setAtmPct);
   const setSlope = useDeskStore((s) => s.setSlope);
+  const applyDeltaLevers = useDeskStore((s) => s.applyDeltaLevers);
   const caseId = useDeskStore((s) => s.deltaCase);
   const reroll = useDeskStore((s) => s.rerollDelta);
   const setCaseNumber = useDeskStore((s) => s.setDeltaCase);
@@ -68,22 +65,11 @@ function DeltaPage() {
     { value: slope, range: slopeRange, set: setSlope },
   ]);
 
-  // Held levers sit at the case constants.
+  // Case on: held levers at the case constants, free levers at a seeded start outside the band.
   useEffect(() => {
     if (!caseOn) return;
-    if (band.locks.days != null) setDays(band.locks.days);
-    if (band.locks.atmPct != null) setAtmPct(band.locks.atmPct);
-    if (band.locks.slope != null) setSlope(band.locks.slope);
-  }, [
-    caseOn,
-    caseId,
-    band.locks.days,
-    band.locks.atmPct,
-    band.locks.slope,
-    setDays,
-    setAtmPct,
-    setSlope,
-  ]);
+    applyDeltaLevers(deltaStart(caseId));
+  }, [caseOn, caseId, applyDeltaLevers]);
 
   const moneyness = model.marks.putStrike / model.forward;
 

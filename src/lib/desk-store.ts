@@ -42,6 +42,32 @@ export type DeskState = {
   setDeltaCase: (caseNumber: number) => void;
   rerollSmile: (level: PriceLevel) => void;
   setSmileCase: (caseNumber: number) => void;
+  applyForwardLevers: (value: {
+    spot: number;
+    ratePct: number;
+    divPct: number;
+    days: number;
+  }) => void;
+  applyPriceLevers: (value: {
+    spot: number;
+    ratePct: number;
+    divPct: number;
+    days: number;
+    atmPct: number;
+  }) => void;
+  applyDeltaLevers: (value: { days: number; atmPct: number; slope: number }) => void;
+  applySmileLevers: (value: {
+    atmPct: number;
+    slope: number;
+    convexity: number;
+    days: number;
+  }) => void;
+  applyForwardPreset: (value: {
+    spot: number;
+    ratePct: number;
+    divPct: number;
+    days: number;
+  }) => void;
 };
 
 export const useDeskStore = create<DeskState>((set) => ({
@@ -76,4 +102,17 @@ export const useDeskStore = create<DeskState>((set) => ({
   setDeltaCase: (deltaCase) => set({ deltaCase }),
   rerollSmile: (level) => set({ smileCase: rollSmileCase(level) }),
   setSmileCase: (smileCase) => set({ smileCase }),
+  applyForwardLevers: ({ spot, ratePct, divPct, days }) => set({ spot, ratePct, divPct, days }),
+  applyPriceLevers: ({ spot, ratePct, divPct, days, atmPct }) =>
+    set({ spot, ratePct, divPct, days, atmPct }),
+  applyDeltaLevers: ({ days, atmPct, slope }) => set({ days, atmPct, slope }),
+  applySmileLevers: ({ atmPct, slope, convexity, days }) => set({ atmPct, slope, convexity, days }),
+  applyForwardPreset: ({ spot, ratePct, divPct, days }) =>
+    set((state) => ({
+      spot,
+      ratePct,
+      divPct,
+      days,
+      caseOn: { ...state.caseOn, forward: false },
+    })),
 }));

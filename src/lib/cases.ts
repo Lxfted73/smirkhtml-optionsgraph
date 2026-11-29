@@ -159,7 +159,9 @@ function onGridTail(
     if (z >= minSigma - 1e-9 && z <= minSigma + TAIL_WIDTH + 1e-9) eligible.push(v);
   }
   if (eligible.length === 0)
-    throw new Error(`No value in ${range.min}-${range.max} is ${minSigma} to ${minSigma + TAIL_WIDTH} sd from normal`);
+    throw new Error(
+      `No value in ${range.min}-${range.max} is ${minSigma} to ${minSigma + TAIL_WIDTH} sd from normal`,
+    );
   return eligible[Math.floor(rand() * eligible.length)];
 }
 
@@ -239,9 +241,14 @@ export function priceInputs(caseId: number): PriceInputs {
   return { level, spot, ratePct, divPct, days, atmPct };
 }
 
-const PRICE_TOLERANCE: Record<PriceLevel, { share: number; floor: number }> = {
-  1: { share: 0.1, floor: 0.35 },
-  2: { share: 0.06, floor: 0.25 },
+/**
+ * Half-width of the Price band is max(share × target, floor), in dollars.
+ * L1 and L2 were tightened (share −35% / −8%, floor −26% / −6%). L2 can only
+ * tighten a little and still stay wider than L3 (share 0.05, floor 0.22).
+ */
+export const PRICE_TOLERANCE: Record<PriceLevel, { share: number; floor: number }> = {
+  1: { share: 0.065, floor: 0.26 },
+  2: { share: 0.055, floor: 0.235 },
   3: { share: 0.05, floor: 0.22 },
   4: { share: 0.045, floor: 0.2 },
   5: { share: 0.04, floor: 0.2 },

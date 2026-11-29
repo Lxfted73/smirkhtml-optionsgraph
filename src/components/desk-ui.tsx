@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CartesianGrid,
@@ -17,6 +17,7 @@ import { describeCase, parseCaseNumber } from "@/lib/case-number";
 import { useDeskStore } from "@/lib/desk-store";
 import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
 import { SYMBOLS, type PageEquations } from "@/lib/equations";
+import { FORWARD_PRESETS } from "@/lib/forward-presets";
 
 const PRESETS = [
   { id: "flat", name: "Flat", slope: 0, convexity: 0 },
@@ -353,7 +354,10 @@ function CaseNumberEntry({ onEnter }: { onEnter: (caseNumber: number) => void })
           aria-invalid={bad}
           className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-base text-fg tabular-nums"
         />
-        <button type="submit" className="min-h-11 rounded-full border border-line bg-raised px-4 text-sm text-fg">
+        <button
+          type="submit"
+          className="min-h-11 rounded-full border border-line bg-raised px-4 text-sm text-fg"
+        >
           Go
         </button>
       </div>
@@ -389,8 +393,34 @@ export function CaseMark({
   }[];
 }) {
   const inside = rows.every((row) => row.yours >= row.low && row.yours <= row.high);
+  const entered = useRef(false);
+  const [pulse, setPulse] = useState(false);
+  useEffect(() => {
+    entered.current = false;
+    setPulse(false);
+  }, [caseId]);
+  useEffect(() => {
+    if (!inside) {
+      entered.current = false;
+      setPulse(false);
+      return;
+    }
+    if (entered.current === false) {
+      entered.current = true;
+      setPulse(true);
+    }
+  }, [inside]);
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = window.setTimeout(() => setPulse(false), 400);
+    return () => window.clearTimeout(timer);
+  }, [pulse]);
   return (
-    <section className="mb-4 rounded-card border border-line bg-surface p-4">
+    <section
+      className={
+        "mb-4 rounded-card border border-line bg-surface p-4 " + (pulse ? "inside-enter" : "")
+      }
+    >
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-xs tracking-[0.16em] text-brass uppercase">Case number</p>
@@ -430,7 +460,9 @@ export function CaseMark({
                 <span className="text-sm text-muted">{row.label}</span>
                 <span
                   className={
-                    "font-serif text-2xl tabular-nums " + (rowInside ? "text-brass" : "text-fg")
+                    "font-serif text-2xl tabular-nums " +
+                    (rowInside ? "text-brass" : "text-fg") +
+                    (pulse ? " inside-enter" : "")
                   }
                 >
                   {row.format(row.yours)}
@@ -439,12 +471,28 @@ export function CaseMark({
               <p className="text-xs text-muted">
                 Band {row.format(row.low)} to {row.format(row.high)}
               </p>
-              <BandTrack yours={row.yours} low={row.low} high={row.high} inside={rowInside} />
+              <BandTrack
+                yours={row.yours}
+                low={row.low}
+                high={row.high}
+                inside={rowInside}
+                pulse={pulse}
+              />
             </div>
           );
         })}
       </div>
-      {inside ? <p className="mt-3 text-sm font-medium text-brass">Inside</p> : null}
+      {inside ? (
+        <p
+          data-testid="inside-mark"
+          className={"mt-3 text-sm font-medium text-brass " + (pulse ? "inside-enter" : "")}
+        >
+          <span aria-hidden="true" className={"mr-1 " + (pulse ? "inside-check" : "")}>
+            ✓
+          </span>
+          Inside
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -454,11 +502,13 @@ function BandTrack({
   low,
   high,
   inside,
+  pulse,
 }: {
   yours: number;
   low: number;
   high: number;
   inside: boolean;
+  pulse?: boolean;
 }) {
   const span = Math.max(high - low, 1e-9);
   const viewLow = low - span;
@@ -474,7 +524,8 @@ function BandTrack({
       <div
         className={
           "absolute inset-y-0 rounded-full transition-colors duration-200 " +
-          (inside ? "bg-brass" : "bg-raised")
+          (inside ? "bg-brass" : "bg-raised") +
+          (pulse ? " inside-enter" : "")
         }
         style={{ left: `${bandLeft}%`, width: `${bandWidth}%` }}
       />
@@ -572,7 +623,11 @@ function EquationBlock({ equations }: { equations: PageEquations }) {
  * Every Probe number, grouped, each row opening to its definition. One line per value so it stays
  * readable on a phone under the pinned chart. values holds the text to show for each readout.
  */
-export function ReadoutPanel({ values }: { values: Record<ReadoutId, { label?: string; text: string }[]> }) {
+export function ReadoutPanel({
+  values,
+}: {
+  values: Record<ReadoutId, { label?: string; text: string }[]>;
+}) {
   return (
     <div data-testid="readouts" className="mt-4 space-y-5">
       {READOUT_GROUPS.map((group) => (
@@ -590,7 +645,9 @@ export function ReadoutPanel({ values }: { values: Record<ReadoutId, { label?: s
                     <span className="text-right font-serif text-base text-fg tabular-nums">
                       {values[id].map((v, i) => (
                         <span key={i} className="ml-3 whitespace-nowrap">
-                          {v.label ? <span className="mr-1 font-sans text-xs text-muted">{v.label}</span> : null}
+                          {v.label ? (
+                            <span className="mr-1 font-sans text-xs text-muted">{v.label}</span>
+                          ) : null}
                           {v.text}
                         </span>
                       ))}
@@ -852,6 +909,57 @@ export function PresetRow({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Named teaching setups for the Forward page. Picking one turns Case off and loads the levers. */
+export function ForwardPresetRow({ onApply }: { onApply?: () => void }) {
+  const spot = useDeskStore((s) => s.spot);
+  const ratePct = useDeskStore((s) => s.ratePct);
+  const divPct = useDeskStore((s) => s.divPct);
+  const days = useDeskStore((s) => s.days);
+  const apply = useDeskStore((s) => s.applyForwardPreset);
+  const active = FORWARD_PRESETS.find(
+    (preset) =>
+      Math.abs(spot - preset.spot) < 1e-9 &&
+      Math.abs(ratePct - preset.ratePct) < 1e-9 &&
+      Math.abs(divPct - preset.divPct) < 1e-9 &&
+      Math.abs(days - preset.days) < 1e-9,
+  );
+  return (
+    <div className="mt-2" data-testid="forward-presets">
+      <p className="mb-2 text-sm text-muted">
+        Examples of carry. Picking one turns Case off and sets the levers.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {FORWARD_PRESETS.map((preset) => {
+          const on = active?.id === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              data-testid={`forward-preset-${preset.id}`}
+              aria-pressed={on}
+              onClick={() => {
+                apply(preset);
+                onApply?.();
+              }}
+              className={
+                "min-h-11 rounded-full border px-3 text-sm " +
+                (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+              }
+            >
+              {preset.name}
+            </button>
+          );
+        })}
+      </div>
+      {active ? (
+        <p data-testid="forward-preset-desc" className="mt-2 text-sm text-muted">
+          {active.description}
+        </p>
+      ) : null}
     </div>
   );
 }

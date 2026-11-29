@@ -5,6 +5,7 @@ import {
   ChartDock,
   CaseSwitch,
   ForwardChart,
+  ForwardPresetRow,
   Guide,
   HoldSwitch,
   PageShell,
@@ -25,6 +26,7 @@ import {
 import { forwardWhy } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { forwardCase } from "@/lib/cases";
+import { forwardStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
@@ -61,6 +63,7 @@ function ForwardPage() {
   const setRatePct = useDeskStore((s) => s.setRatePct);
   const setDivPct = useDeskStore((s) => s.setDivPct);
   const setDays = useDeskStore((s) => s.setDays);
+  const applyForwardLevers = useDeskStore((s) => s.applyForwardLevers);
   const band = forwardCase(caseId);
   const level = band.level;
   const caseOn = useDeskStore((s) => s.caseOn.forward);
@@ -83,13 +86,13 @@ function ForwardPage() {
     { value: days, range: range("days"), set: setDays },
   ]);
 
-  // Held levers sit at the case constants.
+  // Case on: place held levers at the case constants and free levers at a
+  // seeded start that is outside the match band. Case off: leave the levers alone
+  // (a teaching preset may have just set them).
   useEffect(() => {
     if (!caseOn) return;
-    setSpot(FORWARD_HELD.spot);
-    if (band.locks.ratePct != null) setRatePct(band.locks.ratePct);
-    if (band.locks.divPct != null) setDivPct(band.locks.divPct);
-  }, [caseOn, caseId, band.locks.ratePct, band.locks.divPct, setSpot, setRatePct, setDivPct]);
+    applyForwardLevers(forwardStart(caseId));
+  }, [caseOn, caseId, applyForwardLevers]);
 
   function toggleHold(key: ForwardLeverKey) {
     if (caseOn) return;
@@ -164,6 +167,7 @@ function ForwardPage() {
             Forward {num(model.forward)} · spot {num(spot, 0)} · carry {num(model.forward - spot)}
           </p>
         </ChartDock>
+        <ForwardPresetRow onApply={() => setManual([])} />
         <SliderField
           label="Spot"
           definition="spot"

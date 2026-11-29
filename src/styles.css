@@ -104,3 +104,49 @@ input[type="range"]::-moz-range-thumb {
     scroll-padding-top: calc(3.75rem + 38svh + 3rem + env(safe-area-inset-top));
   }
 }
+
+/* A brief pulse and check when a case readout first lands inside the band.
+   Plays once on entry, not while you stay inside. Respects reduced motion. */
+@keyframes inside-glow {
+  0% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  35% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-brass) 40%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes inside-check-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.inside-enter {
+  animation: inside-glow 400ms ease-out 1;
+  border-radius: 0.5rem;
+}
+
+.inside-check {
+  display: inline-block;
+  animation: inside-check-pop 400ms ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inside-enter,
+  .inside-check {
+    animation: none;
+  }
+}
