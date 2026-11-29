@@ -25,6 +25,8 @@ import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
 import { NORMAL, PROBE_TRAVEL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
+import { priceCaseScenario } from "@/lib/price-case-scenarios";
+import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
 
@@ -297,6 +299,7 @@ function PricePage() {
           onNew={() => rerollPrice(level)}
           onEnter={setCaseNumber}
           task={TASK[level]}
+          scenario={priceCaseScenario(caseId)}
           rows={[
             {
               label: "ATM call",
@@ -429,7 +432,7 @@ function PricePage() {
           },
           {
             term: "Black-76",
-            def: "Prices a European option from F, K, T, and one volatility. Here each strike uses its own σ(K).",
+            def: BLACK76_TERM.def,
           },
           { term: "Call", def: "The right to buy at K. Worth more when K is below the forward." },
           { term: "Put", def: "The right to sell at K. Worth more when K is above the forward." },
@@ -438,6 +441,7 @@ function PricePage() {
             def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points, and an ATM vol of ${NORMAL.vol.mean}% give or take ${NORMAL.vol.sd} points. Think a vol spike, a very high or very low rate, or a big dividend.`,
           },
         ]}
+        afterDefinitions={<ProbeDeeperLink />}
         equations={PAGE_EQUATIONS.price}
       />
     </PageShell>
