@@ -15,6 +15,7 @@ npm ci                 # or npm install
 npm run dev            # 0.0.0.0:8080
 npm test               # scripts/**/*.test.mjs, then listed src/lib/*.test.ts
 npm run test:delta-snap  # WebKit 402×874 taps for Delta snap chips
+npm run test:probe-snap  # WebKit 402×874 taps for Probe snap chips
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint .
 npm run format         # prettier --write .
@@ -50,7 +51,7 @@ Do not “fix” these in a drive-by unless the task is lint.
 | `src/lib/iv-type.ts`, `iv-steps.ts` | IV-specific Type-mode miss text and steps |
 | `src/lib/*-presets.ts` | Named teaching presets (Forward, Price, Delta) |
 | `src/lib/intro-examples.ts` | Intro “Go deeper” numbers, computed from Black-76 |
-| `src/lib/delta-snap.ts` | Delta-page inspection snap: ATM and 10/25/50/75/90 call Δ strikes |
+| `src/lib/delta-snap.ts` | Inspection snap (Delta and Probe): ATM and 10/25/50/75/90 call Δ strikes |
 | `src/lib/app-href.ts` | In-app hrefs that keep the Pages base path |
 | `src/components/desk-ui.tsx` | Shell, nav, charts, Guide, help jump, preset rows, CaseMark |
 | `src/components/type-panel.tsx` | Shared Slide/Type tabs, type form, Show steps |
@@ -75,11 +76,11 @@ Nav in `desk-ui.tsx`: Intro, Forward, Price, Delta, IV, Smile, Probe.
 | Delta | `/delta` | How much does the option move for a small move in the forward, and which strike is 25-delta? Inspection strike snaps to ATM and 10/25/50/75/90 call Δ (put equivalents are the same strikes). |
 | IV | `/iv` | Given one option’s market price, what vol makes the model price match it? |
 | Smile | `/smile` | Given \(\sigma(k)=\sigma_{\mathrm{ATM}}+\alpha k+\beta k^2\), what vol does each strike have? |
-| Probe | `/probe` | At one strike, what are the Black-76 pieces and the Greeks? (No cases.) |
+| Probe | `/probe` | At one strike, what are the Black-76 pieces and the Greeks? (No cases.) The strike selector snaps to ATM and 10/25/50/75/90 call Δ, same helper as Delta. |
 
 IV is one option (price → vol). Smile is the curve across strikes. After an IV case is inside, a link hands off to Smile at the same case number.
 
-**Delta inspection snap** (`delta-snap.ts`): the page now has a gold inspection line, labelled ticks, a strike slider, and chips (10Δ, 25Δ, 50Δ, ATM, 75Δ, 90Δ). Snap pulls the *inspection* strike (K as a percent of F, 70–130) onto the nearest tick. It does **not** move the case levers (days, ATM vol, α). The case is still “put the 25Δ put on the band” by changing those levers, so snapping the readout does not solve the case. 50Δ is not ATM: ATM is \(K=F\); 50Δ is \(K=F\cdot\exp(\tfrac12\sigma^2 T)\). A 25Δ call is the same strike as a 75Δ put. Chips for strikes that fall off the chart (low vol or short days) are disabled. `npm run test:delta-snap` taps the chips in WebKit at 402×874.
+**Inspection snap** (`delta-snap.ts`, shared bar in `inspection-snap.tsx`): Delta and Probe both have a gold inspection line, labelled ticks, a strike slider, and chips (10Δ, 25Δ, 50Δ, ATM, 75Δ, 90Δ). Snap pulls the *inspection* strike (K as a percent of F) onto the nearest tick inside a window of about 2% of F. It does **not** move the other levers (days, ATM vol, α, β). On Delta the case is still “put the 25Δ put on the band” by changing those levers, so snapping the readout does not solve the case. 50Δ is not ATM: ATM is \(K=F\); 50Δ is \(K=F\cdot\exp(\tfrac12\sigma^2 T)\). A 25Δ call is the same strike as a 75Δ put. Chips for strikes that fall off the chart (or, on Probe, outside the current 80–120 case travel) are disabled. Snap targets are **forward** call delta \(N(d1)\). Probe’s Delta row is **spot** delta \(e^{-qT}N(d1)\), so a 25Δ tick can read a little under 0.250; Probe then shows one short clarifying line. `npm run test:delta-snap` and `npm run test:probe-snap` tap the chips in WebKit at 402×874.
 
 
 ## Case numbers

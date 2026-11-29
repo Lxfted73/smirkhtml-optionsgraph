@@ -297,7 +297,10 @@ export function PageShell({
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pt-4 pb-24">
-      <nav data-testid={APP_NAV_ID} className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2">
+      <nav
+        data-testid={APP_NAV_ID}
+        className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2"
+      >
         {NAV.map((item) => {
           const active = path === item.to;
           return (
@@ -741,34 +744,36 @@ export function Guide({
   return (
     <section className="mt-8 border-t border-line pt-5">
       <div id="how-to-read" className="scroll-mt-[calc(4.75rem+env(safe-area-inset-top))]">
-      <h2 className="font-serif text-xl">How to read the graph</h2>
-      <h3 className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">What this page is for</h3>
-      {purpose.map((paragraph) => (
-        <p key={paragraph.slice(0, 48)} className="mt-2 text-sm text-fg">
-          {paragraph}
-        </p>
-      ))}
-      <p className="mt-2 text-sm text-fg">
-        {LEVER_MEANING} Tap Definition under a slider to see which variable it is and where it
-        enters.
-      </p>
-      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Reading the graph</h3>
-      <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
-        {steps.map((step) => (
-          <li key={step}>{step}</li>
+        <h2 className="font-serif text-xl">How to read the graph</h2>
+        <h3 className="mt-3 text-xs tracking-[0.16em] text-brass uppercase">
+          What this page is for
+        </h3>
+        {purpose.map((paragraph) => (
+          <p key={paragraph.slice(0, 48)} className="mt-2 text-sm text-fg">
+            {paragraph}
+          </p>
         ))}
-      </ol>
+        <p className="mt-2 text-sm text-fg">
+          {LEVER_MEANING} Tap Definition under a slider to see which variable it is and where it
+          enters.
+        </p>
+        <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Reading the graph</h3>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-fg">
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
       </div>
       <div id="definitions" className="mt-5 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))]">
-      <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
-      <dl className="mt-3 space-y-3">
-        {terms.map((item) => (
-          <div key={item.term}>
-            <dt className="text-sm text-fg">{item.term}</dt>
-            <dd className="text-sm text-muted">{item.def}</dd>
-          </div>
-        ))}
-      </dl>
+        <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
+        <dl className="mt-3 space-y-3">
+          {terms.map((item) => (
+            <div key={item.term}>
+              <dt className="text-sm text-fg">{item.term}</dt>
+              <dd className="text-sm text-muted">{item.def}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
       {afterDefinitions}
       <EquationBlock equations={equations} />
@@ -778,7 +783,11 @@ export function Guide({
 
 function EquationBlock({ equations }: { equations: PageEquations }) {
   return (
-    <div id="equations" data-testid="equations" className="mt-6 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))] border-t border-line pt-5">
+    <div
+      id="equations"
+      data-testid="equations"
+      className="mt-6 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))] border-t border-line pt-5"
+    >
       <h3 className="text-xs tracking-[0.16em] text-brass uppercase">
         Equation{equations.equations.length > 1 ? "s" : ""}
       </h3>
@@ -893,12 +902,84 @@ export function ChartDock({ children }: { children: ReactNode }) {
   );
 }
 
-export function SmileChart() {
+export function SmileChart({
+  snapTicks,
+  onSelectStrike,
+  snapPulse,
+}: {
+  /** Vertical labelled ticks at inspection snap strikes (ATM, 10Δ, 25Δ, …). */
+  snapTicks?: { strike: number; label: string }[];
+  /** Tap or drag the chart to move the inspection strike. */
+  onSelectStrike?: (strike: number) => void;
+  snapPulse?: boolean;
+} = {}) {
   const model = useDeskModel();
+  const dragging = useRef(false);
+  const ticks = useMemo(() => {
+    const list = snapTicks ?? [];
+    // 4% of F is about one label wide on a 402px, 70–130 smile chart, so 25Δ and 10Δ
+    // do not overwrite each other at the default 30-day 22% smile.
+    const minSep = 0.04 * model.forward;
+    let lastShown: number | null = null;
+    return list.map((tick) => {
+      const onForward = Math.abs(tick.strike - model.forward) / model.forward < 1e-6;
+      const isAtm = tick.label === "ATM" || onForward;
+      const showLabel =
+        !onForward && (isAtm || lastShown == null || Math.abs(tick.strike - lastShown) >= minSep);
+      if (isAtm || showLabel) lastShown = tick.strike;
+      return { ...tick, showLabel, onForward };
+    });
+  }, [snapTicks, model.forward]);
+  const atmTick = ticks.find((tick) => tick.label === "ATM" || tick.onForward);
+
+  function pick(
+    state: { activePayload?: { payload?: { strike?: number } }[]; activeLabel?: unknown } | null,
+  ) {
+    if (!state || !onSelectStrike) return;
+    const raw = state.activePayload?.[0]?.payload?.strike ?? state.activeLabel;
+    const strike = typeof raw === "number" ? raw : Number(raw);
+    if (Number.isFinite(strike)) onSelectStrike(strike);
+  }
+
+  const interactive = Boolean(onSelectStrike);
+
   return (
     <ChartFrame>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+        <LineChart
+          data={model.points}
+          margin={{ top: snapTicks?.length ? 16 : 8, right: 4, left: 0, bottom: 0 }}
+          onMouseDown={
+            interactive
+              ? (state) => {
+                  dragging.current = true;
+                  pick(state);
+                }
+              : undefined
+          }
+          onMouseMove={
+            interactive
+              ? (state) => {
+                  if (dragging.current) pick(state);
+                }
+              : undefined
+          }
+          onMouseUp={
+            interactive
+              ? () => {
+                  dragging.current = false;
+                }
+              : undefined
+          }
+          onMouseLeave={
+            interactive
+              ? () => {
+                  dragging.current = false;
+                }
+              : undefined
+          }
+          onClick={interactive ? (state) => pick(state) : undefined}
+        >
           <CartesianGrid stroke={GRID.stroke} vertical={false} />
           <XAxis
             dataKey="strike"
@@ -910,8 +991,46 @@ export function SmileChart() {
           />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} unit="%" />
           <Tooltip content={<ChartTip suffix="%" />} />
-          <ReferenceLine x={model.forward} stroke="var(--color-muted)" strokeDasharray="4 4" />
-          <ReferenceLine x={model.probeStrike} stroke="var(--color-brass)" />
+          <ReferenceLine
+            x={model.forward}
+            stroke="var(--color-muted)"
+            strokeDasharray="4 4"
+            label={
+              atmTick
+                ? {
+                    value: atmTick.label,
+                    position: "insideTop",
+                    fontSize: 10,
+                    fill: "var(--color-muted)",
+                  }
+                : undefined
+            }
+          />
+          {ticks
+            .filter((tick) => !tick.onForward)
+            .map((tick) => (
+              <ReferenceLine
+                key={tick.label + tick.strike}
+                x={tick.strike}
+                stroke="var(--color-muted)"
+                strokeDasharray="2 3"
+                label={
+                  tick.showLabel
+                    ? {
+                        value: tick.label,
+                        position: "insideTop",
+                        fontSize: 10,
+                        fill: "var(--color-muted)",
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          <ReferenceLine
+            x={model.probeStrike}
+            stroke="var(--color-brass)"
+            strokeWidth={snapPulse ? 3 : 2}
+          />
           <Line
             type="monotone"
             dataKey="iv"
@@ -919,6 +1038,7 @@ export function SmileChart() {
             stroke="var(--color-brass)"
             strokeWidth={2}
             dot={false}
+            activeDot={interactive ? { r: 5 } : undefined}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -1043,12 +1163,16 @@ export function DeltaChart({
       const next = list[i + 1];
       const hide =
         (prev != null && Math.abs(tick.strike - prev.strike) / model.forward < 0.015) ||
-        (next != null && Math.abs(tick.strike - next.strike) / model.forward < 0.015 && tick.label !== "ATM");
+        (next != null &&
+          Math.abs(tick.strike - next.strike) / model.forward < 0.015 &&
+          tick.label !== "ATM");
       return { ...tick, showLabel: tick.label === "ATM" || !hide };
     });
   }, [snapTicks, model.forward]);
 
-  function pick(state: { activePayload?: { payload?: { strike?: number } }[]; activeLabel?: unknown } | null) {
+  function pick(
+    state: { activePayload?: { payload?: { strike?: number } }[]; activeLabel?: unknown } | null,
+  ) {
     if (!state || !onSelectStrike) return;
     const raw = state.activePayload?.[0]?.payload?.strike ?? state.activeLabel;
     const strike = typeof raw === "number" ? raw : Number(raw);
@@ -1200,7 +1324,13 @@ export function IvPriceChart({
           />
           <Tooltip content={<ChartTip labelPrefix="Vol " suffix="" digits={3} />} />
           {low != null && high != null ? (
-            <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.32} ifOverflow="visible" />
+            <ReferenceArea
+              y1={low}
+              y2={high}
+              fill="var(--color-brass)"
+              fillOpacity={0.32}
+              ifOverflow="visible"
+            />
           ) : null}
           <ReferenceLine y={market} stroke="var(--color-muted)" strokeDasharray="4 4" />
           {volPct != null ? <ReferenceLine x={volPct} stroke="var(--color-brass)" /> : null}

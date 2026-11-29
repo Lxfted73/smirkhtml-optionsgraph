@@ -118,7 +118,9 @@ export function snapProbePct(
   for (let i = 1; i < sorted.length; i++) {
     minGap = Math.min(minGap, sorted[i]!.probePct - sorted[i - 1]!.probePct);
   }
-  const window = Number.isFinite(minGap) ? Math.min(SNAP_TOLERANCE_PCT, minGap / 2) : SNAP_TOLERANCE_PCT;
+  const window = Number.isFinite(minGap)
+    ? Math.min(SNAP_TOLERANCE_PCT, minGap / 2)
+    : SNAP_TOLERANCE_PCT;
   if (best < window) return { probePct: nearest.probePct, target: nearest };
   return { probePct: clipped, target: null };
 }
@@ -129,8 +131,39 @@ export function isOnTarget(probePct: number, target: DeltaSnapTarget, eps = 0.05
 }
 
 /** The 25Δ put strike should match the 75Δ call strike (same N(d1)). */
-export function putCallDeltaIdentityHolds(input: DeltaSnapInputs, delta = 0.25, atol = 1e-6): boolean {
-  const put = deltaStrikes(input.forward, input.time, input.atm, input.slope, input.convexity, delta).putStrike;
+export function putCallDeltaIdentityHolds(
+  input: DeltaSnapInputs,
+  delta = 0.25,
+  atol = 1e-6,
+): boolean {
+  const put = deltaStrikes(
+    input.forward,
+    input.time,
+    input.atm,
+    input.slope,
+    input.convexity,
+    delta,
+  ).putStrike;
   const call = strikeForCallDelta(1 - delta, input);
   return Math.abs(put - call) <= atol * input.forward;
+}
+
+/** Keep only targets that sit inside the current strike slider travel. */
+export function snapTargetsInRange(
+  targets: readonly DeltaSnapTarget[],
+  range: { min: number; max: number },
+): DeltaSnapTarget[] {
+  return targets.filter((t) => t.probePct >= range.min && t.probePct <= range.max);
+}
+
+/**
+ * True when a 3-decimal spot-delta readout would not match the forward-delta
+ * tick (e.g. 25Δ shows 0.247 because the Probe Delta row is e^{−qT}·N(d1)).
+ */
+export function displayedSpotDeltaDiffers(
+  spotDelta: number,
+  forwardDelta: number,
+  digits = 3,
+): boolean {
+  return Number(spotDelta.toFixed(digits)) !== Number(forwardDelta.toFixed(digits));
 }

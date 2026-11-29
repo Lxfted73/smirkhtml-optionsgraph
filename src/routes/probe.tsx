@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   ChartDock,
@@ -12,6 +13,7 @@ import {
   pct,
   useDeskModel,
 } from "@/components/desk-ui";
+import { InspectionSnapBar } from "@/components/inspection-snap";
 import { BLACK76_TERM, DeeperNotes } from "@/components/deeper-notes";
 import { normCdf } from "@/lib/black76";
 import type { ReadoutId } from "@/lib/readouts";
@@ -20,6 +22,14 @@ import { PROBE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { useDeskStore } from "@/lib/desk-store";
+import {
+  displayedSpotDeltaDiffers,
+  isOnTarget,
+  snapProbePct,
+  snapTargetsInRange,
+  visibleSnapTargets,
+  type DeltaSnapTarget,
+} from "@/lib/delta-snap";
 
 export const Route = createFileRoute("/probe")({ component: ProbePage });
 
@@ -52,6 +62,83 @@ function ProbePage() {
     { value: slope, range: slopeRange, set: setSlope },
     { value: convexity, range: convexityRange, set: setConvexity },
   ]);
+
+  const [snapOn, setSnapOn] = useState(true);
+  const [snapLock, setSnapLock] = useState<string | null>(null);
+  const [snapPulse, setSnapPulse] = useState(0);
+  const [pulseOn, setPulseOn] = useState(false);
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const snapInput = useMemo(
+    () => ({
+      forward: model.forward,
+      time: model.time,
+      atm: atmPct / 100,
+      slope,
+      convexity,
+    }),
+    [model.forward, model.time, atmPct, slope, convexity],
+  );
+  const snapTargets = useMemo(
+    () => snapTargetsInRange(visibleSnapTargets(snapInput), strikeRange),
+    [snapInput, strikeRange],
+  );
+
+  function pulseSnap() {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    setSnapPulse((n) => n + 1);
+    setPulseOn(true);
+    pulseTimer.current = setTimeout(() => {
+      setPulseOn(false);
+      pulseTimer.current = null;
+    }, 240);
+  }
+
+  useEffect(
+    () => () => {
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    },
+    [],
+  );
+
+  function jumpToTarget(target: DeltaSnapTarget) {
+    setProbePct(target.probePct);
+    setSnapLock(target.id);
+    pulseSnap();
+  }
+
+  function setInspectionPct(rawPct: number) {
+    const clipped = Math.min(strikeRange.max, Math.max(strikeRange.min, rawPct));
+    const { probePct: next, target } = snapProbePct(clipped, snapTargets, snapOn);
+    const bounded = Math.min(strikeRange.max, Math.max(strikeRange.min, next));
+    setProbePct(bounded);
+    if (target) {
+      setSnapLock(target.id);
+      pulseSnap();
+    } else {
+      setSnapLock(null);
+    }
+  }
+
+  function setInspectionStrike(strike: number) {
+    if (!(model.forward > 0)) return;
+    setInspectionPct((strike / model.forward) * 100);
+  }
+
+  useEffect(() => {
+    if (!snapOn || !snapLock) return;
+    const target = snapTargets.find((item) => item.id === snapLock);
+    if (!target) {
+      setSnapLock(null);
+      return;
+    }
+    if (!isOnTarget(probePct, target)) setProbePct(target.probePct);
+  }, [snapOn, snapLock, snapTargets, probePct, setProbePct]);
+
+  const activeSnap = snapTargets.find((item) => isOnTarget(probePct, item)) ?? null;
+  const spotCall = model.greeks.callDelta;
+  const showSpotNote =
+    activeSnap?.callDelta != null && displayedSpotDeltaDiffers(spotCall, activeSnap.callDelta);
 
   const p = model.probe;
   const g = model.greeks;
@@ -88,20 +175,52 @@ function ProbePage() {
       </div>
       <div>
         <ChartDock>
-          <SmileChart />
+          <SmileChart
+            snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.label }))}
+            onSelectStrike={setInspectionStrike}
+            snapPulse={pulseOn}
+          />
+          <p className="mt-1 text-sm text-muted" data-testid="probe-probe-readout">
+            K {num(model.probeStrike)} ({pct(probePct / 100, 1)} of F)
+            {snapOn && activeSnap
+              ? ` · snapped to ${activeSnap.label}`
+              : activeSnap
+                ? ` · on ${activeSnap.label}`
+                : ""}
+          </p>
+          <InspectionSnapBar
+            targets={snapTargets}
+            activeId={activeSnap?.id ?? null}
+            snapOn={snapOn}
+            pulseKey={snapPulse}
+            testIdPrefix="probe"
+            onToggle={() => setSnapOn((on) => !on)}
+            onPick={jumpToTarget}
+          >
+            {showSpotNote && activeSnap?.callDelta != null ? (
+              <p className="mt-1 text-sm text-muted" data-testid="probe-spot-delta-note">
+                The Delta row is spot delta, {"e^{−qT}·N(d1)"}. This {activeSnap.label} tick is
+                forward delta N(d1), so the row reads {num(spotCall, 3)}, not{" "}
+                {num(activeSnap.callDelta, 3)}.
+              </p>
+            ) : null}
+          </InspectionSnapBar>
         </ChartDock>
         <ProbePresetRow />
-        <SliderField
-          label="Strike, percent of forward"
-          definition="strike"
-          reason={caseOn ? PROBE_WHY.strike : undefined}
-          value={probePct}
-          min={strikeRange.min}
-          max={strikeRange.max}
-          step={0.5}
-          display={`${probePct.toFixed(1)}% F`}
-          onChange={setProbePct}
-        />
+        <div className="mt-2" data-testid="probe-probe-slider">
+          <SliderField
+            label="Strike, percent of forward"
+            definition="strike"
+            reason={caseOn ? PROBE_WHY.strike : undefined}
+            hint="Snap pulls this strike to ATM or a usual call delta. It does not move the other levers."
+            value={probePct}
+            min={strikeRange.min}
+            max={strikeRange.max}
+            step={0.5}
+            display={`${probePct.toFixed(1)}% F`}
+            onChange={setInspectionPct}
+          />
+        </div>
         <SliderField
           label="Days to expiry"
           definition="days"
@@ -155,7 +274,7 @@ function ProbePage() {
         ]}
         steps={[
           "The horizontal axis is the strike, in dollars. The vertical axis is implied volatility. The gold curve is the smile. The dashed line is the forward.",
-          "The vertical gold line is the strike you picked. Where it crosses the curve is σ(K), the vol Black-76 uses for that strike. The panel below lists the price, the Greeks, the pieces inside the formula, and where the strike sits. Tap a row to open its definition, formula, units, and why it matters.",
+          "The vertical gold line is the strike you picked. The dashed ticks mark ATM (K = F) and the usual 10, 25, 50, 75 and 90 call deltas. Drag the graph, move the strike slider, or tap a chip. With snap on, the line pulls to the nearest tick. Snap does not move the other levers. Where the gold line crosses the curve is σ(K), the vol Black-76 uses for that strike. The panel below lists the price, the Greeks, the pieces inside the formula, and where the strike sits. Tap a row to open its definition, formula, units, and why it matters.",
           "Slide the strike left and it moves toward the downside, where skew makes the vol higher. 100% is at the money.",
           "Raise ATM vol and the whole smile lifts, so this strike’s σ(K) rises too. Drag α (slope) more negative and the left wing lifts. Drag β (curvature) up and both wings lift. More days does not change the smile σ(k) itself, but it does change d1, d2, the prices, and the Greeks.",
           "d1 and d2 say how far the strike sits from the forward, in volatility units. C−P and DF·(F−K) are the two sides of put-call parity. The gap should stay at zero. Parity does not care what the smile looks like.",
@@ -170,6 +289,10 @@ function ProbePage() {
           {
             term: "Greeks",
             def: "Delta, gamma, theta and rho are written against spot S, with the vol at this strike held fixed while each is taken (sticky strike). Vega is per vol point, theta per calendar day, rho per 1% of rate. The unit tests check each against a finite difference of the price.",
+          },
+          {
+            term: "Snap ticks and spot delta",
+            def: "The ticks are the same as on the Delta page: ATM is K = F, and 10, 25, 50, 75 and 90 are forward call deltas N(d1). This page’s Delta row is spot delta, e^{−qT}·N(d1), so a 25Δ tick can read a little under 0.250 when the dividend yield is not zero.",
           },
           {
             term: "Parity",
@@ -196,7 +319,15 @@ function ProbePage() {
         }
         equations={PAGE_EQUATIONS.probe}
       />
-      <DeeperNotes forward={model.forward} strike={model.probeStrike} vol={p.vol} time={model.time} spot={spot} rate={ratePct / 100} dividend={divPct / 100} />
+      <DeeperNotes
+        forward={model.forward}
+        strike={model.probeStrike}
+        vol={p.vol}
+        time={model.time}
+        spot={spot}
+        rate={ratePct / 100}
+        dividend={divPct / 100}
+      />
     </PageShell>
   );
 }

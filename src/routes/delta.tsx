@@ -27,10 +27,13 @@ import { deltaStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
-import { isOnTarget, snapProbePct, visibleSnapTargets, type DeltaSnapTarget } from "@/lib/delta-snap";
-
-const CHIP_ORDER = ["call-10", "call-25", "call-50", "atm", "call-75", "call-90"];
-
+import {
+  isOnTarget,
+  snapProbePct,
+  visibleSnapTargets,
+  type DeltaSnapTarget,
+} from "@/lib/delta-snap";
+import { InspectionSnapBar, SNAP_CHIP_ORDER } from "@/components/inspection-snap";
 
 export const Route = createFileRoute("/delta")({ component: DeltaPage });
 
@@ -120,9 +123,12 @@ function DeltaPage() {
     }, 240);
   }
 
-  useEffect(() => () => {
-    if (pulseTimer.current) clearTimeout(pulseTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    },
+    [],
+  );
 
   function jumpToTarget(target: DeltaSnapTarget) {
     setProbePct(target.probePct);
@@ -160,9 +166,15 @@ function DeltaPage() {
   const moneyness = model.marks.putStrike / model.forward;
 
   const typeFields = [
-    !heldByCase("days") ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" } : null,
-    !heldByCase("vol") ? { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" } : null,
-    !heldByCase("slope") ? { key: "slope", label: "α (slope)", min: slopeRange.min, max: slopeRange.max } : null,
+    !heldByCase("days")
+      ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" }
+      : null,
+    !heldByCase("vol")
+      ? { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" }
+      : null,
+    !heldByCase("slope")
+      ? { key: "slope", label: "α (slope)", min: slopeRange.min, max: slopeRange.max }
+      : null,
   ].filter((field): field is NonNullable<typeof field> => Boolean(field));
 
   function submitDeltaGuess() {
@@ -183,12 +195,21 @@ function DeltaPage() {
     const marks = deltaStrikes(forward, time, next.atmPct / 100, next.slope, convexity, 0.25);
     const ratio = marks.putStrike / forward;
     if (!caseOn) {
-      guess.push({ message: `25Δ put at ${pct(ratio, 1)} of F.`, summary: pct(ratio, 1), inside: false });
+      guess.push({
+        message: `25Δ put at ${pct(ratio, 1)} of F.`,
+        summary: pct(ratio, 1),
+        inside: false,
+      });
       return;
     }
     const { miss, inside } = missToBand(ratio, band.low, band.high);
     guess.push({
-      message: typeOutputMessage(miss, inside, { level, caseOn }, { unit: "in K/F", digits: 3, aLot: 0.05, aBit: 0.015 }),
+      message: typeOutputMessage(
+        miss,
+        inside,
+        { level, caseOn },
+        { unit: "in K/F", digits: 3, aLot: 0.05, aBit: 0.015 },
+      ),
       summary: pct(ratio, 1),
       inside,
     });
@@ -254,18 +275,32 @@ function DeltaPage() {
             snapPulse={pulseOn}
           />
           <p className="mt-1 text-sm text-muted" data-testid="delta-probe-readout">
-            Inspection K {num(model.probeStrike)} ({pct(probePct / 100, 1)} of F) · call Δ {model.probe.forwardCallDelta.toFixed(3)} · put Δ {model.probe.forwardPutDelta.toFixed(3)}
-            {snapOn && activeSnap ? ` · snapped to ${activeSnap.label}` : activeSnap ? ` · on ${activeSnap.label}` : ""}
+            Inspection K {num(model.probeStrike)} ({pct(probePct / 100, 1)} of F) · call Δ{" "}
+            {model.probe.forwardCallDelta.toFixed(3)} · put Δ{" "}
+            {model.probe.forwardPutDelta.toFixed(3)}
+            {snapOn && activeSnap
+              ? ` · snapped to ${activeSnap.label}`
+              : activeSnap
+                ? ` · on ${activeSnap.label}`
+                : ""}
           </p>
-          <DeltaSnapBar
+          <InspectionSnapBar
             targets={snapTargets}
-            allIds={CHIP_ORDER}
+            allIds={SNAP_CHIP_ORDER}
             activeId={activeSnap?.id ?? null}
             snapOn={snapOn}
             pulseKey={snapPulse}
+            testIdPrefix="delta"
             onToggle={() => setSnapOn((on) => !on)}
             onPick={jumpToTarget}
-          />
+          >
+            {activeSnap?.id === "atm" || activeSnap?.id === "call-50" ? (
+              <p className="mt-1 text-sm text-muted" data-testid="delta-atm-chance-note">
+                ATM delta is a little above 0.50, but that is not a 51% chance of finishing in the
+                money. <ProbeDeeperLink hash="deeper-notes-atm" inline />
+              </p>
+            ) : null}
+          </InspectionSnapBar>
         </ChartDock>
         <p className="mt-1 text-sm text-muted">
           25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
@@ -297,46 +332,46 @@ function DeltaPage() {
             steps={steps}
           />
         ) : (
-        <div className="mt-2">
-          <SliderField
-            label="Days"
-            definition="days"
-            reason={why("days")}
-            disabled={heldByCase("days")}
-            hint="Shorter expiry steepens delta."
-            value={days}
-            min={daysRange.min}
-            max={daysRange.max}
-            step={1}
-            display={`${days}d`}
-            onChange={setDays}
-          />
-          <SliderField
-            label="ATM vol"
-            definition="vol"
-            reason={why("vol")}
-            disabled={heldByCase("vol")}
-            value={atmPct}
-            min={volRange.min}
-            max={volRange.max}
-            step={0.5}
-            display={pct(atmPct / 100)}
-            onChange={setAtmPct}
-          />
-          <SliderField
-            label="α (slope)"
-            definition="slope"
-            reason={why("slope")}
-            disabled={heldByCase("slope")}
-            hint="Skew moves the 25Δ strikes."
-            value={slope}
-            min={slopeRange.min}
-            max={slopeRange.max}
-            step={0.01}
-            display={slope.toFixed(2)}
-            onChange={setSlope}
-          />
-        </div>
+          <div className="mt-2">
+            <SliderField
+              label="Days"
+              definition="days"
+              reason={why("days")}
+              disabled={heldByCase("days")}
+              hint="Shorter expiry steepens delta."
+              value={days}
+              min={daysRange.min}
+              max={daysRange.max}
+              step={1}
+              display={`${days}d`}
+              onChange={setDays}
+            />
+            <SliderField
+              label="ATM vol"
+              definition="vol"
+              reason={why("vol")}
+              disabled={heldByCase("vol")}
+              value={atmPct}
+              min={volRange.min}
+              max={volRange.max}
+              step={0.5}
+              display={pct(atmPct / 100)}
+              onChange={setAtmPct}
+            />
+            <SliderField
+              label="α (slope)"
+              definition="slope"
+              reason={why("slope")}
+              disabled={heldByCase("slope")}
+              hint="Skew moves the 25Δ strikes."
+              value={slope}
+              min={slopeRange.min}
+              max={slopeRange.max}
+              step={0.01}
+              display={slope.toFixed(2)}
+              onChange={setSlope}
+            />
+          </div>
         )}
       </div>
       <Guide
@@ -380,94 +415,4 @@ function DeltaPage() {
       />
     </PageShell>
   );
-}
-
-function DeltaSnapBar({
-  targets,
-  allIds,
-  activeId,
-  snapOn,
-  pulseKey,
-  onToggle,
-  onPick,
-}: {
-  targets: DeltaSnapTarget[];
-  allIds: string[];
-  activeId: string | null;
-  snapOn: boolean;
-  pulseKey: number;
-  onToggle: () => void;
-  onPick: (target: DeltaSnapTarget) => void;
-}) {
-  const byId = new Map(targets.map((item) => [item.id, item]));
-  return (
-    <div className="mt-2" data-testid="delta-snap-bar">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted">Jump to a usual delta</p>
-        <button
-          type="button"
-          data-testid="delta-snap-toggle"
-          aria-pressed={snapOn}
-          onClick={onToggle}
-          className={
-            "min-h-11 rounded-full border px-3 text-sm " +
-            (snapOn ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
-          }
-        >
-          {snapOn ? "Snap on" : "Snap off"}
-        </button>
-      </div>
-      <div className="mt-1 flex flex-wrap gap-1">
-        {allIds.map((id) => {
-          const target = byId.get(id);
-          const on = target != null && activeId === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              data-testid={`delta-snap-chip-${id}`}
-              disabled={!target}
-              aria-pressed={on}
-              onClick={() => target && onPick(target)}
-              className={
-                "min-h-11 min-w-14 flex-1 rounded-full border px-2 text-sm " +
-                (on
-                  ? "border-brass bg-brass text-bg"
-                  : target
-                    ? "border-line bg-raised text-fg"
-                    : "cursor-not-allowed border-line bg-raised text-muted opacity-40")
-              }
-            >
-              {target?.label ?? chipFallback(id)}
-            </button>
-          );
-        })}
-      </div>
-      <p
-        key={pulseKey}
-        data-testid="delta-snap-status"
-        className={"mt-1 min-h-5 text-sm text-brass " + (pulseKey ? "snap-tick" : "")}
-      >
-        {snapOn && activeId
-          ? `Snapped to ${byId.get(activeId)?.label ?? ""}`
-          : snapOn
-            ? "Drag or slide to a tick to snap."
-            : activeId
-              ? `On ${byId.get(activeId)?.label ?? ""} · free selection.`
-              : "Free selection."}
-      </p>
-      {activeId === "atm" || activeId === "call-50" ? (
-        <p className="mt-1 text-sm text-muted" data-testid="delta-atm-chance-note">
-          ATM delta is a little above 0.50, but that is not a 51% chance of finishing in the money.{" "}
-          <ProbeDeeperLink hash="deeper-notes-atm" inline />
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function chipFallback(id: string): string {
-  if (id === "atm") return "ATM";
-  const n = id.replace("call-", "");
-  return `${n}Δ`;
 }
