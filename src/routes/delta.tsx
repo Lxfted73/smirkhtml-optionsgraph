@@ -22,8 +22,12 @@ import { DELTA_CASE, deltaRange, type DeltaLeverKey, type PriceLevelId } from "@
 import { deltaWhy } from "@/lib/case-reasons";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { useCaseClamp } from "@/lib/use-case-clamp";
-import { deltaCase } from "@/lib/cases";
-import { deltaStart } from "@/lib/case-starts";
+import { deltaLiveCase, deltaLiveStart } from "@/lib/case-live";
+import { deltaCaseStory } from "@/lib/case-stories";
+import { typeChartLit } from "@/lib/chart-lit";
+import { DELTA_MONEYNESS_PROXY_NOTE, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
+import { PriceMoneynessLink } from "@/components/moneyness-link";
+
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
@@ -72,7 +76,8 @@ function DeltaPage() {
   const caseId = useDeskStore((s) => s.deltaCase);
   const reroll = useDeskStore((s) => s.rerollDelta);
   const setCaseNumber = useDeskStore((s) => s.setDeltaCase);
-  const band = deltaCase(caseId);
+  const live = deltaLiveCase(caseId);
+  const band = live;
   const level = band.level;
   const caseOn = useDeskStore((s) => s.caseOn.delta);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
@@ -82,7 +87,7 @@ function DeltaPage() {
   }, [caseOn, caseId, guess.reset]);
 
   // Case on: a lever the case does not free is held. Case off: open travel, nothing held.
-  const heldByCase = (key: DeltaLeverKey) => caseOn && !DELTA_CASE[level][key];
+  const heldByCase = (key: DeltaLeverKey) => caseOn && (!DELTA_CASE[level][key] || live.extraHoldKeys.includes(key));
   const range = (key: DeltaLeverKey) =>
     heldByCase(key) ? deltaRange(level, key, false) : deltaRange(level, key, caseOn);
   const why = (key: DeltaLeverKey) => (caseOn ? deltaWhy(level, key) : undefined);
@@ -98,7 +103,7 @@ function DeltaPage() {
   // Case on: held levers at the case constants, free levers at a seeded start outside the band.
   useEffect(() => {
     if (!caseOn) return;
-    applyDeltaLevers(deltaStart(caseId));
+    applyDeltaLevers(deltaLiveStart(caseId));
   }, [caseOn, caseId, applyDeltaLevers]);
 
   const snapInput = useMemo(
@@ -222,6 +227,15 @@ function DeltaPage() {
     free: typeFields.map((field) => field.label),
   });
 
+  const inside = typed ? Boolean(guess.latest?.inside) : caseOn && moneyness >= band.low && moneyness <= band.high;
+  const lit = typeChartLit({
+    caseOn,
+    typed,
+    hasGuess: !guess.pending,
+    dirty: guess.dirty,
+    inside,
+  });
+
   return (
     <PageShell
       kicker="How far the strike sits"
@@ -255,6 +269,8 @@ function DeltaPage() {
           onNew={() => reroll(level)}
           onEnter={setCaseNumber}
           task={TASK[level]}
+          scenario={deltaCaseStory(caseId)}
+          constraint={live.constraint.line}
           rows={[
             {
               label: "25Δ put",
@@ -268,21 +284,17 @@ function DeltaPage() {
         />
       ) : null}
       <div>
-        <ChartDock>
+        <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
           <DeltaChart
             snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.label }))}
             onSelectStrike={setInspectionStrike}
             snapPulse={pulseOn}
+            compact
           />
-          <p className="mt-1 text-sm text-muted" data-testid="delta-probe-readout">
+          <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="delta-probe-readout">
             Inspection K {num(model.probeStrike)} ({pct(probePct / 100, 1)} of F) · call Δ{" "}
             {model.probe.forwardCallDelta.toFixed(3)} · put Δ{" "}
             {model.probe.forwardPutDelta.toFixed(3)}
-            {snapOn && activeSnap
-              ? ` · snapped to ${activeSnap.label}`
-              : activeSnap
-                ? ` · on ${activeSnap.label}`
-                : ""}
           </p>
           <InspectionSnapBar
             targets={snapTargets}
@@ -295,7 +307,7 @@ function DeltaPage() {
             onPick={jumpToTarget}
           >
             {activeSnap?.id === "atm" || activeSnap?.id === "call-50" ? (
-              <p className="mt-1 text-sm text-muted" data-testid="delta-atm-chance-note">
+              <p className="mt-1 text-xs text-muted md:text-sm" data-testid="delta-atm-chance-note">
                 ATM delta is a little above 0.50, but that is not a 51% chance of finishing in the
                 money. <ProbeDeeperLink hash="deeper-notes-atm" inline />
               </p>
@@ -380,7 +392,7 @@ function DeltaPage() {
           "It matters because delta is the hedge ratio. It says how many shares offset one option, and it is a rough guide to the odds of finishing in the money. Desks name options by delta, not by strike, so the 25-delta put means a moderate downside put whatever the stock price is. Skew changes each strike’s own vol, so moving the slope moves which strike has 25 delta.",
         ]}
         steps={[
-          "The horizontal axis is the strike, in dollars. The vertical axis is delta, from −1 to +1. The gold curve is call delta. The light curve is put delta.",
+          "The horizontal axis is the strike, in dollars. The vertical axis is delta, from −1 to +1. The gold curve is call delta. The white curve is put delta.",
           "Call delta starts near 1 on the left (deep in the money) and fades toward 0 on the right. Put delta is near 0 on the left and near −1 on the right.",
           "The horizontal lines at +0.25 and −0.25 mark the strikes a desk calls 25-delta. Where the light curve crosses −0.25 is the 25-delta put.",
           "Shorten the days or cut vol and both curves get steeper. The 25-delta strikes move closer to the forward.",
@@ -388,6 +400,27 @@ function DeltaPage() {
           "The dashed vertical ticks mark ATM (K = F) and the usual 10, 25, 50, 75 and 90 call deltas. The solid gold line is an inspection strike: drag the graph, move the strike slider, or tap a chip. With snap on, the line pulls to the nearest tick. Snap does not move the case levers.",
         ]}
         terms={[
+          {
+            term: "At, in, and out of the money",
+            def: MONEYNESS_ONE_LINER,
+            after: (
+              <>
+                {" "}
+                <PriceMoneynessLink />
+              </>
+            ),
+          },
+          {
+            term: "Delta as a moneyness proxy",
+            def: DELTA_MONEYNESS_PROXY_NOTE,
+            after: (
+              <>
+                {" "}
+                <PriceMoneynessLink label="More on Price →" />
+              </>
+            ),
+          },
+
           BLACK76_TERM,
           {
             term: "Forward call delta",

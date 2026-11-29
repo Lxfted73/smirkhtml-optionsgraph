@@ -22,8 +22,12 @@ import {
 import { SMILE_PRESETS_WHY, smileWhy } from "@/lib/case-reasons";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { useCaseClamp } from "@/lib/use-case-clamp";
-import { smileCase, smileNow } from "@/lib/cases";
-import { smileStart } from "@/lib/case-starts";
+import { smileNow } from "@/lib/cases";
+import { smileLiveCase, smileLiveStart } from "@/lib/case-live";
+import { smileCaseStory } from "@/lib/case-stories";
+import { typeChartLit } from "@/lib/chart-lit";
+import { DELTA_MONEYNESS_PROXY_NOTE, LOG_MONEYNESS_ONE_LINER, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
+import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
@@ -58,7 +62,8 @@ function SmilePage() {
   const setConvexity = useDeskStore((s) => s.setConvexity);
   const setDays = useDeskStore((s) => s.setDays);
   const applySmileLevers = useDeskStore((s) => s.applySmileLevers);
-  const target = smileCase(caseId);
+  const liveCase = smileLiveCase(caseId);
+  const target = liveCase.quiz;
   const level = target.level;
   const now = smileNow(atmPct, slope, convexity, days);
   const caseOn = useDeskStore((s) => s.caseOn.smile);
@@ -71,7 +76,7 @@ function SmilePage() {
   }, [caseOn, caseId, guess.reset]);
 
   // Case on: a lever the case does not free is held. Case off: open travel, nothing held.
-  const heldByCase = (key: SmileLeverKey) => caseOn && !SMILE_CASE[level][key];
+  const heldByCase = (key: SmileLeverKey) => caseOn && (!SMILE_CASE[level][key] || liveCase.extraHoldKeys.includes(key));
   const range = (key: SmileLeverKey) =>
     heldByCase(key) ? smileRange(level, key, false) : smileRange(level, key, caseOn);
   const why = (key: SmileLeverKey) => (caseOn ? smileWhy(level, key) : undefined);
@@ -89,7 +94,7 @@ function SmilePage() {
   // Case on: held levers at the case constants, free levers at a seeded start outside the band.
   useEffect(() => {
     if (!caseOn) return;
-    applySmileLevers(smileStart(caseId));
+    applySmileLevers(smileLiveStart(caseId));
   }, [caseOn, caseId, applySmileLevers]);
 
   // A preset sets slope and convexity together, so it needs both free and inside the case range.
@@ -157,6 +162,19 @@ function SmilePage() {
     rr: { label: "25Δ gap", yours: now.rr, band: target.rr },
   } as const;
 
+  const allInside = caseOn && target.rows.every((key) => {
+    const row = rowDefs[key];
+    return row.yours >= row.band.low && row.yours <= row.band.high;
+  });
+  const inside = typed ? Boolean(guess.latest?.inside) : allInside;
+  const lit = typeChartLit({
+    caseOn,
+    typed,
+    hasGuess: !guess.pending,
+    dirty: guess.dirty,
+    inside,
+  });
+
   return (
     <PageShell kicker="The shape" title="Smile" formula="σ(k) = σATM + α·k + β·k²">
       <div className="mb-3">
@@ -186,6 +204,8 @@ function SmilePage() {
           onNew={() => reroll(level)}
           onEnter={setCaseNumber}
           task={TASK[level]}
+          scenario={smileCaseStory(caseId)}
+          constraint={liveCase.constraint.line}
           rows={target.rows.map((key) => ({
             label: rowDefs[key].label,
             yours: typed && guess.pending ? rowDefs[key].band.low - 0.01 : rowDefs[key].yours,
@@ -197,10 +217,15 @@ function SmilePage() {
         />
       ) : null}
       <div>
-        <ChartDock>
-          <SmileChart />
+        <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
+          <SmileChart readMarks />
           <p className="mt-1 text-sm text-muted">
-            Live, at {days} days: 90% skew {pct(model.skew90)} · 25Δ gap {pct(model.riskReversal)}
+            Live, at {days} days: 90% skew {pct(model.skew90)} at the 90% dot (K = 0.90×F) · 25Δ
+            gap {pct(model.riskReversal)} from the 25ΔP and 25ΔC dots.
+          </p>
+          <p className="mt-0.5 text-xs text-muted md:text-sm">
+            Dots: 90% is the skew strike. 25ΔP and 25ΔC are the 25-delta put and call. A label
+            hides if two marks sit too close.
           </p>
         </ChartDock>
         {typed ? (
@@ -290,9 +315,24 @@ function SmilePage() {
           "The horizontal axis is the strike, in dollars. The vertical axis is implied volatility. The dashed vertical line is the forward, not the spot.",
           "Higher on the chart means that strike’s option is richer in vol. The gold vertical line is the strike being read.",
           "A curve that rises as you move left is equity skew: downside strikes cost more vol.",
-          "Raise ATM vol and the whole curve lifts. Drag α (slope) more negative and the left wing lifts and the right wing sinks. Drag β (curvature) up and both wings lift off the middle.",
+          "The dots mark the 90% skew strike (K = 0.90×F) and the 25-delta put and call. Raise ATM vol and the whole curve lifts. Drag α (slope) more negative and the left wing lifts and the right wing sinks. Drag β (curvature) up and both wings lift off the middle.",
         ]}
         terms={[
+          {
+            term: "At, in, and out of the money",
+            def: MONEYNESS_ONE_LINER + " " + LOG_MONEYNESS_ONE_LINER,
+            after: (
+              <>
+                {" "}
+                <PriceMoneynessLink />
+              </>
+            ),
+          },
+          {
+            term: "Delta as a moneyness proxy",
+            def: DELTA_MONEYNESS_PROXY_NOTE,
+          },
+
           BLACK76_TERM,
           {
             term: "ATM",

@@ -78,7 +78,7 @@ try {
     const status = (await page.getByTestId("delta-snap-status").innerText()).trim();
     const readout = (await page.getByTestId("delta-probe-readout").innerText()).trim();
     if (!status.includes("Snapped to 25Δ")) failures.push(`after 25Δ chip, status was: ${status}`);
-    if (!readout.includes("snapped to 25Δ")) failures.push(`after 25Δ chip, readout was: ${readout}`);
+    if (!/call Δ 0\.25/.test(readout)) failures.push(`after 25Δ chip, readout was: ${readout}`);
     await page.screenshot({ path: `${shotDir}/delta-snap-25d.png`, fullPage: false });
   }
 

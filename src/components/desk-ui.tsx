@@ -5,6 +5,7 @@ import {
   Line,
   ReferenceArea,
   LineChart,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -12,13 +13,16 @@ import {
   YAxis,
 } from "recharts";
 import { deltaStrikes, discount, forwardPrice, greeksAt, quoteAt, smileVol } from "@/lib/black76";
+import { smileReadMarkers, spaceSmileMarkerLabels } from "@/lib/delta-snap";
 import { READOUTS, READOUT_GROUPS, type ReadoutId } from "@/lib/readouts";
 import { describeCase, parseCaseNumber } from "@/lib/case-number";
 import { useDeskStore } from "@/lib/desk-store";
 import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
 import { SYMBOLS, type PageEquations } from "@/lib/equations";
 import { FORWARD_PRESETS } from "@/lib/forward-presets";
+import { endInsidePulse, INSIDE_PULSE_MS, stepInsidePulse } from "@/lib/inside-pulse";
 import { PRICE_PRESETS, pricePresetsByGroup } from "@/lib/price-presets";
+import { presetNote } from "@/lib/scenario-nouns";
 import { DELTA_PRESETS, deltaPresetLine } from "@/lib/delta-presets";
 import { PROBE_PRESETS } from "@/lib/probe-presets";
 import { jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
@@ -334,6 +338,8 @@ export function SliderField({
   hint,
   reason,
   definition,
+  definitionTerm,
+  definitionText,
   value,
   min,
   max,
@@ -348,6 +354,10 @@ export function SliderField({
   reason?: string;
   /** Which lever this is. Shows its formal definition in a disclosure under the slider. */
   definition: LeverId;
+  /** Scenario-specific formal name. Falls back to the shared lever term. */
+  definitionTerm?: string;
+  /** Scenario-specific first sentence of the definition. */
+  definitionText?: string;
   value: number;
   min: number;
   max: number;
@@ -449,12 +459,22 @@ export function SliderField({
         </p>
       ) : null}
       {hint ? <p className="text-sm text-muted">{hint}</p> : null}
-      <LeverDefinitionNote id={definition} label={label} />
+      <LeverDefinitionNote id={definition} label={label} term={definitionTerm} text={definitionText} />
     </div>
   );
 }
 
-function LeverDefinitionNote({ id, label }: { id: LeverId; label: string }) {
+function LeverDefinitionNote({
+  id,
+  label,
+  term,
+  text,
+}: {
+  id: LeverId;
+  label: string;
+  term?: string;
+  text?: string;
+}) {
   const def = LEVER_DEFINITIONS[id];
   return (
     <details data-testid={`definition-${id}`} className="group mt-1">
@@ -469,8 +489,8 @@ function LeverDefinitionNote({ id, label }: { id: LeverId; label: string }) {
       </summary>
       <dl className="mb-2 space-y-2 rounded-card border border-line bg-surface p-3 text-sm">
         <div>
-          <dt className="font-medium text-fg">{def.term}</dt>
-          <dd className="text-muted">{def.definition}</dd>
+          <dt className="font-medium text-fg">{term ?? def.term}</dt>
+          <dd className="text-muted">{text ?? def.definition}</dd>
         </div>
         <div>
           <dt className="text-xs tracking-[0.16em] text-brass uppercase">Lever</dt>
@@ -547,6 +567,27 @@ function CaseNumberEntry({ onEnter }: { onEnter: (caseNumber: number) => void })
   );
 }
 
+
+/** One-shot 400ms pulse when a case first lands in the band. Shared by CaseMark and ChartDock. */
+export function useInsidePulse(inside: boolean, resetKey: unknown): boolean {
+  const [state, setState] = useState({ entered: false, pulse: false });
+  const prevKey = useRef(resetKey);
+  useEffect(() => {
+    const reset = prevKey.current !== resetKey;
+    prevKey.current = resetKey;
+    setState((prev) => {
+      const base = reset ? { entered: false, pulse: false } : prev;
+      return stepInsidePulse(base, { inside });
+    });
+  }, [inside, resetKey]);
+  useEffect(() => {
+    if (!state.pulse) return;
+    const timer = window.setTimeout(() => setState((prev) => endInsidePulse(prev)), INSIDE_PULSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [state.pulse]);
+  return state.pulse;
+}
+
 export function CaseMark({
   caseId,
   onNew,
@@ -554,6 +595,8 @@ export function CaseMark({
   task,
   note,
   scenario,
+  constraint,
+  thingsToNote,
   rows,
 }: {
   caseId: number;
@@ -562,8 +605,12 @@ export function CaseMark({
   onEnter?: (caseNumber: number) => void;
   task: string;
   note?: string;
-  /** One-line illustrative scenario. Price cases only. */
+  /** Short illustrative story for this case. */
   scenario?: string;
+  /** One-line constraint (ATM call, futures, earnings, …). */
+  constraint?: string;
+  /** Short decision consequence. Educational, not advice. */
+  thingsToNote?: string;
   rows: {
     label: string;
     yours: number;
@@ -575,28 +622,7 @@ export function CaseMark({
   }[];
 }) {
   const inside = rows.every((row) => row.yours >= row.low && row.yours <= row.high);
-  const entered = useRef(false);
-  const [pulse, setPulse] = useState(false);
-  useEffect(() => {
-    entered.current = false;
-    setPulse(false);
-  }, [caseId]);
-  useEffect(() => {
-    if (!inside) {
-      entered.current = false;
-      setPulse(false);
-      return;
-    }
-    if (entered.current === false) {
-      entered.current = true;
-      setPulse(true);
-    }
-  }, [inside]);
-  useEffect(() => {
-    if (!pulse) return;
-    const timer = window.setTimeout(() => setPulse(false), 400);
-    return () => window.clearTimeout(timer);
-  }, [pulse]);
+  const pulse = useInsidePulse(inside, caseId);
   return (
     <section
       className={
@@ -626,6 +652,18 @@ export function CaseMark({
         <p data-testid="case-scenario" className="mt-3 text-sm text-muted">
           {scenario}
           <span> · illustrative</span>
+        </p>
+      ) : null}
+      {constraint ? (
+        <p data-testid="case-constraint" className="mt-2 text-sm text-fg">
+          {constraint}
+        </p>
+      ) : null}
+      {thingsToNote ? (
+        <p data-testid="case-things-to-note" className="mt-2 text-sm text-muted">
+          <span className="font-medium text-fg">Things to note. </span>
+          {thingsToNote}
+          <span> For teaching, not advice.</span>
         </p>
       ) : null}
       {note ? (
@@ -885,9 +923,15 @@ export function ReadoutPanel({
   );
 }
 
-export function ChartFrame({ children }: { children: ReactNode }) {
+export function ChartFrame({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
   return (
-    <div className="h-[38svh] max-h-[26rem] min-h-44 w-full md:h-56 md:max-h-none md:min-h-0">
+    <div
+      className={
+        compact
+          ? "h-[32svh] max-h-[22rem] min-h-40 w-full md:h-56 md:max-h-none md:min-h-0"
+          : "h-[38svh] max-h-[26rem] min-h-44 w-full md:h-56 md:max-h-none md:min-h-0"
+      }
+    >
       {children}
     </div>
   );
@@ -899,11 +943,30 @@ export function ChartFrame({ children }: { children: ReactNode }) {
  * when the levers end, so the explainer below scrolls normally. At md and wider it is a plain block.
  * The nav above is 61px tall and z-10; the dock sits just under it with a solid background.
  */
-export function ChartDock({ children }: { children: ReactNode }) {
+export function ChartDock({
+  children,
+  lit = false,
+  inside = false,
+  pulseKey,
+}: {
+  children: ReactNode;
+  lit?: boolean;
+  /** Live or submitted-in-band flag; triggers the one-shot inside pulse. */
+  inside?: boolean;
+  /** Case id so a new case can pulse again. */
+  pulseKey?: string | number;
+}) {
+  const pulse = useInsidePulse(inside, pulseKey ?? 0);
   return (
     <div
       data-testid="chart-dock"
-      className="sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-[5] -mx-4 border-b border-line bg-bg px-4 pt-2 pb-1 [touch-action:pan-y] md:static md:mx-0 md:border-0 md:px-0 md:pt-0 md:pb-0"
+      data-lit={lit ? "true" : "false"}
+      data-pulse={pulse ? "true" : "false"}
+      className={
+        "sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-[5] -mx-4 border-b border-line bg-bg px-4 pt-2 pb-1 [touch-action:pan-y] md:static md:mx-0 md:border-0 md:px-0 md:pt-0 md:pb-0" +
+        (lit ? " chart-lit" : "") +
+        (pulse ? " inside-enter" : "")
+      }
     >
       {children}
     </div>
@@ -914,15 +977,24 @@ export function SmileChart({
   snapTicks,
   onSelectStrike,
   snapPulse,
+  compact = false,
+  readMarks = false,
 }: {
   /** Vertical labelled ticks at inspection snap strikes (ATM, 10Δ, 25Δ, …). */
   snapTicks?: { strike: number; label: string }[];
   /** Tap or drag the chart to move the inspection strike. */
   onSelectStrike?: (strike: number) => void;
   snapPulse?: boolean;
+  compact?: boolean;
+  /** 90% skew and 25Δ put/call dots, for the Smile page. */
+  readMarks?: boolean;
 } = {}) {
   const model = useDeskModel();
+  const atmPct = useDeskStore((s) => s.atmPct);
+  const slope = useDeskStore((s) => s.slope);
+  const convexity = useDeskStore((s) => s.convexity);
   const dragging = useRef(false);
+
   const ticks = useMemo(() => {
     const list = snapTicks ?? [];
     // 4% of F is about one label wide on a 402px, 70–130 smile chart, so 25Δ and 10Δ
@@ -950,13 +1022,31 @@ export function SmileChart({
   }
 
   const interactive = Boolean(onSelectStrike);
+  const marks = useMemo(() => {
+    if (!readMarks) return [];
+    return spaceSmileMarkerLabels(
+      smileReadMarkers({
+        forward: model.forward,
+        time: model.time,
+        atm: atmPct / 100,
+        slope,
+        convexity,
+      }),
+      model.forward,
+    );
+  }, [readMarks, model.forward, model.time, atmPct, slope, convexity]);
+  const markFill: Record<string, string> = {
+    "skew-90": "var(--color-brass)",
+    "put-25": "var(--color-put)",
+    "call-25": "var(--color-muted)",
+  };
 
   return (
-    <ChartFrame>
+    <ChartFrame compact={compact}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={model.points}
-          margin={{ top: snapTicks?.length ? 16 : 8, right: 4, left: 0, bottom: 0 }}
+          margin={{ top: snapTicks?.length || readMarks ? 16 : 8, right: 4, left: 0, bottom: 0 }}
           onMouseDown={
             interactive
               ? (state) => {
@@ -1008,7 +1098,7 @@ export function SmileChart({
                 ? {
                     value: atmTick.label,
                     position: "insideTop",
-                    fontSize: 10,
+                    fontSize: 9,
                     fill: "var(--color-muted)",
                   }
                 : undefined
@@ -1027,18 +1117,20 @@ export function SmileChart({
                     ? {
                         value: tick.label,
                         position: "insideTop",
-                        fontSize: 10,
+                        fontSize: 9,
                         fill: "var(--color-muted)",
                       }
                     : undefined
                 }
               />
             ))}
-          <ReferenceLine
-            x={model.probeStrike}
-            stroke="var(--color-brass)"
-            strokeWidth={snapPulse ? 3 : 2}
-          />
+          {interactive ? (
+            <ReferenceLine
+              x={model.probeStrike}
+              stroke="var(--color-brass)"
+              strokeWidth={snapPulse ? 3 : 2}
+            />
+          ) : null}
           <Line
             type="monotone"
             dataKey="iv"
@@ -1048,6 +1140,28 @@ export function SmileChart({
             dot={false}
             activeDot={interactive ? { r: 5 } : undefined}
           />
+          {marks.map((mark) => (
+            <ReferenceDot
+              key={mark.id}
+              x={mark.strike}
+              y={Number(mark.volPct.toFixed(2))}
+              r={4}
+              fill={markFill[mark.id]}
+              stroke="var(--color-bg)"
+              strokeWidth={1}
+              data-testid={`smile-mark-${mark.id}`}
+              label={
+                mark.showLabel
+                  ? {
+                      value: mark.label,
+                      position: mark.id === "call-25" ? "right" : "top",
+                      fontSize: 9,
+                      fill: markFill[mark.id],
+                    }
+                  : undefined
+              }
+            />
+          ))}
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -1111,8 +1225,9 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
   );
 }
 
-export function PriceChart() {
+export function PriceChart({ putFocus = false }: { putFocus?: boolean } = {}) {
   const model = useDeskModel();
+  const inspectColor = putFocus ? "var(--color-put)" : "var(--color-brass)";
   return (
     <ChartFrame>
       <ResponsiveContainer width="100%" height="100%">
@@ -1128,7 +1243,7 @@ export function PriceChart() {
           />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} />
           <Tooltip content={<ChartTip />} />
-          <ReferenceLine x={model.probeStrike} stroke="var(--color-brass)" />
+          <ReferenceLine x={model.probeStrike} stroke={inspectColor} />
           <Line
             type="monotone"
             dataKey="call"
@@ -1141,7 +1256,7 @@ export function PriceChart() {
             type="monotone"
             dataKey="put"
             name="Put"
-            stroke="var(--color-fg)"
+            stroke="var(--color-put)"
             strokeWidth={2}
             dot={false}
           />
@@ -1155,12 +1270,14 @@ export function DeltaChart({
   snapTicks,
   onSelectStrike,
   snapPulse,
+  compact = false,
 }: {
   /** Vertical labelled ticks at inspection snap strikes (ATM, 10Δ, 25Δ, …). */
   snapTicks?: { strike: number; label: string }[];
   /** Tap or drag the chart to move the inspection strike. */
   onSelectStrike?: (strike: number) => void;
   snapPulse?: boolean;
+  compact?: boolean;
 }) {
   const model = useDeskModel();
   const dragging = useRef(false);
@@ -1188,7 +1305,7 @@ export function DeltaChart({
   }
 
   return (
-    <ChartFrame>
+    <ChartFrame compact={compact}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={model.points}
@@ -1233,7 +1350,7 @@ export function DeltaChart({
                   ? {
                       value: tick.label,
                       position: "insideTop",
-                      fontSize: 10,
+                      fontSize: 9,
                       fill: "var(--color-muted)",
                     }
                   : undefined
@@ -1258,7 +1375,7 @@ export function DeltaChart({
             type="monotone"
             dataKey="putDelta"
             name="Put Δ"
-            stroke="var(--color-fg)"
+            stroke="var(--color-put)"
             strokeWidth={2}
             dot={false}
           />
@@ -1614,6 +1731,13 @@ export function PricePresetRow({ onApply }: { onApply?: () => void }) {
       {active ? (
         <p data-testid="price-preset-desc" className="mt-2 text-sm text-muted">
           {active.description}
+        </p>
+      ) : null}
+      {active && presetNote(active.id) ? (
+        <p data-testid="price-preset-note" className="mt-2 text-sm text-muted">
+          <span className="font-medium text-fg">Things to note. </span>
+          {presetNote(active.id)}
+          <span> For teaching, not advice.</span>
         </p>
       ) : null}
     </div>

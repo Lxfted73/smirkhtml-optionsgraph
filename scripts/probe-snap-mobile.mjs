@@ -78,7 +78,7 @@ try {
     const status = (await page.getByTestId("probe-snap-status").innerText()).trim();
     const readout = (await page.getByTestId("probe-probe-readout").innerText()).trim();
     if (!status.includes("Snapped to 25Δ")) failures.push(`after 25Δ chip, status was: ${status}`);
-    if (!readout.includes("snapped to 25Δ")) failures.push(`after 25Δ chip, readout was: ${readout}`);
+    if (!/\d(?:\.\d+)?% of F/.test(readout)) failures.push(`after 25Δ chip, readout was: ${readout}`);
     await page.screenshot({ path: `${shotDir}/probe-snap-25d.png`, fullPage: false });
   }
 

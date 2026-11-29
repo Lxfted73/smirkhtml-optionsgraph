@@ -167,3 +167,50 @@ export function displayedSpotDeltaDiffers(
 ): boolean {
   return Number(spotDelta.toFixed(digits)) !== Number(forwardDelta.toFixed(digits));
 }
+
+/**
+ * Markers for the Smile page: the 90% skew point (K = 0.90×F, same k = ln(0.9)
+ * used in the 90% skew read) and the 25-delta put and call strikes (the same
+ * deltaStrikes solver used for the 25Δ gap).
+ */
+export type SmileReadMarker = {
+  id: "skew-90" | "put-25" | "call-25";
+  label: "90%" | "25ΔP" | "25ΔC";
+  strike: number;
+  volPct: number;
+};
+
+export function smileReadMarkers(input: DeltaSnapInputs): SmileReadMarker[] {
+  const { forward, time, atm, slope, convexity } = input;
+  const marks = deltaStrikes(forward, time, atm, slope, convexity, 0.25);
+  const volAt = (strike: number) =>
+    smileVol(Math.log(strike / forward), atm, slope, convexity) * 100;
+  return [
+    { id: "skew-90", label: "90%", strike: 0.9 * forward, volPct: volAt(0.9 * forward) },
+    { id: "put-25", label: "25ΔP", strike: marks.putStrike, volPct: volAt(marks.putStrike) },
+    { id: "call-25", label: "25ΔC", strike: marks.callStrike, volPct: volAt(marks.callStrike) },
+  ];
+}
+
+/**
+ * Hide a label when two markers sit closer than about one label width (4% of F)
+ * on a 402px smile chart. Priority: 90%, then 25ΔP, then 25ΔC. Dots always stay.
+ */
+export function spaceSmileMarkerLabels(
+  markers: readonly SmileReadMarker[],
+  forward: number,
+  minSepShare = 0.04,
+): (SmileReadMarker & { showLabel: boolean })[] {
+  const minSep = minSepShare * forward;
+  const shown: number[] = [];
+  const priority = ["skew-90", "put-25", "call-25"];
+  const showById = new Map<string, boolean>();
+  for (const id of priority) {
+    const m = markers.find((item) => item.id === id);
+    if (!m) continue;
+    const clash = shown.some((x) => Math.abs(m.strike - x) < minSep);
+    showById.set(id, !clash);
+    if (!clash) shown.push(m.strike);
+  }
+  return markers.map((m) => ({ ...m, showLabel: showById.get(m.id) === true }));
+}

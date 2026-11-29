@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageShell, num, pct } from "@/components/desk-ui";
 import { appHref } from "@/lib/app-href";
 import { introSnapshot, payoffAtExpiry } from "@/lib/intro-examples";
+import { PriceMoneynessLink } from "@/components/moneyness-link";
 
 export const Route = createFileRoute("/intro")({ component: IntroPage });
 
@@ -44,6 +45,13 @@ function IntroPage() {
           is worth only its <strong>payoff</strong>: for a call, whatever the stock is above
           the strike, or zero if it finishes below; for a put, the other way around. That
           shape is the hockey stick. Drag the stock at expiry below to see it.
+        </p>
+        <p className="mt-3">
+          A call is <strong>in the money</strong> when the stock is already above the strike,{" "}
+          <strong>at the money</strong> when it sits at the strike, and{" "}
+          <strong>out of the money</strong> when it is below. A put runs the other way. Price
+          has the fuller definitions, including put-call parity.{" "}
+          <PriceMoneynessLink />
         </p>
         <HockeyStick defaultStrike={100} />
       </Section>
@@ -288,10 +296,10 @@ function HockeyStick({ defaultStrike }: { defaultStrike: number }) {
       <svg viewBox="0 0 316 100" className="h-36 w-full" role="img" aria-label="Call and put payoffs at expiry">
         <line x1="8" y1="80" x2="308" y2="80" stroke="var(--color-line)" />
         <line x1={x(strike)} y1="12" x2={x(strike)} y2="80" stroke="var(--color-muted)" strokeDasharray="3 3" />
-        <path d={putPath} fill="none" stroke="var(--color-fg)" strokeWidth="2" />
+        <path d={putPath} fill="none" stroke="var(--color-put)" strokeWidth="2" />
         <path d={callPath} fill="none" stroke="var(--color-brass)" strokeWidth="2" />
         <circle cx={x(spot)} cy={y(call)} r="3.5" fill="var(--color-brass)" />
-        <circle cx={x(spot)} cy={y(put)} r="3.5" fill="var(--color-fg)" />
+        <circle cx={x(spot)} cy={y(put)} r="3.5" fill="var(--color-put)" />
       </svg>
       <p className="mt-1 text-sm text-muted">
         Gold is the call payoff, white is the put. The dashed line is the strike. At stock{" "}

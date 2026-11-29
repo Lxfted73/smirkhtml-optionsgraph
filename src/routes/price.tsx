@@ -20,13 +20,31 @@ import { forwardPrice, quoteAt } from "@/lib/black76";
 import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
 import { missToBand, typeOutputMessage } from "@/lib/type-mode";
 import { priceTypeSteps } from "@/lib/page-type-steps";
-import { priceCase, priceLevel, type PriceLevel } from "@/lib/cases";
-import { priceStart } from "@/lib/case-starts";
+import { priceLevel, type PriceLevel } from "@/lib/cases";
+import { priceLiveCase, priceLiveStart, priceLiveValue } from "@/lib/case-live";
 import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
 import { NORMAL, PROBE_TRAVEL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
-import { priceCaseScenario } from "@/lib/price-case-scenarios";
+import { priceCaseScenario, priceCaseStory } from "@/lib/price-case-scenarios";
+import { PRICE_PRESETS } from "@/lib/price-presets";
+import { caseLineNote, caseLineNouns, presetNouns } from "@/lib/scenario-nouns";
+import { typeChartLit } from "@/lib/chart-lit";
+import {
+  DEEP_MONEYNESS_ONE_LINER,
+  INTRINSIC_DEF_ID,
+  INTRINSIC_ONE_LINER,
+  LOG_MONEYNESS_DEF_ID,
+  LOG_MONEYNESS_ONE_LINER,
+  MONEYNESS_DEF_ID,
+  MONEYNESS_PARAGRAPHS,
+  MONEYNESS_TITLE,
+  PARITY_DEF_ID,
+  PARITY_EXAMPLE_GAP,
+  PARITY_ONE_LINER,
+  moneynessCaption,
+} from "@/lib/moneyness";
+import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { BLACK76_DEF_ID, BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
@@ -79,7 +97,8 @@ function PricePage() {
   const caseId = useDeskStore((s) => s.priceCase);
   const rerollPrice = useDeskStore((s) => s.rerollPrice);
   const setCaseNumber = useDeskStore((s) => s.setPriceCase);
-  const band = priceCase(caseId);
+  const live = priceLiveCase(caseId);
+  const band = live;
   const quizLevel = priceLevel(caseId);
   const caseOn = useDeskStore((s) => s.caseOn.price);
   const setCaseOnFor = useDeskStore((s) => s.setCaseOn);
@@ -89,16 +108,20 @@ function PricePage() {
   const [freeLevel, setFreeLevel] = useState<PriceLevel>(quizLevel);
   const [holds, setHolds] = useState<HoldKey[]>(LEVEL_HOLDS[quizLevel]);
   const level = caseOn ? quizLevel : freeLevel;
+  const extraHolds = caseOn ? live.extraHoldKeys : [];
   const levelHolds = LEVEL_HOLDS[level];
+  const volHeld = extraHolds.includes("vol");
+  const strikeHeld = extraHolds.includes("strike");
   const held = {
-    spot: holds.includes("spot"),
-    days: holds.includes("days"),
-    rate: holds.includes("rate"),
-    div: holds.includes("div"),
+    spot: holds.includes("spot") || extraHolds.includes("spot"),
+    days: holds.includes("days") || extraHolds.includes("days"),
+    rate: holds.includes("rate") || extraHolds.includes("rate"),
+    div: holds.includes("div") || extraHolds.includes("div"),
   };
 
   // Case on: a free lever travels only the range priceCase samples. Case off: open travel, no snapping.
-  const heldByCase = (key: HoldKey) => caseOn && levelHolds.includes(key);
+  const heldByCase = (key: HoldKey) =>
+    caseOn && (levelHolds.includes(key) || extraHolds.includes(key));
   const travel = {
     spot: priceRange(level, "spot", caseOn),
     vol: priceRange(level, "vol", caseOn),
@@ -130,9 +153,11 @@ function PricePage() {
       setHolds([]);
       return;
     }
-    setHolds(LEVEL_HOLDS[quizLevel]);
-    applyPriceLevers(priceStart(caseId));
-  }, [caseOn, caseId, quizLevel, applyPriceLevers]);
+    const extra = live.extraHoldKeys.filter((k): k is HoldKey => k === "spot" || k === "days" || k === "rate" || k === "div");
+    setHolds([...new Set([...LEVEL_HOLDS[quizLevel], ...extra])]);
+    applyPriceLevers(priceLiveStart(caseId));
+    setProbePct(live.pinStrikePct);
+  }, [caseOn, caseId, quizLevel, applyPriceLevers, setProbePct]);
 
   useCaseUrl(caseId, setCaseNumber, caseOn);
   useEffect(() => {
@@ -154,23 +179,37 @@ function PricePage() {
   }
 
   function toggleHold(key: HoldKey) {
-    if (caseOn && levelHolds.includes(key)) return;
+    if (caseOn && (levelHolds.includes(key) || extraHolds.includes(key))) return;
     setHolds((current) =>
       current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
     );
   }
 
+  const activePreset = !caseOn
+    ? PRICE_PRESETS.find(
+        (preset) =>
+          Math.abs(spot - preset.spot) < 1e-9 &&
+          Math.abs(ratePct - preset.ratePct) < 1e-9 &&
+          Math.abs(divPct - preset.divPct) < 1e-9 &&
+          Math.abs(days - preset.days) < 1e-9 &&
+          Math.abs(atmPct - preset.atmPct) < 1e-9 &&
+          Math.abs(probePct - preset.probePct) < 1e-9,
+      )
+    : undefined;
+  const caseLine = caseOn ? priceCaseScenario(caseId) : null;
+  const nouns = caseOn ? caseLineNouns(caseLine) : presetNouns(activePreset?.id);
+
   const typeFields = [
-    !held.spot ? { key: "spot", label: "Spot", min: spotRange.min, max: spotRange.max } : null,
-    { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" },
+    !held.spot ? { key: "spot", label: nouns.labels.spot, min: spotRange.min, max: spotRange.max } : null,
+    !volHeld ? { key: "vol", label: nouns.labels.vol, min: volRange.min, max: volRange.max, suffix: "%" } : null,
     !held.days
-      ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" }
+      ? { key: "days", label: nouns.labels.days, min: daysRange.min, max: daysRange.max, suffix: "d" }
       : null,
     !held.rate
-      ? { key: "rate", label: "Rate %", min: rateRange.min, max: rateRange.max, suffix: "%" }
+      ? { key: "rate", label: nouns.labels.rate, min: rateRange.min, max: rateRange.max, suffix: "%" }
       : null,
     !held.div
-      ? { key: "div", label: "Dividend yield %", min: divRange.min, max: divRange.max, suffix: "%" }
+      ? { key: "div", label: nouns.labels.div, min: divRange.min, max: divRange.max, suffix: "%" }
       : null,
   ].filter((field): field is NonNullable<typeof field> => Boolean(field));
 
@@ -189,16 +228,13 @@ function PricePage() {
       else if (field.key === "days") next.days = parsed;
     }
     applyPriceLevers(next);
-    const time = next.days / 365;
-    const rate = next.ratePct / 100;
-    const dividend = next.divPct / 100;
-    const forward = forwardPrice(next.spot, rate, dividend, time);
-    const call = quoteAt(forward, forward, time, rate, dividend, next.atmPct / 100).call;
+    const value = priceLiveValue(next, caseOn ? live.pinStrikePct : 100, caseOn ? live.targetKind : "call");
+    const tag = !caseOn || live.targetKind === "call" ? "C" : live.targetKind === "put" ? "P" : "BE";
     if (!caseOn) {
-      guess.push({ message: `Model call ${num(call)}.`, summary: `C ${num(call)}`, inside: false });
+      guess.push({ message: `Model call ${num(value)}.`, summary: `C ${num(value)}`, inside: false });
       return;
     }
-    const { miss, inside } = missToBand(call, band.low, band.high);
+    const { miss, inside } = missToBand(value, band.low, band.high);
     guess.push({
       message: typeOutputMessage(
         miss,
@@ -206,7 +242,7 @@ function PricePage() {
         { level, caseOn },
         { unit: "dollars", digits: 2, aLot: 1, aBit: 0.25 },
       ),
-      summary: `C ${num(call)}`,
+      summary: `${tag} ${num(value)}`,
       inside,
     });
   }
@@ -218,6 +254,25 @@ function PricePage() {
     divPct: held.div ? divPct : undefined,
     free: typeFields.map((field) => field.label),
   });
+
+  const putFocus =
+    (caseOn && live.targetKind === "put") ||
+    (!caseOn && (activePreset?.id === "deep-itm-put" || activePreset?.id === "close-otm-put"));
+  const yours = typed && guess.pending ? band.low - 1 : priceLiveValue(
+    { spot, ratePct, divPct, days, atmPct },
+    caseOn ? live.pinStrikePct : probePct,
+    caseOn ? live.targetKind : "call",
+  );
+  const inside = caseOn && yours >= band.low && yours <= band.high;
+  const lit = typeChartLit({
+    caseOn,
+    typed,
+    hasGuess: !guess.pending,
+    dirty: guess.dirty,
+    inside,
+  });
+  const rowLabel =
+    live.targetKind === "put" ? "Put" : live.targetKind === "breakeven" ? "Breakeven (K + fee)" : "ATM call";
 
   return (
     <PageShell
@@ -252,7 +307,7 @@ function PricePage() {
       </p>
       <div className="mb-3 grid grid-cols-2 gap-2">
         <HoldSwitch
-          label="Spot"
+          label={nouns.labels.spot}
           on={held.spot}
           locked={caseOn && levelHolds.includes("spot")}
           onToggle={() => toggleHold("spot")}
@@ -262,7 +317,7 @@ function PricePage() {
           lockedNote="This case holds spot at its value. Turn Case off to free it."
         />
         <HoldSwitch
-          label="Days"
+          label={nouns.labels.days}
           on={held.days}
           locked={caseOn && levelHolds.includes("days")}
           onToggle={() => toggleHold("days")}
@@ -272,7 +327,7 @@ function PricePage() {
           lockedNote="This case holds days at its value. Turn Case off to free it."
         />
         <HoldSwitch
-          label="Rate"
+          label={nouns.labels.rate}
           on={held.rate}
           locked={caseOn && levelHolds.includes("rate")}
           onToggle={() => toggleHold("rate")}
@@ -311,11 +366,13 @@ function PricePage() {
           onNew={() => rerollPrice(level)}
           onEnter={setCaseNumber}
           task={TASK[level]}
-          scenario={priceCaseScenario(caseId)}
+          scenario={priceCaseStory(caseId)}
+          constraint={live.constraint.line}
+          thingsToNote={caseLineNote(caseLine) ?? undefined}
           rows={[
             {
-              label: "ATM call",
-              yours: typed && guess.pending ? band.low - 1 : model.atmCall,
+              label: rowLabel,
+              yours,
               low: band.low,
               high: band.high,
               format: (value) => num(value),
@@ -325,11 +382,15 @@ function PricePage() {
         />
       ) : null}
       <div>
-        <ChartDock>
-          <PriceChart />
+        <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
+          <PriceChart putFocus={putFocus} />
           <p className="mt-1 text-sm text-muted">
             Forward {num(model.forward)} · K {num(model.probeStrike)} ({probePct.toFixed(0)}% of F)
             · call {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
+          </p>
+          <p className="mt-0.5 text-xs text-muted md:text-sm">
+            Gold curve is the call · White curve is the put. {moneynessCaption(model.probeStrike, model.forward)}{" "}
+            <PriceMoneynessLink local />
           </p>
           <p
             className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted"
@@ -369,19 +430,24 @@ function PricePage() {
         ) : (
           <div className="mt-2">
             <SliderField
-              label="Strike, percent of forward"
+              label={nouns.labels.strike}
               definition="strike"
-              hint="The gold line on the chart. This is a readout strike, not a case lever."
+              definitionTerm={nouns.terms.strike?.term}
+              definitionText={nouns.terms.strike?.definition}
+              hint="The vertical line on the chart (gold for a call focus, white for a put focus). This is a readout strike, not a case lever."
               value={probePct}
               min={PROBE_TRAVEL.strike.open.min}
               max={PROBE_TRAVEL.strike.open.max}
               step={1}
               display={`${probePct.toFixed(0)}% F`}
               onChange={setProbePct}
+              disabled={strikeHeld}
             />
             <SliderField
-              label="Spot"
+              label={nouns.labels.spot}
               definition="spot"
+              definitionTerm={nouns.terms.spot?.term}
+              definitionText={nouns.terms.spot?.definition}
               reason={freeReason("spot", "spot")}
               hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))}
               value={spot}
@@ -393,8 +459,10 @@ function PricePage() {
               disabled={held.spot}
             />
             <SliderField
-              label="ATM vol"
+              label={nouns.labels.vol}
               definition="vol"
+              definitionTerm={nouns.terms.vol?.term}
+              definitionText={nouns.terms.vol?.definition}
               reason={freeReason("vol")}
               hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)}
               value={atmPct}
@@ -403,10 +471,13 @@ function PricePage() {
               step={0.5}
               display={pct(atmPct / 100)}
               onChange={setAtmPct}
+              disabled={volHeld}
             />
             <SliderField
-              label="Days"
+              label={nouns.labels.days}
               definition="days"
+              definitionTerm={nouns.terms.days?.term}
+              definitionText={nouns.terms.days?.definition}
               reason={freeReason("days", "days")}
               hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))}
               value={days}
@@ -418,8 +489,10 @@ function PricePage() {
               disabled={held.days}
             />
             <SliderField
-              label="Rate"
+              label={nouns.labels.rate}
               definition="rate"
+              definitionTerm={nouns.terms.rate?.term}
+              definitionText={nouns.terms.rate?.definition}
               reason={freeReason("rate", "rate")}
               hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))}
               value={ratePct}
@@ -431,8 +504,10 @@ function PricePage() {
               disabled={held.rate}
             />
             <SliderField
-              label="Dividend yield"
+              label={nouns.labels.div}
               definition="div"
+              definitionTerm={nouns.terms.div?.term}
+              definitionText={nouns.terms.div?.definition}
               reason={freeReason("div", "div")}
               hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))}
               value={divPct}
@@ -452,11 +527,11 @@ function PricePage() {
           "It matters because the fee is the quote: five inputs turn into one dollar number, and moving one lever at a time shows which ones the fee actually leans on. The strike is redrawn at the forward, so dragging spot prices a new at-the-money option on a more or less expensive stock. It does not show an old option sliding into the money. On an at-the-money call the rate lifts the forward and the discount pulls the fee back by the same amount, so those two cancel.",
         ]}
         steps={[
-          "The horizontal axis is the strike, in dollars. The vertical axis is the option price, in dollars. The gold curve is the call. The light curve is the put.",
+          "The horizontal axis is the strike, in dollars. The vertical axis is the option price, in dollars. The gold curve is the call. The white curve is the put.",
           "The call falls as the strike rises. The put rises. They cross near the forward.",
           "Raise ATM vol and both curves lift. Vol prices uncertainty, not a direction. Raise days and both curves lift too, because more time means more room for a large move.",
           "Raise spot and the picture slides right, because the forward moved with the spot. Raise the rate and it slides right too, but the at-the-money fee barely changes, because the discount pulls it back. Raise the dividend yield and it slides left and the at-the-money fee falls.",
-          "The vertical gold line is the strike being read. The prices under the chart are that strike.",
+          "The vertical line is the strike being read (gold for a call focus, white for a put focus). The prices under the chart are that strike.",
         ]}
         terms={[
           {
@@ -474,6 +549,34 @@ function PricePage() {
           },
           { term: "Call", def: "The right to buy at K. Worth more when K is below the forward." },
           { term: "Put", def: "The right to sell at K. Worth more when K is above the forward." },
+          {
+            id: MONEYNESS_DEF_ID,
+            term: MONEYNESS_TITLE,
+            def: MONEYNESS_PARAGRAPHS.join(" "),
+          },
+          {
+            id: PARITY_DEF_ID,
+            term: "Put-call parity",
+            def: PARITY_ONE_LINER,
+          },
+          {
+            id: INTRINSIC_DEF_ID,
+            term: "Intrinsic and time value",
+            def: INTRINSIC_ONE_LINER,
+          },
+          {
+            term: "Deep, near, and far from the money",
+            def: DEEP_MONEYNESS_ONE_LINER,
+          },
+          {
+            id: LOG_MONEYNESS_DEF_ID,
+            term: "Moneyness as K/F and as ln(K/F)",
+            def: LOG_MONEYNESS_ONE_LINER,
+          },
+          {
+            term: "Delta as a moneyness proxy",
+            def: "Desks often quote moneyness in delta instead of K/F. That note lives on the Delta page and later, after delta has been introduced.",
+          },
           {
             term: "Hard levels",
             def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points, and an ATM vol of ${NORMAL.vol.mean}% give or take ${NORMAL.vol.sd} points. Think a vol spike, a very high or very low rate, or a big dividend.`,

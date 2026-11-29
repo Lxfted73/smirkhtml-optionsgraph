@@ -28,16 +28,22 @@ export function useTypedGuess() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [history, setHistory] = useState<TypedGuess[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
   const onDraft = (key: string, value: string) => {
     setDrafts((current) => ({ ...current, [key]: value }));
     setError(null);
+    setDirty(true);
   };
   const reset = useCallback(() => {
     setDrafts({});
     setHistory([]);
     setError(null);
+    setDirty(false);
   }, []);
-  const push = (guess: TypedGuess) => setHistory((current) => [...current, guess]);
+  const push = (guess: TypedGuess) => {
+    setHistory((current) => [...current, guess]);
+    setDirty(false);
+  };
   return {
     drafts,
     onDraft,
@@ -46,6 +52,7 @@ export function useTypedGuess() {
     error,
     setError,
     reset,
+    dirty,
     pending: history.length === 0,
     latest: history.length ? history[history.length - 1] : undefined,
   };

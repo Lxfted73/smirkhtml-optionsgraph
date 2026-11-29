@@ -1,0 +1,192 @@
+/**
+ * Seeded, realistic constraints on case pages. Offset 302, so targets (page
+ * offsets 1–5), starts (101–105), and Price scenario lines (202) stay put.
+ *
+ * Same case number still picks the same constraint every time. Applying a
+ * constraint can change the live inputs, locks, and target versus the raw
+ * generator; the raw draws in cases.ts are unchanged.
+ *
+ * Fixed-delta is not used on Forward or Price (Delta comes later in the nav).
+ */
+import { levelOfCase, type CaseLevel } from "./case-number.ts";
+import { tonesOf, type Tones } from "./price-case-scenarios.ts";
+
+export const CONSTRAINT_OFFSET = 302;
+
+export type ConstraintKind =
+  | "atm-call"
+  | "fixed-delta"
+  | "premium-budget"
+  | "earnings"
+  | "futures"
+  | "rate-shock"
+  | "parity"
+  | "breakeven";
+
+export type ConstraintPage = "forward" | "price" | "delta" | "iv" | "smile";
+
+export type ConstraintPick = {
+  kinds: readonly ConstraintKind[];
+  line: string;
+};
+
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const LINES: Record<ConstraintKind, string> = {
+  "atm-call": "This call is struck at the money: the strike is pinned at the forward (K = F).",
+  "fixed-delta": "Land the 25-delta strike, as a share of the forward, for this tape.",
+  "premium-budget": "The desk has a premium budget for this option; land the fee inside the band.",
+  earnings: "Earnings are in 7 days, so time is locked short and the tape is priced for a jump.",
+  futures: "This is a futures option, so the yield matches the rate (q = r) and the forward equals spot.",
+  "rate-shock": "A rate shock just reprinted the carry; time and the dividend stay put.",
+  parity: "The call and the put share this strike. Parity ties their prices: land the put.",
+  breakeven: "Land the fee so the breakeven — strike plus the premium — sits in the band.",
+};
+
+function lineOf(kinds: readonly ConstraintKind[]): string {
+  return kinds.map((k) => LINES[k]).join(" ");
+}
+
+/** Allowed constraint bundles, by page and level. Combos appear only at L4–L5. */
+export const CONSTRAINT_POOL: Record<ConstraintPage, Record<CaseLevel, readonly (readonly ConstraintKind[])[]>> = {
+  forward: {
+    1: [["futures"]],
+    2: [["futures"]],
+    3: [["futures"], ["rate-shock"]],
+    4: [["futures"], ["rate-shock"]],
+    5: [["futures"], ["rate-shock"]],
+  },
+  price: {
+    1: [["atm-call"], ["futures"], ["earnings"]],
+    2: [["atm-call"], ["futures"], ["earnings"]],
+    3: [
+      ["atm-call"],
+      ["futures"],
+      ["earnings"],
+      ["premium-budget"],
+      ["rate-shock"],
+      ["breakeven"],
+    ],
+    4: [
+      ["atm-call"],
+      ["futures"],
+      ["earnings"],
+      ["premium-budget"],
+      ["rate-shock"],
+      ["breakeven"],
+      ["parity"],
+      ["earnings", "futures"],
+      ["futures", "breakeven"],
+      ["parity", "futures"],
+      ["rate-shock", "futures"],
+    ],
+    5: [
+      ["atm-call"],
+      ["futures"],
+      ["earnings"],
+      ["premium-budget"],
+      ["rate-shock"],
+      ["breakeven"],
+      ["parity"],
+      ["earnings", "futures"],
+      ["futures", "breakeven"],
+      ["parity", "futures"],
+      ["rate-shock", "futures"],
+      ["earnings", "premium-budget"],
+    ],
+  },
+  delta: {
+    1: [["fixed-delta"], ["earnings"], ["futures"]],
+    2: [["fixed-delta"], ["earnings"], ["futures"]],
+    3: [["fixed-delta"], ["earnings"], ["futures"]],
+    4: [["fixed-delta"], ["earnings"], ["futures"], ["fixed-delta", "earnings"], ["fixed-delta", "futures"]],
+    5: [["fixed-delta"], ["earnings"], ["futures"], ["fixed-delta", "earnings"], ["fixed-delta", "futures"]],
+  },
+  iv: {
+    1: [["atm-call"], ["earnings"], ["futures"]],
+    2: [["atm-call"], ["earnings"], ["futures"]],
+    3: [["atm-call"], ["earnings"], ["futures"], ["premium-budget"], ["fixed-delta"], ["rate-shock"]],
+    4: [
+      ["atm-call"],
+      ["earnings"],
+      ["futures"],
+      ["premium-budget"],
+      ["fixed-delta"],
+      ["rate-shock"],
+      ["fixed-delta", "earnings"],
+      ["futures", "fixed-delta"],
+    ],
+    5: [
+      ["atm-call"],
+      ["earnings"],
+      ["futures"],
+      ["premium-budget"],
+      ["fixed-delta"],
+      ["rate-shock"],
+      ["fixed-delta", "earnings"],
+      ["futures", "fixed-delta"],
+    ],
+  },
+  smile: {
+    1: [["atm-call"], ["earnings"], ["futures"]],
+    2: [["atm-call"], ["earnings"], ["futures"]],
+    3: [["atm-call"], ["earnings"], ["futures"], ["fixed-delta"]],
+    4: [["atm-call"], ["earnings"], ["futures"], ["fixed-delta"], ["fixed-delta", "earnings"]],
+    5: [["atm-call"], ["earnings"], ["futures"], ["fixed-delta"], ["fixed-delta", "earnings"]],
+  },
+};
+
+const FALLBACK: Record<ConstraintPage, readonly ConstraintKind[]> = {
+  forward: ["futures"],
+  price: ["atm-call"],
+  delta: ["fixed-delta"],
+  iv: ["atm-call"],
+  smile: ["atm-call"],
+};
+
+/** Pages that may use a fixed-delta constraint. Forward and Price must not. */
+export const FIXED_DELTA_PAGES: readonly ConstraintPage[] = ["delta", "iv", "smile"];
+
+export function constraintFitsPrice(kinds: readonly ConstraintKind[], tones: Tones): boolean {
+  if (kinds.includes("earnings") && tones.days === "leap") return false;
+  return true;
+}
+
+export function allowedConstraints(
+  page: ConstraintPage,
+  level: CaseLevel,
+  tones?: Tones,
+): (readonly ConstraintKind[])[] {
+  const pool = CONSTRAINT_POOL[page][level];
+  const filtered =
+    page === "price" && tones ? pool.filter((kinds) => constraintFitsPrice(kinds, tones)) : [...pool];
+  return filtered.length ? filtered : [FALLBACK[page]];
+}
+
+export function caseConstraint(
+  page: ConstraintPage,
+  caseId: number,
+  tones?: Tones,
+): ConstraintPick {
+  const level = levelOfCase(caseId);
+  const pool = allowedConstraints(page, level, tones);
+  const rand = rng(caseId * 1000 + CONSTRAINT_OFFSET);
+  const kinds = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!;
+  return { kinds, line: lineOf(kinds) };
+}
+
+export function priceCaseConstraint(caseId: number, input: { atmPct: number; days: number; ratePct: number; divPct: number }): ConstraintPick {
+  return caseConstraint("price", caseId, tonesOf(input));
+}
+
+export function hasKind(pick: ConstraintPick, kind: ConstraintKind): boolean {
+  return pick.kinds.includes(kind);
+}

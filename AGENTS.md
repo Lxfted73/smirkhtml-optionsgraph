@@ -42,6 +42,13 @@ Do not “fix” these in a drive-by unless the task is lint.
 | `src/lib/cases.ts` | Target generators (seeded). Price bands (`PRICE_TOLERANCE` share/floor) live here |
 | `src/lib/case-number.ts` | Case numbers 10000–59999, `?case=` |
 | `src/lib/case-starts.ts` | Seeded lever starts that must open outside the band |
+| `src/lib/case-constraints.ts` | Seeded live constraints (offset 302): ATM call, fixed-delta, earnings, futures, etc. |
+| `src/lib/case-live.ts` | Live wrappers over the raw generators; pages should use these |
+| `src/lib/case-stories.ts` | Fuller case stories on Forward, Delta, IV, Smile (offset 202 per page) |
+| `src/lib/moneyness.ts` | ATM/ITM/OTM, parity, intrinsic vs time value, K/F and log-moneyness |
+| `src/lib/scenario-nouns.ts` | Price slider nouns and “Things to note” for presets and seeded case lines |
+| `src/lib/chart-lit.ts` | Type-mode-only chart glow after an inside submit |
+| `src/lib/inside-pulse.ts` | One-shot 400ms inside-band pulse (CaseMark and ChartDock) |
 | `src/lib/case-schema.ts` | Interchange format `smirk-cases/1` |
 | `src/lib/case-reasons.ts` | Why a case clipped a lever |
 | `src/lib/equations.ts` | Bottom-of-page formulas and “where” lists |
@@ -51,9 +58,11 @@ Do not “fix” these in a drive-by unless the task is lint.
 | `src/lib/iv-type.ts`, `iv-steps.ts` | IV-specific Type-mode miss text and steps |
 | `src/lib/*-presets.ts` | Named teaching presets (Forward, Price, Delta) |
 | `src/lib/intro-examples.ts` | Intro “Go deeper” numbers, computed from Black-76 |
-| `src/lib/delta-snap.ts` | Inspection snap (Delta and Probe): ATM and 10/25/50/75/90 call Δ strikes |
+| `src/lib/delta-snap.ts` | Inspection snap (Delta and Probe): ATM and 10/25/50/75/90 call Δ strikes. Also Smile-page 90% / 25ΔP / 25ΔC read markers (`smileReadMarkers`) |
 | `src/lib/app-href.ts` | In-app hrefs that keep the Pages base path |
-| `src/components/desk-ui.tsx` | Shell, nav, charts, Guide, help jump, preset rows, CaseMark |
+| `src/components/desk-ui.tsx` | Shell, nav, charts, Guide, help jump, preset rows, CaseMark, ChartDock |
+| `src/components/inspection-snap.tsx` | Shared Delta/Probe snap bar (compact on mobile) |
+| `src/components/moneyness-link.tsx` | “More on Price →” jump to `#def-moneyness` |
 | `src/components/type-panel.tsx` | Shared Slide/Type tabs, type form, Show steps |
 | `src/routes/intro.tsx` | Intro |
 | `src/routes/index.tsx` | Forward (`/`) |
@@ -75,12 +84,12 @@ Nav in `desk-ui.tsx`: Intro, Forward, Price, Delta, IV, Smile, Probe.
 | Price | `/price` | What does the option cost under Black-76, and which inputs produce a given fee? |
 | Delta | `/delta` | How much does the option move for a small move in the forward, and which strike is 25-delta? Inspection strike snaps to ATM and 10/25/50/75/90 call Δ (put equivalents are the same strikes). |
 | IV | `/iv` | Given one option’s market price, what vol makes the model price match it? |
-| Smile | `/smile` | Given \(\sigma(k)=\sigma_{\mathrm{ATM}}+\alpha k+\beta k^2\), what vol does each strike have? |
+| Smile | `/smile` | Given \(\sigma(k)=\sigma_{\mathrm{ATM}}+\alpha k+\beta k^2\), what vol does each strike have? The chart marks the 90% skew point (\(K=0.90\times F\)) and the 25Δ put and call, using the same solvers as the 90% skew and 25Δ-gap readouts. |
 | Probe | `/probe` | At one strike, what are the Black-76 pieces and the Greeks? (No cases.) The strike selector snaps to ATM and 10/25/50/75/90 call Δ, same helper as Delta. |
 
 IV is one option (price → vol). Smile is the curve across strikes. After an IV case is inside, a link hands off to Smile at the same case number.
 
-**Inspection snap** (`delta-snap.ts`, shared bar in `inspection-snap.tsx`): Delta and Probe both have a gold inspection line, labelled ticks, a strike slider, and chips (10Δ, 25Δ, 50Δ, ATM, 75Δ, 90Δ). Snap pulls the *inspection* strike (K as a percent of F) onto the nearest tick inside a window of about 2% of F. It does **not** move the other levers (days, ATM vol, α, β). On Delta the case is still “put the 25Δ put on the band” by changing those levers, so snapping the readout does not solve the case. 50Δ is not ATM: ATM is \(K=F\); 50Δ is \(K=F\cdot\exp(\tfrac12\sigma^2 T)\). A 25Δ call is the same strike as a 75Δ put. Chips for strikes that fall off the chart (or, on Probe, outside the current 80–120 case travel) are disabled. Snap targets are **forward** call delta \(N(d1)\). Probe’s Delta row is **spot** delta \(e^{-qT}N(d1)\), so a 25Δ tick can read a little under 0.250; Probe then shows one short clarifying line. `npm run test:delta-snap` and `npm run test:probe-snap` tap the chips in WebKit at 402×874.
+**Inspection snap** (`delta-snap.ts`, shared bar in `inspection-snap.tsx`): Delta and Probe both have a gold inspection line, labelled ticks, a strike slider, and chips (10Δ, 25Δ, 50Δ, ATM, 75Δ, 90Δ). Snap pulls the *inspection* strike (K as a percent of F) onto the nearest tick inside a window of about 2% of F. It does **not** move the other levers (days, ATM vol, α, β). On Delta the case is still “put the 25Δ put on the band” by changing those levers, so snapping the readout does not solve the case. 50Δ is not ATM: ATM is \(K=F\); 50Δ is \(K=F\cdot\exp(\tfrac12\sigma^2 T)\). A 25Δ call is the same strike as a 75Δ put. Chips for strikes that fall off the chart (or, on Probe, outside the current 80–120 case travel) are disabled. Snap targets are **forward** call delta \(N(d1)\). Probe’s Delta row is **spot** delta \(e^{-qT}N(d1)\), so a 25Δ tick can read a little under 0.250; Probe then shows one short clarifying line. `npm run test:delta-snap` and `npm run test:probe-snap` tap the chips in WebKit at 402×874. On phones the snap bar is one compact, horizontally scrollable row so the levers and text below stay readable; Delta and Probe also use a shorter `ChartFrame` (`32svh`). The 90% / 25ΔP / 25ΔC dots are a Smile-page-only `readMarks` prop, so Probe’s snap ticks are not cluttered.
 
 
 ## Case numbers
@@ -121,7 +130,9 @@ Named teaching examples, not case numbers. Picking one turns that page’s Case 
 - **Price** (`price-presets.ts`): 25 teaching scenarios in a grouped dropdown (Everyday names, Events and high vol, Moneyness, Time and rates, Index and futures). The original eight (Calm blue-chip, Earnings week, Deep ITM call, OTM lottery call, 180-day LEAP, High-rate 2023, High-dividend stock, Put-call parity) keep the same levers. New ones include a low-vol utility, pre-earnings stock, meme-style high IV, gold and crude futures (q = r so F = S), equity index, zero-rate era, short-dated and 365-day tenors, and deep ITM/OTM puts. The chip row was folded into the dropdown for mobile. Case-number scenario lines in `price-case-scenarios.ts` are unchanged.
 - **Delta** (`delta-presets.ts`): the Price-like set where it still makes sense, plus a 25-delta put. The dollar line (stock up $1, option move, 100-contract hedge, rough ITM probability) is computed from `quoteAt`, not invented
 - **Smile** also has in-page shape chips in `desk-ui.tsx` (Flat, Equity smirk, Steep fear, FX smile): these set α and β, and are not the same as the named scenario rows above
-- **Price case scenarios** (`price-case-scenarios.ts`, offset **202**, distinct from the target offset 2 and the start offset 102): every Price case gets one short illustrative line, chosen from a pool of twenty, that fits its vol / days / rate / dividend buckets (high vol → event or earnings style; days ≥ 90 → a LEAP line). Same muted one-line style, no new colors. Shown in the case card as “· illustrative”
+- **Price case scenarios** (`price-case-scenarios.ts`, offset **202**, distinct from the target offset 2 and the start offset 102): every Price case gets one short illustrative line, chosen from a pool of twenty, that fits its vol / days / rate / dividend buckets (high vol → event or earnings style; days ≥ 90 → a LEAP line). Same muted one-line style, no new colors. Shown in the case card as “· illustrative”. The `.line` field stays ≤ 40 characters and has no periods; fuller stories and “Things to note” live in side maps keyed by that line, so the seed-to-line mapping does not move.
+- **Case stories** (`case-stories.ts`, also offset 202, independently per page): Forward, Delta, IV, and Smile each get a two- or three-sentence story consistent with the live levers, without revealing the answer.
+- **Scenario nouns and notes** (`scenario-nouns.ts`): when a Price teaching preset or a seeded case line is active, slider summaries and definitions use that scenario’s names (for example “Crude futures price (S)”), with the symbol kept. With no scenario, they fall back to the generic labels. Each preset and seeded line also has a short “Things to note” decision consequence, educational, not advice.
 - **Probe** has six teaching presets reused from Delta (calm blue-chip, earnings week, deep ITM call, OTM lottery, 180-day LEAP, 25-delta put). Probe has no case numbers, levels, or Type mode
 
 ## Type mode
@@ -137,6 +148,24 @@ On every case page: Forward, Price, Delta, IV, Smile. Probe has no cases and no 
 - Other pages use `typeOutputMessage` + `missToBand` (signed distance to the nearer band edge). Buckets: Forward \(>2\) / \(\ge 0.5\) dollars; Price \(>1\) / \(\ge 0.25\) dollars; Delta \(>0.05\) / \(\ge 0.015\) in \(K/F\); Smile \(>0.05\) / \(\ge 0.01\) in vol
 - “Show steps” is collapsed by default. It may fill this case’s **known** inputs and the method, and must not print the solved value. IV: `iv-steps.ts`. Other case pages: `page-type-steps.ts` + shared `TypePanel`
 - IV still has its own type form; the other four case pages share `TypePanel`
+- **Chart glow** (`typeChartLit`): the dock lights (`chart-lit`) only in Type mode, after a submitted guess lands in the band, and it clears when the typed input is dirty. Slider mode does not glow — the sliders already pulse on the CaseMark band, and a glowing chart would make sweeping too easy.
+- **Inside pulse** (`inside-pulse.ts`, 400ms `inside-enter`): CaseMark and the chart dock both play a one-shot pulse the first time a case lands in the band, including on Delta. The pulse respects `prefers-reduced-motion` (animation: none). This is separate from the Type-only glow.
+
+## Live constraints
+
+Pages should read `priceLiveCase` / `forwardLiveCase` / `deltaLiveCase` / `ivLiveCase` / `smileLiveCase` (and the matching `*LiveStart`) from `case-live.ts`. Raw `priceInputs`, `priceCase`, and the other generators stay unchanged so range tests and the Price line mapping do not move. Constraints are seeded at offset **302**. Case numbers stay deterministic; the live content of a number can differ from the pre-wrapper generators.
+
+Fixed-delta never appears on Forward or Price (Delta comes later in the nav). Futures and rate-shock may change r, q, or days on Price, Forward, and IV. On Delta and Smile, futures is story-only: those pages have no r or q levers, and writing the shared store would leak onto Price. Locked levers are visibly disabled. Forward L1 futures locks rate and days, frees dividend, targets \(F=S\), and lengthens a short tenor when needed so a start at a dividend extreme can sit outside the (wide) L1 band.
+
+| Page | L1–L2 | L3 | L4–L5 |
+| --- | --- | --- | --- |
+| Forward | futures | + rate shock | + rate shock |
+| Price | ATM call, futures, earnings | + premium budget, rate shock, breakeven | + parity and combined constraints |
+| Delta | fixed-delta, earnings, futures (story-only) | same | + combined fixed-delta with earnings or futures |
+| IV | ATM call, earnings, futures | + premium budget, fixed-delta, rate shock | + combined fixed-delta with earnings or futures |
+| Smile | ATM call, earnings, futures (story-only) | + fixed-delta | + fixed-delta with earnings |
+
+A **Strategies** page (after Probe) with short hedging notes on the relevant pages, and a Price **Compare** overlay (ghost curves for time and rates), are queued to start after this batch is live. Do not begin them in the same push.
 
 ## Case files (`smirk-cases/1`)
 
@@ -157,8 +186,10 @@ The running app still regenerates every case from its number; it has no import p
 - Each teaching page has “How to read the graph” (purpose, graph steps, definitions) and an Equations block at the **bottom**, not next to the chart. Intro has Definitions only.
 - Help: “Stuck? Definitions & equations ↓” under the title; a floating `?` (bottom-right, safe-area) opens a short menu — How to read the graph, Definitions, Equations, and Deeper notes when that section exists. Jumps use `jumpToSection` in `src/lib/help-jump.ts`: they scroll the document so the target sits just under the sticky nav, which also unsticks the phone `ChartDock`. (WebKit `scrollIntoView` plus a nav-only `scroll-margin` was stopping short, leaving the heading mid-screen under the chart.) After a jump, Back returns to the prior scroll position. The button hides while those sections are in view (`HelpJump` / `StuckLink` in `desk-ui.tsx`). `npm run test:help-jump` taps each item in WebKit at 402×874.
 - Black-76: Price, Delta, IV, Smile, and Probe all include the one-line definition from `BLACK76_ONE_LINER`. The Black–Scholes contrast and a live d1 walk-through live only in Probe’s collapsible **Deeper notes**. Price, Delta, IV, and Smile link there with “Go deeper on Probe →”. Price also has a Black-76 link under the price readout that jumps to the in-page definition (`#def-black-76`); that definition and the readout row also link to Probe’s Deeper notes. Probe’s Deeper notes also have a special note, “ATM delta ≈ 0.51 is not a 51% chance”: at K = F, N(d1) > 0.5 while the ITM chance N(d2) < 0.5; rates and dividends matter only if ATM means K = S. The Delta page points to that note from the 50Δ / ATM snap.
-- Phone layout targets an iPhone 17-sized viewport (402×874 in the Playwright smokes). `ChartDock` is sticky under the nav on small screens (`top: calc(3.75rem + env(safe-area-inset-top))`, height `38svh`) and static on `md+`.
+- Phone layout targets an iPhone 17-sized viewport (402×874 in the Playwright smokes). `ChartDock` is sticky under the nav on small screens (`top: calc(3.75rem + env(safe-area-inset-top))`, height `38svh`, or `32svh` when `ChartFrame` is `compact` on Delta and Probe) and static on `md+`.
 - Touch targets use `min-h-11`. Do not overflow horizontally at 402px.
+- Moneyness lives primarily on Price (`#def-moneyness`): ATM vs ITM vs OTM vs the forward (some desks use S); put-call parity in Black-76 form \(C-P=e^{-rT}(F-K)\) with a dollar example computed from the identity; intrinsic vs time value; deep / near-the-money as a teaching rule of thumb; moneyness as \(K/F\) and \(k=\ln(K/F)\). Intro has a short vocab sentence plus a link. Other pages have a one-liner and “More on Price →”. Delta as a moneyness proxy is explained on Delta and later pages only.
+- Put price, payoff, and delta curves are `--color-put` (`#ffffff`). Calls stay brass. When a view is put-focused (parity cases, put presets), the inspection line is white too.
 
 ## Deploy
 

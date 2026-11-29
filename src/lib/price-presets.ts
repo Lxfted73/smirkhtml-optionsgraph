@@ -194,7 +194,7 @@ export const PRICE_PRESETS: readonly PricePreset[] = [
     name: "Deep ITM put",
     group: "Moneyness",
     description:
-      "The gold line is a put struck at 125% of the forward, already well in the money. Most of its value is intrinsic; raising vol adds less than it would at the money. Figures are illustrative.",
+      "The white line is a put struck at 125% of the forward, already well in the money. Most of its value is intrinsic; raising vol adds less than it would at the money. Figures are illustrative.",
     spot: 100,
     days: 30,
     ratePct: 4,

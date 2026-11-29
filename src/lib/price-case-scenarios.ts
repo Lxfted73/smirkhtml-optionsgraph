@@ -1,7 +1,9 @@
 /**
  * Short illustrative scenario lines for Price cases. The line is chosen from the
- * case number (seed offset 202) so targets and starts stay put. Each line must
- * fit the case's vol, days, rate, and dividend buckets.
+ * case number (seed offset 202) so the mapping stays put. Each line must fit
+ * the case's vol, days, rate, and dividend buckets. A longer story and a
+ * "Things to note" line are looked up from that same line; they do not change
+ * which item is picked.
  */
 import { priceInputs } from "./cases.ts";
 
@@ -76,13 +78,49 @@ function rng(seed: number): () => number {
   };
 }
 
-/** Illustrative scenario line for a Price case number. Deterministic; does not change the target. */
-export function priceCaseScenario(caseId: number): string {
+
+
+/** Two or three sentences for the case card. Does not name the target value. */
+export const PRICE_CASE_STORIES: Record<string, string> = {
+  "Utility, quiet month": "This case is a utility: a steady name in a quiet month. Vol is calm, and the dividend is a real part of the carry, the way a regulated payer often looks. Find the fee for an at-the-money call that would fit that book.",
+  "Consumer staple, calm tape": "This case is a consumer staple on a calm tape. The name pays a regular dividend and is not being priced for a shock. Find the at-the-money call fee in that quiet setting.",
+  "Blue-chip, quiet month": "This case is a blue-chip in a quiet month. Nothing unusual is in the carry or the vol, just a regular name and a short window. Find the at-the-money call fee for that setup.",
+  "Index, ordinary month": "This case is an equity index in an ordinary month. Index vol is typically moderate, and the dividend is the usual basket yield. Find the at-the-money call fee a desk would quote on that index.",
+  "Bank, ordinary month": "This case is a bank in an ordinary month. Vol is in a normal range, and the name still pays a dividend. Find the at-the-money call fee for that book.",
+  "Semiconductor, ordinary month": "This case is a semiconductor name in an ordinary month. The yield is thin or modest, as it often is for a chip maker, and vol is not in an event spike. Find the at-the-money call fee.",
+  "Energy name, ordinary month": "This case is an energy name in an ordinary month. Vol is typical, not a shock, and the carry is unremarkable. Find the at-the-money call fee for that tape.",
+  "Chip stock before earnings": "This case is a chip stock in a short window before earnings. Vol is elevated because a print is still in the life of the option, and the yield is thin. Find the at-the-money call fee that prices that event risk.",
+  "Software name, earnings month": "This case is a software name in an earnings month. The window is short, vol is rich, and there is little or no dividend. Find the at-the-money call fee for that eventful week or two.",
+  "Biotech, event month": "This case is a biotech in an eventful stretch. Vol is high because a catalyst sits in the window, and the name pays little or no dividend. Find the at-the-money call fee that would go with that risk.",
+  "Airline, high-vol month": "This case is an airline in a high-vol month. The name can jump on fuel, traffic, or headlines, so the option is being priced for a larger move. Find the at-the-money call fee in that noisy tape.",
+  "Gold miner, eventful month": "This case is a gold miner in an eventful month. Vol is elevated, as it often is when the metal or the mine is in the news. Find the at-the-money call fee for that setup.",
+  "Blue-chip, long-dated LEAP": "This case is a blue-chip with a long-dated LEAP. Time is stretched, so the fee has more room to build than a one-month quote. Find the at-the-money call fee for that longer window.",
+  "Index LEAP": "This case is an equity-index LEAP. Vol is ordinary, and the long tenor lets carry and time value both build. Find the at-the-money call fee on that longer-dated index option.",
+  "Growth-name LEAP": "This case is a growth name with a long-dated LEAP. The yield is low or modest, and the long window is the main feature. Find the at-the-money call fee for that LEAP.",
+  "High-vol LEAP": "This case is a high-vol name with a long-dated LEAP. Both time and a rich vol are in the quote, so the fee can be large even without a near event. Find the at-the-money call fee for that longer, noisier window.",
+  "High-rate 2023, ordinary name": "This case is an ordinary name in a high-rate, 2023-style setting. Borrowing costs are elevated, so the forward sits further above spot than in a quiet-rate year. Find the at-the-money call fee under that carry.",
+  "Zero-rate era, equity": "This case is an equity in a near-zero-rate setting, like the 2020–21 era. The dividend can outrun the rate, so the forward may sit a little below spot. Find the at-the-money call fee in that carry.",
+  "Bank after rate decision": "This case is a bank around a rate decision. Vol can be ordinary or elevated, and the rate backdrop is not a low-rate regime. Find the at-the-money call fee that would go with that tape.",
+  "REIT, ordinary month": "This case is a REIT in an ordinary month. The dividend is high, so it pulls the forward down, and vol is not in a shock. Find the at-the-money call fee for that high-yield name.",
+};
+
+export function pickPriceScenario(caseId: number): PriceScenario {
   const tones = tonesOf(priceInputs(caseId));
   const pool = eligibleScenarios(tones);
   if (!pool.length) {
     throw new Error(`No Price scenario fits case ${caseId} (${tones.vol}, ${tones.days}, ${tones.rate}, ${tones.div})`);
   }
   const rand = rng(caseId * 1000 + PRICE_SCENARIO_OFFSET);
-  return pool[Math.floor(rand() * pool.length)]!.line;
+  return pool[Math.floor(rand() * pool.length)]!;
+}
+
+/** Illustrative scenario line for a Price case number. Deterministic; does not change which item is picked. */
+export function priceCaseScenario(caseId: number): string {
+  return pickPriceScenario(caseId).line;
+}
+
+/** Longer story for the same picked line. */
+export function priceCaseStory(caseId: number): string {
+  const line = priceCaseScenario(caseId);
+  return PRICE_CASE_STORIES[line] ?? line;
 }

@@ -8,6 +8,8 @@ import {
   isOnTarget,
   putCallDeltaIdentityHolds,
   snapProbePct,
+  smileReadMarkers,
+  spaceSmileMarkerLabels,
   strikeForCallDelta,
   visibleSnapTargets,
 } from "./delta-snap.ts";
@@ -82,5 +84,34 @@ describe("delta snap", () => {
     for (const t of targets) {
       assert.ok(t.probePct >= SNAP_RANGE.min && t.probePct <= SNAP_RANGE.max);
     }
+  });
+});
+
+describe("smile read markers", () => {
+  const input = { forward: 100, time: 30 / 365, atm: 0.22, slope: -0.45, convexity: 0.35 };
+
+  it("puts 90% at K = 0.90×F and 25Δ marks on the smile's deltaStrikes", () => {
+    const marks = smileReadMarkers(input);
+    const byId = Object.fromEntries(marks.map((m) => [m.id, m]));
+    assert.equal(byId["skew-90"].strike, 0.9 * input.forward);
+    assert.equal(byId["skew-90"].label, "90%");
+    const solved = deltaStrikes(input.forward, input.time, input.atm, input.slope, input.convexity, 0.25);
+    assert.equal(byId["put-25"].strike, solved.putStrike);
+    assert.equal(byId["call-25"].strike, solved.callStrike);
+    const vol90 = smileVol(Math.log(0.9), input.atm, input.slope, input.convexity) * 100;
+    assert.ok(Math.abs(byId["skew-90"].volPct - vol90) < 1e-9);
+  });
+
+  it("keeps the 90% label and hides a colliding 25ΔP label, leaving the dot", () => {
+    const close = [
+      { id: "skew-90", label: "90%", strike: 90, volPct: 26 },
+      { id: "put-25", label: "25ΔP", strike: 91, volPct: 26.2 },
+      { id: "call-25", label: "25ΔC", strike: 110, volPct: 20 },
+    ] as const;
+    const spaced = spaceSmileMarkerLabels(close, 100, 0.04);
+    const byId = Object.fromEntries(spaced.map((m) => [m.id, m]));
+    assert.equal(byId["skew-90"].showLabel, true);
+    assert.equal(byId["put-25"].showLabel, false);
+    assert.equal(byId["call-25"].showLabel, true);
   });
 });

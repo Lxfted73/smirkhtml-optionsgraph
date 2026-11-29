@@ -25,9 +25,12 @@ import {
 } from "@/lib/case-ranges";
 import { forwardWhy } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
-import { forwardCase } from "@/lib/cases";
-import { forwardStart } from "@/lib/case-starts";
+import { forwardLiveCase, forwardLiveStart } from "@/lib/case-live";
+import { forwardCaseStory } from "@/lib/case-stories";
+import { typeChartLit } from "@/lib/chart-lit";
 import { PAGE_EQUATIONS } from "@/lib/equations";
+import { MONEYNESS_ONE_LINER } from "@/lib/moneyness";
+import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
@@ -69,7 +72,8 @@ function ForwardPage() {
   const setDivPct = useDeskStore((s) => s.setDivPct);
   const setDays = useDeskStore((s) => s.setDays);
   const applyForwardLevers = useDeskStore((s) => s.applyForwardLevers);
-  const band = forwardCase(caseId);
+  const live = forwardLiveCase(caseId);
+  const band = live;
   const level = band.level;
   const caseOn = useDeskStore((s) => s.caseOn.forward);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
@@ -82,7 +86,12 @@ function ForwardPage() {
   }, [caseOn, caseId, guess.reset]);
 
   // Case on: a lever the case does not free is held. Case off: only what you hold yourself.
-  const heldByCase = (key: ForwardLeverKey) => caseOn && !FORWARD_CASE[level][key];
+  const heldByCase = (key: ForwardLeverKey) => {
+    if (!caseOn) return false;
+    if (live.freeDiv && key === "div") return false;
+    if (live.extraHoldKeys.includes(key)) return true;
+    return !FORWARD_CASE[level][key];
+  };
   const isHeld = (key: ForwardLeverKey) => (caseOn ? heldByCase(key) : manual.includes(key));
   const range = (key: ForwardLeverKey) =>
     heldByCase(key) ? forwardRange(level, key, false) : forwardRange(level, key, caseOn);
@@ -101,7 +110,7 @@ function ForwardPage() {
   // (a teaching preset may have just set them).
   useEffect(() => {
     if (!caseOn) return;
-    applyForwardLevers(forwardStart(caseId));
+    applyForwardLevers(forwardLiveStart(caseId));
   }, [caseOn, caseId, applyForwardLevers]);
 
   function toggleHold(key: ForwardLeverKey) {
@@ -165,6 +174,17 @@ function ForwardPage() {
     free: typeFields.map((field) => field.label),
   });
 
+  const inside = typed
+    ? Boolean(guess.latest?.inside)
+    : caseOn && model.forward >= band.low && model.forward <= band.high;
+  const lit = typeChartLit({
+    caseOn,
+    typed,
+    hasGuess: !guess.pending,
+    dirty: guess.dirty,
+    inside,
+  });
+
   return (
     <PageShell kicker="Where the center sits" title="Forward" formula="F = S · exp((r − q) · T)">
       <div className="mb-3">
@@ -212,6 +232,8 @@ function ForwardPage() {
           onNew={() => reroll(level)}
           onEnter={setCaseNumber}
           task={TASK[level]}
+          scenario={forwardCaseStory(caseId)}
+          constraint={live.constraint.line}
           rows={[
             {
               label: "Your forward",
@@ -225,7 +247,7 @@ function ForwardPage() {
         />
       ) : null}
       <div>
-        <ChartDock>
+        <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
           <ForwardChart band={caseOn ? band : undefined} />
           <p className="mt-1 text-sm text-muted">
             Forward {num(model.forward)} · spot {num(spot, 0)} · carry {num(model.forward - spot)}
@@ -318,6 +340,16 @@ function ForwardPage() {
           {
             term: "Forward",
             def: "F = S·exp((r−q)T). Where the at-the-money strike lives. Not the spot.",
+          },
+          {
+            term: "At, in, and out of the money",
+            def: MONEYNESS_ONE_LINER,
+            after: (
+              <>
+                {" "}
+                <PriceMoneynessLink />
+              </>
+            ),
           },
           { term: "Case", def: "A numbered target. The same number is always the same target." },
           {

@@ -16,7 +16,11 @@ import { ivWhy } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { useCaseUrl } from "@/lib/use-case-url";
 import { ivCallPrice, ivCase, ivHeldFixed, ivInputs, ivMarketVol, ivPriceBand } from "@/lib/cases";
-import { ivStart } from "@/lib/case-starts";
+import { ivLiveCase, ivLiveStart } from "@/lib/case-live";
+import { ivCaseStory } from "@/lib/case-stories";
+import { typeChartLit } from "@/lib/chart-lit";
+import { DELTA_MONEYNESS_PROXY_NOTE, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
+import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
@@ -54,8 +58,9 @@ function ImpliedVolPage() {
   const applyIvLevers = useDeskStore((s) => s.applyIvLevers);
   const caseOn = useDeskStore((s) => s.caseOn.iv);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
-  const quiz = ivCase(caseId);
-  const hidden = ivInputs(caseId);
+  const live = ivLiveCase(caseId);
+  const quiz = caseOn ? live.quiz : ivCase(caseId);
+  const hidden = caseOn ? live.input : ivInputs(caseId);
   const level = quiz.level;
   useCaseUrl(caseId, setCaseNumber, caseOn);
 
@@ -83,12 +88,16 @@ function ImpliedVolPage() {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [history, setHistory] = useState<Record<number, Guess[]>>({});
   const [typeError, setTypeError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
 
   const days = caseOn ? quiz.days : practiceDays;
+  const heldSpot = caseOn ? hidden.spot : IV_HELD.spot;
+  const heldRate = caseOn ? hidden.ratePct : IV_HELD.ratePct;
+  const heldDiv = caseOn ? hidden.divPct : IV_HELD.divPct;
   const liveForward = forwardPrice(
-    IV_HELD.spot,
-    IV_HELD.ratePct / 100,
-    IV_HELD.divPct / 100,
+    heldSpot,
+    heldRate / 100,
+    heldDiv / 100,
     days / 365,
   );
   const liveStrike = (strikePct: number) => liveForward * (strikePct / 100);
@@ -99,10 +108,11 @@ function ImpliedVolPage() {
     if (!caseOn) {
       setReadyId(null);
       setPracticeDays(ivCase(caseId).days);
+      setDirty(false);
       return;
     }
-    const start = ivStart(caseId);
-    const nextQuiz = ivCase(caseId);
+    const start = ivLiveStart(caseId);
+    const nextQuiz = ivLiveCase(caseId).quiz;
     applyIvLevers(start);
     const next: Record<number, number> = {};
     for (const r of nextQuiz.rows) next[r.strikePct] = start.atmPct;
@@ -112,6 +122,7 @@ function ImpliedVolPage() {
     setDrafts({});
     setTypeError(null);
     setPracticeDays(nextQuiz.days);
+    setDirty(false);
   }, [caseOn, caseId, applyIvLevers]);
 
   const row = quiz.rows[0];
@@ -125,7 +136,7 @@ function ImpliedVolPage() {
     return vols[strikePct] ?? atmPct;
   };
   const modelOf = (strikePct: number, vol = volOf(strikePct), atDays = days) =>
-    ivCallPrice(IV_HELD.spot, IV_HELD.ratePct, IV_HELD.divPct, atDays, strikePct, vol);
+    ivCallPrice(heldSpot, heldRate, heldDiv, atDays, strikePct, vol);
 
   function setVol(value: number) {
     setAtmPct(value);
@@ -157,6 +168,7 @@ function ImpliedVolPage() {
     }));
     setAtmPct(parsed);
     setVols((current) => ({ ...current, [strikePct]: parsed }));
+    setDirty(false);
     setTypeError(null);
   }
 
@@ -186,9 +198,23 @@ function ImpliedVolPage() {
     forward: liveForward,
     strike: liveStrike(row.strikePct),
     days,
-    ratePct: IV_HELD.ratePct,
+    ratePct: heldRate,
     market: row.market,
   };
+  const inside = caseOn && allInside;
+  const lit = typeChartLit({
+    caseOn,
+    typed,
+    hasGuess: Boolean(lastGuess(row.strikePct)),
+    dirty,
+    inside,
+  });
+  const heldItems = ivHeldFixed(level, heldRow, liveForward, days).map((item) => {
+    if (item.label === "S") return { ...item, value: String(heldSpot) };
+    if (item.label === "r") return { ...item, value: `${heldRate}%` };
+    if (item.label === "q") return { ...item, value: `${heldDiv}%` };
+    return item;
+  });
 
   return (
     <PageShell kicker="The vol the price implies" title="Implied vol" formula="C_model(σ) = C_mkt">
@@ -218,6 +244,8 @@ function ImpliedVolPage() {
           onNew={() => reroll(level)}
           onEnter={setCaseNumber}
           task={TASK[level]}
+          scenario={ivCaseStory(caseId)}
+          constraint={live.constraint.line}
           rows={markRows}
         />
       ) : null}
@@ -227,7 +255,7 @@ function ImpliedVolPage() {
       </p>
       <p className="mb-3 text-sm text-muted" data-testid="held-fixed">
         <span className="text-fg">Held fixed. </span>
-        {ivHeldFixed(level, heldRow, liveForward, days).map((item, i) => (
+        {heldItems.map((item, i) => (
           <span key={item.label}>
             {i ? " · " : null}
             {item.label} {item.value}
@@ -252,16 +280,16 @@ function ImpliedVolPage() {
         ))}
       </div>
       <div>
-        <ChartDock>
+        <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
           <IvPriceChart
             market={row.market}
             band={band}
             volMin={volRange.min}
             volMax={volRange.max}
             strike={liveStrike(row.strikePct)}
-            spot={IV_HELD.spot}
-            ratePct={IV_HELD.ratePct}
-            divPct={IV_HELD.divPct}
+            spot={heldSpot}
+            ratePct={heldRate}
+            divPct={heldDiv}
             days={days}
             volPct={markerVol}
           />
@@ -305,6 +333,7 @@ function ImpliedVolPage() {
                   value={drafts[row.strikePct] ?? ""}
                   onChange={(event) => {
                     setDrafts((current) => ({ ...current, [row.strikePct]: event.target.value }));
+                    setDirty(true);
                     setTypeError(null);
                   }}
                   inputMode="decimal"
@@ -390,6 +419,20 @@ function ImpliedVolPage() {
         ]}
         terms={[
           BLACK76_TERM,
+          {
+            term: "At, in, and out of the money",
+            def: MONEYNESS_ONE_LINER,
+            after: (
+              <>
+                {" "}
+                <PriceMoneynessLink />
+              </>
+            ),
+          },
+          {
+            term: "Delta as a moneyness proxy",
+            def: DELTA_MONEYNESS_PROXY_NOTE,
+          },
           {
             term: "Implied vol",
             def: "The σ that makes C_model(σ) equal the market price C_mkt. It is the price, written in vol units. Nobody observes it directly, and there is no closed form; it is solved numerically.",

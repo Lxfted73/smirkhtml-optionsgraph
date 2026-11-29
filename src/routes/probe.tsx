@@ -21,6 +21,8 @@ import { PROBE_TRAVEL, SMILE_OPEN, travelOf } from "@/lib/case-ranges";
 import { PROBE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
+import { DELTA_MONEYNESS_PROXY_NOTE, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
+import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { useDeskStore } from "@/lib/desk-store";
 import {
   displayedSpotDeltaDiffers,
@@ -176,17 +178,13 @@ function ProbePage() {
       <div>
         <ChartDock>
           <SmileChart
+            compact
             snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.label }))}
             onSelectStrike={setInspectionStrike}
             snapPulse={pulseOn}
           />
-          <p className="mt-1 text-sm text-muted" data-testid="probe-probe-readout">
+          <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="probe-probe-readout">
             K {num(model.probeStrike)} ({pct(probePct / 100, 1)} of F)
-            {snapOn && activeSnap
-              ? ` · snapped to ${activeSnap.label}`
-              : activeSnap
-                ? ` · on ${activeSnap.label}`
-                : ""}
           </p>
           <InspectionSnapBar
             targets={snapTargets}
@@ -301,6 +299,20 @@ function ProbePage() {
           {
             term: "K/S versus K/F",
             def: "Spot moneyness uses today’s price. Forward moneyness uses F. This page’s slider is K/F.",
+          },
+          {
+            term: "At, in, and out of the money",
+            def: MONEYNESS_ONE_LINER,
+            after: (
+              <>
+                {" "}
+                <PriceMoneynessLink />
+              </>
+            ),
+          },
+          {
+            term: "Delta as a moneyness proxy",
+            def: DELTA_MONEYNESS_PROXY_NOTE,
           },
           {
             term: "α (slope)",
