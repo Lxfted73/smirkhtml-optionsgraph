@@ -67,3 +67,33 @@ describe("equation symbols", () => {
     }
   });
 });
+
+describe("Greeks page header (under “One strike”)", () => {
+  it("shows the Greeks as slopes of the price in the readout units, not put-call parity", async () => {
+    const { GREEKS_HEADER } = await import("./equations.ts");
+    const text = GREEKS_HEADER.parts.join(" ");
+    assert.doesNotMatch(text, /C − P/);
+    assert.match(text, /∂C\/∂S/);
+    assert.match(text, /∂C\/∂σ ÷ 100/, "vega per vol point, as greeksAt");
+    assert.match(text, /−∂C\/∂T ÷ 365/, "theta per calendar day, as greeksAt");
+    for (const part of GREEKS_HEADER.parts) assert.ok(part.length <= 20, `${part} fits one phone line`);
+    // Every symbol is defined in SYMBOLS, listed under the page equations, and named in the note.
+    for (const sym of symbolsIn(text)) {
+      assert.ok(SYMBOLS[sym], sym);
+      assert.ok((GREEKS_HEADER.where as readonly string[]).includes(sym), `${sym} in header where`);
+      assert.ok(PAGE_EQUATIONS.greeks.where.includes(sym), `${sym} in the page's where list`);
+    }
+    for (const sym of ["C", "K", "S", "T", "σ = σ(K)", "per vol point", "per calendar day"]) {
+      assert.ok(GREEKS_HEADER.note.includes(sym), `note defines ${sym}`);
+    }
+    const route = readFileSync(new URL("../routes/greeks.tsx", import.meta.url), "utf8");
+    assert.match(route, /formula=\{GREEKS_HEADER\.parts\}/);
+    assert.doesNotMatch(route, /formula="C − P/);
+  });
+
+  it("the equations list starts with the smile vol the Greeks use at this strike", () => {
+    const eqs = PAGE_EQUATIONS.greeks.equations;
+    assert.equal(eqs[0].formula, "σ = σATM + α·k + β·k²");
+    assert.ok(eqs.some((e) => e.formula === "C − P = DF·(F − K)"), "parity kept, after the prices");
+  });
+});

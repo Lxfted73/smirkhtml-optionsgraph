@@ -44,7 +44,7 @@ import type { ReadoutId } from "@/lib/readouts";
 import { GREEKS_TRAVEL, SMILE_OPEN, travelOf } from "@/lib/case-ranges";
 import { GREEKS_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
-import { PAGE_EQUATIONS } from "@/lib/equations";
+import { GREEKS_HEADER, PAGE_EQUATIONS } from "@/lib/equations";
 import { StrategiesLink } from "@/components/strategies-link";
 import { STRATEGY_SECTIONS } from "@/lib/strategies";
 import { DELTA_MONEYNESS_PROXY_NOTE, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
@@ -291,7 +291,12 @@ function GreeksPage() {
   const lit = typeChartLit({ caseOn, typed, hasGuess: !guess.pending, dirty: guess.dirty, inside });
 
   return (
-    <PageShell kicker="One strike" title="Greeks" formula="C − P = e^(−rT) · (F − K)">
+    <PageShell
+      kicker="One strike"
+      title="Greeks"
+      formula={GREEKS_HEADER.parts}
+      formulaNote={GREEKS_HEADER.note}
+    >
       <div className="mb-3">
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("greeks", !caseOn)} />
       </div>

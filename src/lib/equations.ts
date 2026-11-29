@@ -321,13 +321,15 @@ export const PAGE_EQUATIONS = {
   },
   greeks: {
     equations: [
-      { label: "Put-call parity", formula: "C − P = DF·(F − K)" },
+      { label: "Vol at this strike (the smile)", formula: "σ = σATM + α·k + β·k²" },
+      { label: "Log-moneyness", formula: "k = ln(K/F)" },
       F_EQ,
       DF_EQ,
       D1_EQ,
       D2_EQ,
       { label: "Call", formula: "C = DF·[F·N(d1) − K·N(d2)]" },
       { label: "Put", formula: "P = DF·[K·N(−d2) − F·N(−d1)]" },
+      { label: "Put-call parity", formula: "C − P = DF·(F − K)" },
       { label: "Normal density", formula: "φ(d1) = exp(−d1²/2) / √(2π)" },
       { label: "Delta, call (spot)", formula: "ΔSc = exp(−qT)·N(d1)" },
       { label: "Delta, put (spot)", formula: "ΔSp = exp(−qT)·[N(d1) − 1]" },
@@ -347,6 +349,10 @@ export const PAGE_EQUATIONS = {
     where: [
       "C",
       "P",
+      "σATM",
+      "α",
+      "β",
+      "k",
       "DF",
       "F",
       "S",
@@ -360,6 +366,8 @@ export const PAGE_EQUATIONS = {
       "N",
       "φ",
       "π",
+      "ΔS",
+      "Θ",
       "ΔSc",
       "ΔSp",
       "Γ",
@@ -438,6 +446,17 @@ export const PAGE_EQUATIONS = {
 } satisfies Record<string, PageEquations>;
 
 /** Every symbol token in a formula. Function names are tokens too. */
+/**
+ * Header under “One strike / Greeks”: each Greek the page reads (and the cases target) as a slope of
+ * the Black-76 price at one strike, in the readout units. Matches greeksAt (black76.ts) and the
+ * finite-difference tests in greeks.test.ts: σ is held at σ(K) while each slope is taken (sticky strike).
+ */
+export const GREEKS_HEADER = {
+  parts: ["ΔS = ∂C/∂S", "Γ = ∂²C/∂S²", "ν = ∂C/∂σ ÷ 100", "Θ = −∂C/∂T ÷ 365"],
+  note: "C is the Black-76 call at strike K (for a put, use P). S is spot, T the years to expiry, σ = σ(K) the smile vol at K, held fixed for each slope. ΔS (spot delta) and Γ are per $1 of S, ν per vol point, Θ per calendar day.",
+  where: ["ΔS", "Γ", "ν", "Θ", "C", "P", "S", "K", "T", "σ"],
+} as const;
+
 export function symbolsIn(formula: string): string[] {
   const found = new Set<string>();
   for (const m of formula.matchAll(

@@ -295,11 +295,15 @@ export function PageShell({
   kicker,
   title,
   formula,
+  formulaNote,
   children,
 }: {
   kicker: string;
   title: string;
-  formula: string;
+  /** One string, or parts that each stay on one line (they wrap between parts on a phone). */
+  formula: string | readonly string[];
+  /** Optional line under the formula that defines its symbols at first use. */
+  formulaNote?: string;
   children: ReactNode;
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -334,7 +338,25 @@ export function PageShell({
       <header className="mb-3">
         <p className="text-xs tracking-[0.16em] text-brass uppercase">{kicker}</p>
         <h1 className="font-serif text-3xl text-fg">{title}</h1>
-        <p className="mt-1 font-serif text-base text-muted">{formula}</p>
+        {typeof formula === "string" ? (
+          <p className="mt-1 font-serif text-base text-muted">{formula}</p>
+        ) : (
+          <p
+            className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-serif text-base text-muted"
+            data-testid="page-formula"
+          >
+            {formula.map((part) => (
+              <span key={part} className="whitespace-nowrap">
+                {part}
+              </span>
+            ))}
+          </p>
+        )}
+        {formulaNote ? (
+          <p className="mt-1 text-xs leading-snug text-muted" data-testid="page-formula-note">
+            {formulaNote}
+          </p>
+        ) : null}
         <StuckLink />
       </header>
       {children}
