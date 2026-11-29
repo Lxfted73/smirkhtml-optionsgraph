@@ -150,7 +150,7 @@ function DeltaPage() {
             onChange={setAtmPct}
           />
           <SliderField
-            label="Slope α"
+            label="α (slope)"
             definition="slope"
             reason={why("slope")}
             disabled={heldByCase("slope")}
@@ -174,7 +174,7 @@ function DeltaPage() {
           "Call delta starts near 1 on the left (deep in the money) and fades toward 0 on the right. Put delta is near 0 on the left and near −1 on the right.",
           "The horizontal lines at +0.25 and −0.25 mark the strikes a desk calls 25-delta. Where the light curve crosses −0.25 is the 25-delta put.",
           "Shorten the days or cut vol and both curves get steeper. The 25-delta strikes move closer to the forward.",
-          "A more negative slope α does not rewrite the delta formula. It changes which strike has 25 delta, because that strike’s own vol changed.",
+          "A more negative α (slope) does not rewrite the delta formula. It changes which strike has 25 delta, because that strike’s own vol changed.",
         ]}
         terms={[
           {

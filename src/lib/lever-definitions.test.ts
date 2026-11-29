@@ -46,7 +46,7 @@ describe("lever definitions", () => {
         );
       }
     }
-    assert.equal(sliders, 5 + 4 + 3 + 4 + 1 + 1);
+    assert.equal(sliders, 5 + 4 + 3 + 4 + 1 + 2);
   });
 
   it("defines a lever as a changeable input value in the page's equation", () => {
@@ -65,5 +65,15 @@ describe("lever definitions", () => {
       const src = readFileSync(new URL(`${file}.tsx`, dir), "utf8");
       assert.match(src, /<Guide\s+purpose=\{\[/, file);
     }
+  });
+
+  it("labels α as slope and β as curvature, and does not describe them as ln(K/F)", () => {
+    assert.equal(LEVER_DEFINITIONS.slope.term, "α (slope)");
+    assert.equal(LEVER_DEFINITIONS.convexity.term, "β (curvature)");
+    assert.match(LEVER_DEFINITIONS.slope.definition, /k = ln\(K\/F\)/);
+    assert.match(LEVER_DEFINITIONS.convexity.definition, /k = ln\(K\/F\)/);
+    assert.ok(!/^[^k]*ln\(K\/F\)/.test(LEVER_DEFINITIONS.slope.term));
+    assert.ok(!/α is k|α is ln|α,?[ =]+ln/i.test(Object.values(LEVER_DEFINITIONS.slope).join(" ")));
+    assert.ok(!/β is k|β is ln|β,?[ =]+ln/i.test(Object.values(LEVER_DEFINITIONS.convexity).join(" ")));
   });
 });

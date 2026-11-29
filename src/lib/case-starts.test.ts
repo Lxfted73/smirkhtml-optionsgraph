@@ -154,7 +154,7 @@ describe("case starts stay outside the band", () => {
         assert.deepEqual(a, ivStart(id));
         const q = ivCase(id);
         const inside = q.rows.every((row) => {
-          const price = ivCallPrice(100, 4, 1.5, 30, row.strikePct, a.atmPct);
+          const price = ivCallPrice(100, 4, 1.5, q.days, row.strikePct, a.atmPct);
           return price >= row.low && price <= row.high;
         });
         assert.equal(inside, false, `${id}: start already matches every market price`);

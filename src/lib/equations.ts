@@ -72,8 +72,8 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   r: fromLever("r", "rate"),
   q: fromLever("q", "div"),
   σATM: fromLever("σATM", "vol"),
-  α: fromLever("α", "slope"),
-  β: fromLever("β", "convexity"),
+  α: fromLever("α (slope)", "slope"),
+  β: fromLever("β (curvature)", "convexity"),
   K: {
     symbol: "K",
     meaning: "The strike: the price at which the option can be exercised.",
@@ -100,7 +100,7 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
   k: {
     symbol: "k",
     meaning:
-      "Log-moneyness: how far the strike is from the forward, in log terms. Zero at the forward, negative below it.",
+      "Log-moneyness k = ln(K/F): how far the strike is from the forward, in log terms. Zero at the forward, negative below it. This is the shared input that α (slope) and β (curvature) act on.",
     units: "No units.",
   },
   DF: {

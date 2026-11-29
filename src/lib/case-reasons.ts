@@ -56,7 +56,7 @@ export function deltaWhy(level: PriceLevelId, lever: DeltaLeverKey): string {
         : lever === "vol"
           ? `${DELTA_HELD.atmPct}%`
           : `${DELTA_HELD.slope}`;
-    const name = lever === "days" ? "Days" : lever === "vol" ? "ATM vol" : "Slope α";
+    const name = lever === "days" ? "Days" : lever === "vol" ? "ATM vol" : "α (slope)";
     return `${name} is held at ${value} at this level. A harder level frees it.`;
   }
   if (lever === "days") {
@@ -75,10 +75,10 @@ export function smileWhy(level: PriceLevelId, lever: SmileLeverKey): string {
     lever === "vol"
       ? "ATM vol"
       : lever === "slope"
-        ? "Slope α"
+        ? "α (slope)"
         : lever === "days"
           ? "Days"
-          : "Convexity β";
+          : "β (curvature)";
   if (!range) {
     const value =
       lever === "vol"

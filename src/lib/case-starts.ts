@@ -229,7 +229,7 @@ export function ivStart(caseId: number): IvStart {
         IV_HELD.spot,
         IV_HELD.ratePct,
         IV_HELD.divPct,
-        IV_HELD.days,
+        quiz.days,
         row.strikePct,
         s.atmPct,
       );

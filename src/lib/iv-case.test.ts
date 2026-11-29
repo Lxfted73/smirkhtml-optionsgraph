@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { sigmaFrom } from "./cases.ts";
 import {
   IV_CASE,
+  IV_DAYS,
   IV_STRIKES,
   IV_TOLERANCE,
   NORMAL,
   TAIL_SIGMA,
   type PriceLevelId,
 } from "./case-ranges.ts";
-import { ivCallPrice, ivCase, ivInputs, ivMarketVol } from "./cases.ts";
+import { ivCallPrice, ivCase, ivHeldFixed, ivInputs, ivMarketVol } from "./cases.ts";
 
 const LEVELS: PriceLevelId[] = [1, 2, 3, 4, 5];
 
@@ -94,6 +95,61 @@ describe("Implied vol cases", () => {
       assert.equal(i.slope, 0);
       assert.equal(i.convexity, 0);
       assert.ok(Math.abs(ivMarketVol(i, 100) - i.atmPct) < 1e-9);
+    }
+  });
+
+  it("L1 and L2 held-fixed lists state S, F, K, T, r, q, and a flat smile", () => {
+    for (const id of [10000, 20000]) {
+      const q = ivCase(id);
+      const items = ivHeldFixed(q.level, q.rows[0], q.forward, q.days);
+      const map = Object.fromEntries(items.map((item) => [item.label, item.value]));
+      assert.equal(map.S, "100");
+      assert.equal(map.F, q.forward.toFixed(2));
+      assert.equal(map.K, `${q.rows[0].strike.toFixed(2)} (= F)`);
+      assert.equal(map.T, "30d (30/365)");
+      assert.equal(map.r, "4%");
+      assert.equal(map.q, "1.5%");
+      assert.equal(map["α (slope)"], "0");
+      assert.equal(map["β (curvature)"], "0");
+    }
+  });
+
+  it("L3–L5 held-fixed lists keep market terms but do not leak hidden α or β", () => {
+    for (const id of [30000, 40000, 50000]) {
+      const q = ivCase(id);
+      const row = q.rows[0];
+      const items = ivHeldFixed(q.level, row, q.forward, q.days);
+      const labels = items.map((item) => item.label);
+      assert.deepEqual(labels, ["S", "F", "K", "T", "r", "q"]);
+      const map = Object.fromEntries(items.map((item) => [item.label, item.value]));
+      assert.equal(map.S, "100");
+      assert.equal(map.F, q.forward.toFixed(2));
+      assert.equal(map.K, `${row.strike.toFixed(2)} (${row.strikePct}% of F)`);
+      assert.equal(map.T, `${q.days}d (${q.days}/365)`);
+      assert.equal(map.r, "4%");
+      assert.equal(map.q, "1.5%");
+    }
+  });
+
+  it("L1 and L2 hold days at 30; L3–L5 draw days inside widening ranges", () => {
+    assert.equal(IV_DAYS[1], null);
+    assert.equal(IV_DAYS[2], null);
+    assert.equal(IV_DAYS[3]?.min, 14);
+    assert.equal(IV_DAYS[3]?.max, 120);
+    assert.ok(IV_DAYS[3]!.min >= IV_DAYS[4]!.min && IV_DAYS[3]!.max <= IV_DAYS[4]!.max);
+    assert.ok(IV_DAYS[4]!.min >= IV_DAYS[5]!.min && IV_DAYS[4]!.max <= IV_DAYS[5]!.max);
+    for (const id of sample(1, 40)) assert.equal(ivInputs(id).days, 30);
+    for (const id of sample(2, 40)) assert.equal(ivInputs(id).days, 30);
+    for (const level of [3, 4, 5] as const) {
+      const seen = new Set<number>();
+      for (const id of sample(level, 80)) {
+        const i = ivInputs(id);
+        const range = IV_DAYS[level]!;
+        assert.ok(i.days >= range.min && i.days <= range.max, `L${level} days ${i.days}`);
+        assert.equal(ivInputs(id).days, i.days);
+        seen.add(i.days);
+      }
+      assert.ok(seen.size > 1, `L${level} should not pin every case to one expiry`);
     }
   });
 });

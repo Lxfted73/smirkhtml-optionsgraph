@@ -895,7 +895,8 @@ export function IvPriceChart({
   ratePct: number;
   divPct: number;
   days: number;
-  volPct: number;
+  /** Omit, or pass undefined, to hide the vertical guess / lever marker. */
+  volPct?: number;
 }) {
   const points = useMemo(() => {
     const time = days / 365;
@@ -939,7 +940,7 @@ export function IvPriceChart({
             <ReferenceArea y1={low} y2={high} fill="var(--color-brass)" fillOpacity={0.2} />
           ) : null}
           <ReferenceLine y={market} stroke="var(--color-muted)" strokeDasharray="4 4" />
-          <ReferenceLine x={volPct} stroke="var(--color-brass)" />
+          {volPct != null ? <ReferenceLine x={volPct} stroke="var(--color-brass)" /> : null}
           <Line
             type="monotone"
             dataKey="price"
@@ -968,7 +969,7 @@ export function IvSmileChart({
   return (
     <div className="h-36 w-full md:h-44">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+        <LineChart margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
           <CartesianGrid stroke={GRID.stroke} vertical={false} />
           <XAxis
             dataKey="strikePct"
@@ -978,7 +979,13 @@ export function IvSmileChart({
             stroke={AXIS.stroke}
             tickFormatter={(v: number) => `${v}%`}
           />
-          <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} unit="%" domain={["auto", "auto"]} />
+          <YAxis
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            width={60}
+            domain={["auto", "auto"]}
+            tickFormatter={(v: number) => `${v.toFixed(1)}%`}
+          />
           <Tooltip content={<ChartTip labelPrefix="K/F " suffix="%" digits={1} />} />
           <ReferenceLine x={100} stroke="var(--color-muted)" strokeDasharray="4 4" />
           {curve && curve.length ? (

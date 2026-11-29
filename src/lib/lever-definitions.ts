@@ -85,7 +85,7 @@ export const LEVER_DEFINITIONS: Record<LeverId, LeverDefinition> = {
       "↑ σATM → higher call and put prices, because a wider spread means more upside for the option holder. The whole smile rises with it.",
   },
   slope: {
-    term: "Smile slope, α",
+    term: "α (slope)",
     variable: "α, in σ(k) = σATM + α·k + β·k².",
     definition:
       "How much implied vol changes per unit of log-moneyness k = ln(K/F). It is the tilt of the smile at the forward.",
@@ -94,7 +94,7 @@ export const LEVER_DEFINITIONS: Record<LeverId, LeverDefinition> = {
     trend: "More negative α → steeper put skew: downside strikes carry more vol.",
   },
   convexity: {
-    term: "Smile convexity, β",
+    term: "β (curvature)",
     variable: "β, in σ(k) = σATM + α·k + β·k².",
     definition:
       "The curvature of implied vol in log-moneyness k = ln(K/F). Zero means a straight line.",

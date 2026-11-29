@@ -155,7 +155,7 @@ function SmilePage() {
             onChange={setAtmPct}
           />
           <SliderField
-            label="Slope α"
+            label="α (slope)"
             definition="slope"
             reason={why("slope")}
             disabled={heldByCase("slope")}
@@ -168,7 +168,7 @@ function SmilePage() {
             onChange={setSlope}
           />
           <SliderField
-            label="Convexity β"
+            label="β (curvature)"
             definition="convexity"
             reason={why("convexity")}
             disabled={heldByCase("convexity")}
@@ -197,14 +197,14 @@ function SmilePage() {
       </div>
       <Guide
         purpose={[
-          "This page computes implied volatility at every strike from three numbers: the level σATM, the slope α, and the convexity β, as σ(k) = σATM + α·k + β·k², with k = ln(K/F).",
+          "This page computes implied volatility at every strike from three numbers: the level σATM, α (slope), and β (curvature), as σ(k) = σATM + α·k + β·k², with k = ln(K/F).",
           "It matters because Black-76 uses one volatility, but the market gives each strike its own. The shape of that curve is how options price the chance of a big move. For equities, puts below the forward cost more vol than calls above it, which is the skew. A flat line is the Black-76 assumption. A tilted one shows what the market is paying to be protected from.",
         ]}
         steps={[
           "The horizontal axis is the strike, in dollars. The vertical axis is implied volatility. The dashed vertical line is the forward, not the spot.",
           "Higher on the chart means that strike’s option is richer in vol. The gold vertical line is the strike being read.",
           "A curve that rises as you move left is equity skew: downside strikes cost more vol.",
-          "Raise ATM vol and the whole curve lifts. Drag the slope α more negative and the left wing lifts and the right wing sinks. Drag the convexity β up and both wings lift off the middle.",
+          "Raise ATM vol and the whole curve lifts. Drag α (slope) more negative and the left wing lifts and the right wing sinks. Drag β (curvature) up and both wings lift off the middle.",
         ]}
         terms={[
           {
@@ -216,10 +216,10 @@ function SmilePage() {
             def: "k = ln(K/F). Zero at the forward, negative for strikes below it.",
           },
           {
-            term: "Slope α",
+            term: "α (slope)",
             def: "Vol added per unit of k. Negative α is a smirk: puts richer than calls.",
           },
-          { term: "Convexity β", def: "The smile. Both wings rise even when the slope is zero." },
+          { term: "β (curvature)", def: "The smile. Both wings rise even when the slope is zero." },
           {
             term: "90% skew",
             def: "IV at 0.90×F minus ATM vol. Extra vol paid for a 10% drop from the forward.",

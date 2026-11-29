@@ -17,6 +17,7 @@ import {
   SMILE_ROWS,
   SMILE_TOLERANCE,
   IV_CASE,
+  IV_DAYS,
   IV_HELD,
   IV_SMILE_L3,
   IV_STRIKES,
@@ -433,12 +434,17 @@ export function ivInputs(caseId: number): IvInputs {
     slope = gridPick(rand, { min: -1, max: 0.1 }, 0.01, NORMAL.slope, sigma);
     convexity = gridPick(rand, { min: 0, max: 3 }, 0.05, NORMAL.convexity, sigma);
   }
+  // Forked seed, so adding days does not scramble the hidden ATM vol or smile already drawn.
+  const daysRange = IV_DAYS[level];
+  const days = daysRange
+    ? gridPick(rng(caseId * 1000 + 5 + 17), daysRange, 1)
+    : IV_HELD.days;
   return {
     level,
     spot: IV_HELD.spot,
     ratePct: IV_HELD.ratePct,
     divPct: IV_HELD.divPct,
-    days: IV_HELD.days,
+    days,
     atmPct,
     slope,
     convexity,
@@ -509,4 +515,36 @@ export function ivCase(caseId: number): IvQuiz {
     };
   });
   return { level: input.level, forward, days: input.days, rows };
+}
+
+/** Compact held-fixed list for the IV page readout. L1–L2 also name the flat smile. */
+export type HeldFixedItem = { label: string; value: string };
+
+export function ivHeldFixed(
+  level: PriceLevel,
+  row: { strikePct: number; strike: number },
+  forward: number,
+  days: number = IV_HELD.days,
+): HeldFixedItem[] {
+  const items: HeldFixedItem[] = [
+    { label: "S", value: String(IV_HELD.spot) },
+    { label: "F", value: forward.toFixed(2) },
+    {
+      label: "K",
+      value:
+        Math.abs(row.strikePct - 100) < 1e-9
+          ? `${row.strike.toFixed(2)} (= F)`
+          : `${row.strike.toFixed(2)} (${row.strikePct}% of F)`,
+    },
+    { label: "T", value: `${days}d (${days}/365)` },
+    { label: "r", value: `${IV_HELD.ratePct}%` },
+    { label: "q", value: `${IV_HELD.divPct}%` },
+  ];
+  if (level <= 2) {
+    items.push(
+      { label: "α (slope)", value: String(IV_HELD.slope) },
+      { label: "β (curvature)", value: String(IV_HELD.convexity) },
+    );
+  }
+  return items;
 }

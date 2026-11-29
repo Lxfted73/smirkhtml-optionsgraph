@@ -244,6 +244,22 @@ export const IV_HELD = {
   convexity: 0,
 } as const;
 
+/**
+ * Time to expiry used to print the case. L1 and L2 hold 30 days. L3–L5 draw a
+ * seeded value inside these ranges, which only widen (same bounds as Delta at
+ * the same levels). Days is not a solve lever; only vol is.
+ */
+export const IV_DAYS: Record<PriceLevelId, Range | null> = {
+  1: null,
+  2: null,
+  3: r(14, 120),
+  4: r(10, 160),
+  5: r(7, 180),
+};
+
+/** Practice (case off) travel for the days control on the IV page. */
+export const IV_DAYS_OPEN = r(7, 365);
+
 /** Strike as a percent of the forward, per level. */
 export const IV_STRIKES: Record<PriceLevelId, readonly number[]> = {
   1: [100],

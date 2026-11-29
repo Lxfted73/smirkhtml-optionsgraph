@@ -32,7 +32,9 @@ describe("equation symbols", () => {
       assert.equal(def.units, LEVER_DEFINITIONS[def.lever].units, id);
     }
     // every variable a slider's definition names is a symbol here
-    for (const sym of ["S", "T", "r", "q", "σATM", "α", "β"]) assert.equal(SYMBOLS[sym].symbol, sym);
+    for (const sym of ["S", "T", "r", "q", "σATM"]) assert.equal(SYMBOLS[sym].symbol, sym);
+    assert.equal(SYMBOLS.α.symbol, "α (slope)");
+    assert.equal(SYMBOLS.β.symbol, "β (curvature)");
   });
 
   it("covers the symbols the brief asks for", () => {

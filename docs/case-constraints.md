@@ -137,7 +137,7 @@ L1 and L2 Price bands were tightened (share from 10% to 6.5% and 6% to 5.5%; flo
 
 **Delta** (25-delta put strike ÷ forward; band ± ratio)
 
-| Level | Days   | ATM vol % | Slope α     | Band ± |
+| Level | Days   | ATM vol % | α (slope)     | Band ± |
 | ----- | ------ | --------- | ----------- | ------ |
 | 1     | held   | 15–40     | held        | 0.020  |
 | 2     | 14–90  | 15–40     | held        | 0.015  |
@@ -147,7 +147,7 @@ L1 and L2 Price bands were tightened (share from 10% to 6.5% and 6% to 5.5%; flo
 
 **Smile** (reads at the page's days; band ± in vol, 0.005 is half a vol point)
 
-| Level | ATM vol % | Slope α        | Convexity β | Days  | Reads asked            | Band ± |
+| Level | ATM vol % | α (slope)        | β (curvature) | Days  | Reads asked            | Band ± |
 | ----- | --------- | -------------- | ----------- | ----- | ---------------------- | ------ |
 | 1     | 16–40     | held           | held        | held  | ATM                    | 0.008  |
 | 2     | 16–40     | −0.85 to −0.05 | held        | held  | ATM, 90% skew          | 0.007  |
@@ -165,12 +165,12 @@ Normal, from `NORMAL` in `src/lib/case-ranges.ts`: vol 25% (sd 5 points), rate 4
 
 Which levers are tailed: Price rate, vol (L4) and rate, dividend, vol (L5). Forward rate and dividend. Delta vol and slope. Smile vol, slope and convexity.
 
-**Implied vol** (call price in dollars; only vol moves; spot 100, days 30, rate 4%, dividend 1.5% are held. Market prices are printed from a hidden true vol / smile. Seed offset 5.)
+**Implied vol** (call price in dollars; only vol is a solve lever; spot 100, rate 4%, dividend 1.5% are held. Days are held at 30 on L1–L2 and drawn, seeded, from the Delta day ranges on L3–L5. Market prices are printed from a hidden true vol / smile. Seed offset 5; days use a forked seed so the smile draws stay put.)
 
-| Level | Vol % | Strikes (% of F)      | Band ± $ | Hidden smile                          |
-| ----- | ----- | --------------------- | -------- | ------------------------------------- |
-| 1     | 15–40 | 100                   | 0.15     | Flat (ATM only)                       |
-| 2     | 15–40 | 100                   | 0.10     | Flat (ATM only)                       |
-| 3     | 15–40 | 90, 100, 110          | 0.06     | Mild slope and convexity              |
-| 4     | 12–45 | 90, 95, 100, 105, 110 | 0.04     | 2σ tails on ATM vol, slope, convexity |
-| 5     | 10–50 | 90, 95, 100, 105, 110 | 0.025    | 3σ tails on ATM vol, slope, convexity |
+| Level | Days    | Vol % | Strikes (% of F)      | Band ± $ | Hidden smile                          |
+| ----- | ------- | ----- | --------------------- | -------- | ------------------------------------- |
+| 1     | held 30 | 15–40 | 100                   | 0.15     | Flat (ATM only)                       |
+| 2     | held 30 | 15–40 | 100                   | 0.10     | Flat (ATM only)                       |
+| 3     | 14–120  | 15–40 | 90, 100, 110          | 0.06     | Mild slope and convexity              |
+| 4     | 10–160  | 12–45 | 90, 95, 100, 105, 110 | 0.04     | 2σ tails on ATM vol, slope, convexity |
+| 5     | 7–180   | 10–50 | 90, 95, 100, 105, 110 | 0.025    | 3σ tails on ATM vol, slope, convexity |

@@ -46,7 +46,7 @@ Held values: Price spot 100, days 30, rate 4%, dividend 1.5%. Forward spot 100, 
 
 **Delta** (target: 25-delta put strike ÷ forward)
 
-| Level | Days | ATM vol % | Slope α |
+| Level | Days | ATM vol % | α (slope) |
 | --- | --- | --- | --- |
 | 1 | held | 15–40 | held |
 | 2 | 14–90 | 15–40 | held |
@@ -56,7 +56,7 @@ Held values: Price spot 100, days 30, rate 4%, dividend 1.5%. Forward spot 100, 
 
 **Smile** (targets: ATM vol, 90% skew, 25Δ gap; only the reads a free lever can move are asked)
 
-| Level | ATM vol % | Slope α | Convexity β | Days | Reads asked |
+| Level | ATM vol % | α (slope) | β (curvature) | Days | Reads asked |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 16–40 | held | held | held | ATM |
 | 2 | 16–40 | −0.85 to −0.05 | held | held | ATM, 90% skew |
@@ -87,8 +87,8 @@ Forward's band used to widen with the level; it now tightens, like the other pag
 | ATM vol | 25% | 5 points |
 | Rate | 4% | 1 point |
 | Dividend yield | 1.5% | 0.5 point |
-| Slope α | −0.45 | 0.15 |
-| Convexity β | 0.4 | 0.3 |
+| α (slope) | −0.45 | 0.15 |
+| β (curvature) | 0.4 | 0.3 |
 
 Level 4 draws every free tail lever **2 to 3 sd** from its mean. Level 5 draws them **3 to 4 sd** from it. The draw is uniform over the grid values that qualify, inside the level's range, on either side. Levels 1 to 3 draw uniformly over the whole range. Spot and days are never tailed.
 
@@ -191,7 +191,7 @@ A small set of synthetic cases is tagged with a `profile` field such as `"sector
 
 **These profiles are stylized teaching assumptions, not sourced market data.** No yield, vol or skew number below is taken from an index, a vendor or a paper. They are qualitative regimes you might use in a classroom: utilities pay more than technology, energy vol is jumpy, financials carry a put skew. Treat every band as UNCONFIRMED until someone replaces it with a cited series.
 
-| Sector | Vol % | Div % | Slope α | Convexity β | Stylized idea |
+| Sector | Vol % | Div % | α (slope) | β (curvature) | Stylized idea |
 | --- | --- | --- | --- | --- | --- |
 | Utilities | 12–20 | 2.5–4.0 | −0.35 to −0.10 | 0.1–0.7 | Low vol, high yield, milder skew |
 | Consumer Staples | 14–22 | 2.0–3.5 | −0.40 to −0.15 | 0.1–0.8 | Defensive, steady yield, quieter vol |
