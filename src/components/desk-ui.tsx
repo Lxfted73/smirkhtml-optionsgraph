@@ -21,6 +21,7 @@ import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-defi
 import { SYMBOLS, type PageEquations } from "@/lib/equations";
 import { FORWARD_PRESETS } from "@/lib/forward-presets";
 import { endInsidePulse, INSIDE_PULSE_MS, stepInsidePulse } from "@/lib/inside-pulse";
+import { GHOST_DASH, GHOST_OPACITY, chartGhostLabel, spaceGhostLabels } from "@/lib/price-compare";
 import { PRICE_PRESETS, pricePresetsByGroup } from "@/lib/price-presets";
 import { presetNote } from "@/lib/scenario-nouns";
 import { DELTA_PRESETS, deltaPresetLine } from "@/lib/delta-presets";
@@ -466,7 +467,12 @@ export function SliderField({
         </p>
       ) : null}
       {hint ? <p className="text-sm text-muted">{hint}</p> : null}
-      <LeverDefinitionNote id={definition} label={label} term={definitionTerm} text={definitionText} />
+      <LeverDefinitionNote
+        id={definition}
+        label={label}
+        term={definitionTerm}
+        text={definitionText}
+      />
     </div>
   );
 }
@@ -574,7 +580,6 @@ function CaseNumberEntry({ onEnter }: { onEnter: (caseNumber: number) => void })
   );
 }
 
-
 /** One-shot 400ms pulse when a case first lands in the band. Shared by CaseMark and ChartDock. */
 export function useInsidePulse(inside: boolean, resetKey: unknown): boolean {
   const [state, setState] = useState({ entered: false, pulse: false });
@@ -589,7 +594,10 @@ export function useInsidePulse(inside: boolean, resetKey: unknown): boolean {
   }, [inside, resetKey]);
   useEffect(() => {
     if (!state.pulse) return;
-    const timer = window.setTimeout(() => setState((prev) => endInsidePulse(prev)), INSIDE_PULSE_MS);
+    const timer = window.setTimeout(
+      () => setState((prev) => endInsidePulse(prev)),
+      INSIDE_PULSE_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [state.pulse]);
   return state.pulse;
@@ -930,7 +938,13 @@ export function ReadoutPanel({
   );
 }
 
-export function ChartFrame({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+export function ChartFrame({
+  children,
+  compact = false,
+}: {
+  children: ReactNode;
+  compact?: boolean;
+}) {
   return (
     <div
       className={
@@ -1232,24 +1246,98 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
   );
 }
 
-export function PriceChart({ putFocus = false }: { putFocus?: boolean } = {}) {
+export function PriceChart({
+  putFocus = false,
+  ghosts = [],
+}: {
+  putFocus?: boolean;
+  /** Pinned compare curves. Drawn under the live call and put. */
+  ghosts?: { id: number; label: string; points: { strike: number; call: number; put: number }[] }[];
+} = {}) {
   const model = useDeskModel();
   const inspectColor = putFocus ? "var(--color-put)" : "var(--color-brass)";
+  const strikes = [
+    ...model.points.map((p) => p.strike),
+    ...ghosts.flatMap((g) => g.points.map((p) => p.strike)),
+  ];
+  const lo = strikes.length ? Math.min(...strikes) : undefined;
+  const hi = strikes.length ? Math.max(...strikes) : undefined;
+  const endLabels = spaceGhostLabels(
+    ghosts.map((g) => {
+      const last = g.points[g.points.length - 1];
+      return { id: g.id, label: g.label, y: (putFocus ? last?.put : last?.call) ?? 0 };
+    }),
+  );
   return (
     <ChartFrame>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+        <LineChart
+          data={model.points}
+          margin={{ top: 8, right: ghosts.length ? 48 : 4, left: 0, bottom: 0 }}
+        >
           <CartesianGrid stroke={GRID.stroke} vertical={false} />
           <XAxis
             dataKey="strike"
             type="number"
-            domain={["dataMin", "dataMax"]}
+            domain={lo != null && hi != null ? [lo, hi] : ["dataMin", "dataMax"]}
             tick={AXIS}
             stroke={AXIS.stroke}
             tickFormatter={(v: number) => v.toFixed(0)}
           />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} />
           <Tooltip content={<ChartTip />} />
+          {ghosts.map((ghost, i) => {
+            const dash = GHOST_DASH[i] ?? GHOST_DASH[0];
+            const end = endLabels.find((item) => item.id === ghost.id);
+            const last = ghost.points[ghost.points.length - 1];
+            const labelFill = putFocus ? "var(--color-put)" : "var(--color-brass)";
+            return [
+              <Line
+                key={`${ghost.id}-call`}
+                data={ghost.points}
+                type="monotone"
+                dataKey="call"
+                name={`Call ${ghost.label}`}
+                stroke="var(--color-brass)"
+                strokeOpacity={GHOST_OPACITY}
+                strokeDasharray={dash}
+                strokeWidth={1.5}
+                dot={false}
+                isAnimationActive={false}
+                legendType="none"
+              />,
+              <Line
+                key={`${ghost.id}-put`}
+                data={ghost.points}
+                type="monotone"
+                dataKey="put"
+                name={`Put ${ghost.label}`}
+                stroke="var(--color-put)"
+                strokeOpacity={GHOST_OPACITY}
+                strokeDasharray={dash}
+                strokeWidth={1.5}
+                dot={false}
+                isAnimationActive={false}
+                legendType="none"
+              />,
+              end?.showLabel && last ? (
+                <ReferenceDot
+                  key={`${ghost.id}-label`}
+                  x={last.strike}
+                  y={putFocus ? last.put : last.call}
+                  r={0}
+                  fill="none"
+                  stroke="none"
+                  label={{
+                    value: chartGhostLabel(ghost.label),
+                    position: "right",
+                    fontSize: 9,
+                    fill: labelFill,
+                  }}
+                />
+              ) : null,
+            ];
+          })}
           <ReferenceLine x={model.probeStrike} stroke={inspectColor} />
           <Line
             type="monotone"
@@ -1258,6 +1346,7 @@ export function PriceChart({ putFocus = false }: { putFocus?: boolean } = {}) {
             stroke="var(--color-brass)"
             strokeWidth={2}
             dot={false}
+            isAnimationActive={false}
           />
           <Line
             type="monotone"
@@ -1266,6 +1355,7 @@ export function PriceChart({ putFocus = false }: { putFocus?: boolean } = {}) {
             stroke="var(--color-put)"
             strokeWidth={2}
             dot={false}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>

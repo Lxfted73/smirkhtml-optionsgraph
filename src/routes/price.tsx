@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CaseMark,
@@ -30,6 +30,13 @@ import { priceCaseScenario, priceCaseStory } from "@/lib/price-case-scenarios";
 import { PRICE_PRESETS } from "@/lib/price-presets";
 import { caseLineNote, caseLineNouns, presetNouns } from "@/lib/scenario-nouns";
 import { typeChartLit } from "@/lib/chart-lit";
+import {
+  MAX_PRICE_GHOSTS,
+  formatGhostLabel,
+  pinPriceCurve,
+  type PriceCurveParams,
+  type PriceGhost,
+} from "@/lib/price-compare";
 import {
   DEEP_MONEYNESS_ONE_LINER,
   INTRINSIC_DEF_ID,
@@ -86,6 +93,8 @@ function PricePage() {
   const divPct = useDeskStore((s) => s.divPct);
   const days = useDeskStore((s) => s.days);
   const atmPct = useDeskStore((s) => s.atmPct);
+  const slope = useDeskStore((s) => s.slope);
+  const convexity = useDeskStore((s) => s.convexity);
   const setSpot = useDeskStore((s) => s.setSpot);
   const setRatePct = useDeskStore((s) => s.setRatePct);
   const setDivPct = useDeskStore((s) => s.setDivPct);
@@ -155,7 +164,9 @@ function PricePage() {
       setHolds([]);
       return;
     }
-    const extra = live.extraHoldKeys.filter((k): k is HoldKey => k === "spot" || k === "days" || k === "rate" || k === "div");
+    const extra = live.extraHoldKeys.filter(
+      (k): k is HoldKey => k === "spot" || k === "days" || k === "rate" || k === "div",
+    );
     setHolds([...new Set([...LEVEL_HOLDS[quizLevel], ...extra])]);
     applyPriceLevers(priceLiveStart(caseId));
     setProbePct(live.pinStrikePct);
@@ -202,13 +213,29 @@ function PricePage() {
   const nouns = caseOn ? caseLineNouns(caseLine) : presetNouns(activePreset?.id);
 
   const typeFields = [
-    !held.spot ? { key: "spot", label: nouns.labels.spot, min: spotRange.min, max: spotRange.max } : null,
-    !volHeld ? { key: "vol", label: nouns.labels.vol, min: volRange.min, max: volRange.max, suffix: "%" } : null,
+    !held.spot
+      ? { key: "spot", label: nouns.labels.spot, min: spotRange.min, max: spotRange.max }
+      : null,
+    !volHeld
+      ? { key: "vol", label: nouns.labels.vol, min: volRange.min, max: volRange.max, suffix: "%" }
+      : null,
     !held.days
-      ? { key: "days", label: nouns.labels.days, min: daysRange.min, max: daysRange.max, suffix: "d" }
+      ? {
+          key: "days",
+          label: nouns.labels.days,
+          min: daysRange.min,
+          max: daysRange.max,
+          suffix: "d",
+        }
       : null,
     !held.rate
-      ? { key: "rate", label: nouns.labels.rate, min: rateRange.min, max: rateRange.max, suffix: "%" }
+      ? {
+          key: "rate",
+          label: nouns.labels.rate,
+          min: rateRange.min,
+          max: rateRange.max,
+          suffix: "%",
+        }
       : null,
     !held.div
       ? { key: "div", label: nouns.labels.div, min: divRange.min, max: divRange.max, suffix: "%" }
@@ -230,10 +257,19 @@ function PricePage() {
       else if (field.key === "days") next.days = parsed;
     }
     applyPriceLevers(next);
-    const value = priceLiveValue(next, caseOn ? live.pinStrikePct : 100, caseOn ? live.targetKind : "call");
-    const tag = !caseOn || live.targetKind === "call" ? "C" : live.targetKind === "put" ? "P" : "BE";
+    const value = priceLiveValue(
+      next,
+      caseOn ? live.pinStrikePct : 100,
+      caseOn ? live.targetKind : "call",
+    );
+    const tag =
+      !caseOn || live.targetKind === "call" ? "C" : live.targetKind === "put" ? "P" : "BE";
     if (!caseOn) {
-      guess.push({ message: `Model call ${num(value)}.`, summary: `C ${num(value)}`, inside: false });
+      guess.push({
+        message: `Model call ${num(value)}.`,
+        summary: `C ${num(value)}`,
+        inside: false,
+      });
       return;
     }
     const { miss, inside } = missToBand(value, band.low, band.high);
@@ -257,14 +293,37 @@ function PricePage() {
     free: typeFields.map((field) => field.label),
   });
 
+  const [ghosts, setGhosts] = useState<PriceGhost[]>([]);
+  const [pinSeq, setPinSeq] = useState(1);
+  useEffect(() => {
+    if (caseOn) setGhosts([]);
+  }, [caseOn]);
+  const liveParams: PriceCurveParams = useMemo(
+    () => ({ spot, days, ratePct, divPct, atmPct, slope, convexity }),
+    [spot, days, ratePct, divPct, atmPct, slope, convexity],
+  );
+  const labeledGhosts = ghosts.map((ghost) => ({
+    ...ghost,
+    label: formatGhostLabel(ghost.params, liveParams),
+  }));
+  const pinFull = ghosts.length >= MAX_PRICE_GHOSTS;
+  function pinCurve() {
+    if (caseOn) return;
+    setGhosts((current) => pinPriceCurve(current, liveParams, pinSeq));
+    setPinSeq((n) => n + 1);
+  }
+
   const putFocus =
     (caseOn && live.targetKind === "put") ||
     (!caseOn && (activePreset?.id === "deep-itm-put" || activePreset?.id === "close-otm-put"));
-  const yours = typed && guess.pending ? band.low - 1 : priceLiveValue(
-    { spot, ratePct, divPct, days, atmPct },
-    caseOn ? live.pinStrikePct : probePct,
-    caseOn ? live.targetKind : "call",
-  );
+  const yours =
+    typed && guess.pending
+      ? band.low - 1
+      : priceLiveValue(
+          { spot, ratePct, divPct, days, atmPct },
+          caseOn ? live.pinStrikePct : probePct,
+          caseOn ? live.targetKind : "call",
+        );
   const inside = caseOn && yours >= band.low && yours <= band.high;
   const lit = typeChartLit({
     caseOn,
@@ -274,7 +333,11 @@ function PricePage() {
     inside,
   });
   const rowLabel =
-    live.targetKind === "put" ? "Put" : live.targetKind === "breakeven" ? "Breakeven (K + fee)" : "ATM call";
+    live.targetKind === "put"
+      ? "Put"
+      : live.targetKind === "breakeven"
+        ? "Breakeven (K + fee)"
+        : "ATM call";
 
   return (
     <PageShell
@@ -385,14 +448,53 @@ function PricePage() {
       ) : null}
       <div>
         <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
-          <PriceChart putFocus={putFocus} />
+          <PriceChart putFocus={putFocus} ghosts={caseOn ? [] : labeledGhosts} />
+          <div className="mt-1" data-testid="price-compare">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                data-testid="price-compare-pin"
+                disabled={caseOn || pinFull}
+                onClick={pinCurve}
+                className="min-h-11 flex-1 rounded-full border border-line bg-raised px-3 text-sm text-fg disabled:opacity-50"
+              >
+                Pin curve
+              </button>
+              <button
+                type="button"
+                data-testid="price-compare-clear"
+                disabled={caseOn || ghosts.length === 0}
+                onClick={() => setGhosts([])}
+                className="min-h-11 flex-1 rounded-full border border-line bg-raised px-3 text-sm text-fg disabled:opacity-50"
+              >
+                Clear
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-muted md:text-sm">
+              {caseOn
+                ? "Compare is for free practice, so it stays off while a case is on and cannot show the target."
+                : "Pin, then change time or rate to see how they relate."}
+            </p>
+            {!caseOn && labeledGhosts.length ? (
+              <p className="mt-1 flex flex-wrap gap-1" data-testid="price-compare-chips">
+                {labeledGhosts.map((ghost) => (
+                  <span
+                    key={ghost.id}
+                    className="rounded-full border border-line px-2 py-0.5 text-xs text-muted"
+                  >
+                    {ghost.label}
+                  </span>
+                ))}
+              </p>
+            ) : null}
+          </div>
           <p className="mt-1 text-sm text-muted">
             Forward {num(model.forward)} · K {num(model.probeStrike)} ({probePct.toFixed(0)}% of F)
             · call {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
           </p>
           <p className="mt-0.5 text-xs text-muted md:text-sm">
-            Gold curve is the call · White curve is the put. {moneynessCaption(model.probeStrike, model.forward)}{" "}
-            <PriceMoneynessLink local />
+            Gold curve is the call · White curve is the put.{" "}
+            {moneynessCaption(model.probeStrike, model.forward)} <PriceMoneynessLink local />
           </p>
           <p
             className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted"
@@ -534,11 +636,16 @@ function PricePage() {
           "Raise ATM vol and both curves lift. Vol prices uncertainty, not a direction. Raise days and both curves lift too, because more time means more room for a large move.",
           "Raise spot and the picture slides right, because the forward moved with the spot. Raise the rate and it slides right too, but the at-the-money fee barely changes, because the discount pulls it back. Raise the dividend yield and it slides left and the at-the-money fee falls.",
           "The vertical line is the strike being read (gold for a call focus, white for a put focus). The prices under the chart are that strike.",
+          "In free practice, Pin curve keeps the current gold and white curves as faded, dashed ghosts (up to three), labeled by what then differs — for example 30d or r=5%. Change time or the rate to see the new curve next to them. Clear removes the ghosts. Compare is off while a case is on, so it cannot give away the target.",
         ]}
         terms={[
           {
             term: "Forward",
             def: "F = S·exp((r−q)T). The no-arbitrage price at expiry after rates and dividends.",
+          },
+          {
+            term: "Compare (ghost curves)",
+            def: "In free practice, Pin curve keeps the current call and put as a faded, dashed ghost (up to three). The label is what still differs from the live levers, for example 30d or r=5%. Compare stays off while a case is on, so it cannot give away the target.",
           },
           {
             ...BLACK76_TERM,
@@ -587,8 +694,8 @@ function PricePage() {
         afterDefinitions={
           <>
             <p className="mt-3 text-sm text-muted">
-              A protective put floors a stock you already own. A covered call caps the
-              upside in exchange for the call premium. A collar does both.{" "}
+              A protective put floors a stock you already own. A covered call caps the upside in
+              exchange for the call premium. A collar does both.{" "}
               <StrategiesLink hash={STRATEGY_SECTIONS.protectivePut} />
             </p>
             <ProbeDeeperLink />
