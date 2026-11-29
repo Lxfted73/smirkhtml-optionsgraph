@@ -16,6 +16,7 @@ import { Route as IvRouteImport } from './routes/iv'
 import { Route as PriceRouteImport } from './routes/price'
 import { Route as ProbeRouteImport } from './routes/probe'
 import { Route as SmileRouteImport } from './routes/smile'
+import { Route as StrategiesRouteImport } from './routes/strategies'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,11 @@ const SmileRoute = SmileRouteImport.update({
   path: '/smile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StrategiesRoute = StrategiesRouteImport.update({
+  id: '/strategies',
+  path: '/strategies',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -61,6 +67,7 @@ export interface FileRoutesByFullPath {
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
   '/smile': typeof SmileRoute
+  '/strategies': typeof StrategiesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByTo {
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
   '/smile': typeof SmileRoute
+  '/strategies': typeof StrategiesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,12 +88,29 @@ export interface FileRoutesById {
   '/price': typeof PriceRoute
   '/probe': typeof ProbeRoute
   '/smile': typeof SmileRoute
+  '/strategies': typeof StrategiesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/delta' | '/intro' | '/iv' | '/price' | '/probe' | '/smile'
+  fullPaths:
+    | '/'
+    | '/delta'
+    | '/intro'
+    | '/iv'
+    | '/price'
+    | '/probe'
+    | '/smile'
+    | '/strategies'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/delta' | '/intro' | '/iv' | '/price' | '/probe' | '/smile'
+  to:
+    | '/'
+    | '/delta'
+    | '/intro'
+    | '/iv'
+    | '/price'
+    | '/probe'
+    | '/smile'
+    | '/strategies'
   id:
     | '__root__'
     | '/'
@@ -95,6 +120,7 @@ export interface FileRouteTypes {
     | '/price'
     | '/probe'
     | '/smile'
+    | '/strategies'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -105,6 +131,7 @@ export interface RootRouteChildren {
   PriceRoute: typeof PriceRoute
   ProbeRoute: typeof ProbeRoute
   SmileRoute: typeof SmileRoute
+  StrategiesRoute: typeof StrategiesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -158,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SmileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/strategies': {
+      id: '/strategies'
+      path: '/strategies'
+      fullPath: '/strategies'
+      preLoaderRoute: typeof StrategiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -169,6 +203,7 @@ const rootRouteChildren: RootRouteChildren = {
   PriceRoute: PriceRoute,
   ProbeRoute: ProbeRoute,
   SmileRoute: SmileRoute,
+  StrategiesRoute: StrategiesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

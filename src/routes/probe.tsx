@@ -21,6 +21,8 @@ import { PROBE_TRAVEL, SMILE_OPEN, travelOf } from "@/lib/case-ranges";
 import { PROBE_WHY } from "@/lib/case-reasons";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
+import { StrategiesLink } from "@/components/strategies-link";
+import { STRATEGY_SECTIONS } from "@/lib/strategies";
 import { DELTA_MONEYNESS_PROXY_NOTE, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
 import { PriceMoneynessLink } from "@/components/moneyness-link";
 import { useDeskStore } from "@/lib/desk-store";
@@ -324,10 +326,17 @@ function ProbePage() {
           },
         ]}
         afterDefinitions={
-          <p className="mt-3 text-sm text-muted">
-            Deeper notes, below the equations, walk through d1 on this strike and compare Black-76
-            with Black–Scholes.
-          </p>
+          <>
+            <p className="mt-3 text-sm text-muted">
+              Deeper notes, below the equations, walk through d1 on this strike and compare Black-76
+              with Black–Scholes.
+            </p>
+            <p className="mt-3 text-sm text-muted">
+              Spot delta is also the weight in a share hedge: how many options offset a
+              block of stock, and why that count moves.{" "}
+              <StrategiesLink hash={STRATEGY_SECTIONS.delta} />
+            </p>
+          </>
         }
         equations={PAGE_EQUATIONS.probe}
       />

@@ -27,6 +27,8 @@ import { deltaCaseStory } from "@/lib/case-stories";
 import { typeChartLit } from "@/lib/chart-lit";
 import { DELTA_MONEYNESS_PROXY_NOTE, MONEYNESS_ONE_LINER } from "@/lib/moneyness";
 import { PriceMoneynessLink } from "@/components/moneyness-link";
+import { StrategiesLink } from "@/components/strategies-link";
+import { STRATEGY_SECTIONS } from "@/lib/strategies";
 
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
@@ -443,7 +445,16 @@ function DeltaPage() {
             def: "ATM is K = F. A 50-delta call sits at K = F·exp(½σ²T), a little above the forward, so the two ticks are close but not the same. A 25Δ call is the same strike as a 75Δ put. At K = F the call’s forward delta is a little above 0.50 (often about 0.51), but that is not a 51% chance of finishing in the money — N(d2) is a little below 0.50. Rates and dividends only change this if ATM is taken as K = S. See Deeper notes on Probe.",
           },
         ]}
-        afterDefinitions={<ProbeDeeperLink />}
+        afterDefinitions={
+          <>
+            <p className="mt-3 text-sm text-muted">
+              Delta also tells you how many options offset a block of shares, and that
+              the hedge has to be adjusted as delta changes.{" "}
+              <StrategiesLink hash={STRATEGY_SECTIONS.delta} />
+            </p>
+            <ProbeDeeperLink />
+          </>
+        }
         equations={PAGE_EQUATIONS.delta}
       />
     </PageShell>

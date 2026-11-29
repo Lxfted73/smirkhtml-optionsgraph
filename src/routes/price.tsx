@@ -45,6 +45,8 @@ import {
   moneynessCaption,
 } from "@/lib/moneyness";
 import { PriceMoneynessLink } from "@/components/moneyness-link";
+import { StrategiesLink } from "@/components/strategies-link";
+import { STRATEGY_SECTIONS } from "@/lib/strategies";
 import { BLACK76_DEF_ID, BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
@@ -582,7 +584,16 @@ function PricePage() {
             def: `Levels 4 and 5 draw rare but plausible setups: about 2 standard deviations from normal at level 4, 3 at level 5. Normal here is a rate of ${NORMAL.rate.mean}% give or take ${NORMAL.rate.sd} points, a dividend yield of ${NORMAL.div.mean}% give or take ${NORMAL.div.sd} points, and an ATM vol of ${NORMAL.vol.mean}% give or take ${NORMAL.vol.sd} points. Think a vol spike, a very high or very low rate, or a big dividend.`,
           },
         ]}
-        afterDefinitions={<ProbeDeeperLink />}
+        afterDefinitions={
+          <>
+            <p className="mt-3 text-sm text-muted">
+              A protective put floors a stock you already own. A covered call caps the
+              upside in exchange for the call premium. A collar does both.{" "}
+              <StrategiesLink hash={STRATEGY_SECTIONS.protectivePut} />
+            </p>
+            <ProbeDeeperLink />
+          </>
+        }
         equations={PAGE_EQUATIONS.price}
       />
     </PageShell>

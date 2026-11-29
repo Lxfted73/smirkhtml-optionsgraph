@@ -79,6 +79,16 @@ export const SYMBOLS: Record<string, SymbolDefinition> = {
     meaning: "The strike: the price at which the option can be exercised.",
     units: "Dollars per share. K/F is the strike as a percent of the forward, the Probe lever.",
   },
+  Kp: {
+    symbol: "Kp",
+    meaning: "The put strike in a protective put or a collar: the floor under the stock at expiry.",
+    units: "Dollars per share. Below the call strike Kc in a collar.",
+  },
+  Kc: {
+    symbol: "Kc",
+    meaning: "The call strike in a covered call or a collar: the cap on the stock at expiry.",
+    units: "Dollars per share. Above the put strike Kp in a collar.",
+  },
   Cmkt: {
     symbol: "Cmkt",
     meaning:
@@ -308,13 +318,42 @@ export const PAGE_EQUATIONS = {
       "ln",
     ],
   },
+  strategies: {
+    equations: [
+      { label: "Protective put at expiry (S is the stock then)", formula: "S + (Kp − S)+" },
+      { label: "Covered call at expiry", formula: "S − (S − Kc)+" },
+      { label: "Collar at expiry", formula: "S + (Kp − S)+ − (S − Kc)+" },
+      { label: "Protective put premium, today", formula: "P" },
+      { label: "Covered call credit, today", formula: "C" },
+      { label: "Collar net premium, today", formula: "P − C" },
+      { label: "One-share calls to sell to offset 100 shares", formula: "100 / ΔSc" },
+      { label: "One-share puts to buy to offset 100 shares", formula: "100 / (−ΔSp)" },
+      { label: "Black-76 call", formula: "C = DF·[F·N(d1) − K·N(d2)]" },
+      { label: "Black-76 put", formula: "P = DF·[K·N(−d2) − F·N(−d1)]" },
+    ],
+    where: [
+      "S",
+      "Kp",
+      "Kc",
+      "C",
+      "P",
+      "ΔSc",
+      "ΔSp",
+      "F",
+      "K",
+      "DF",
+      "d1",
+      "d2",
+      "N",
+    ],
+  },
 } satisfies Record<string, PageEquations>;
 
 /** Every symbol token in a formula. Function names are tokens too. */
 export function symbolsIn(formula: string): string[] {
   const found = new Set<string>();
   for (const m of formula.matchAll(
-    /C_model|C_mkt|Cmkt|σATM|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
+    /C_model|C_mkt|Cmkt|σATM|ΔSc|ΔSp|Δc|Δp|Θc|Θp|ρc|ρp|Kp|Kc|exp|ln|DF|d1|d2|N|[A-Za-zαβσΓνφπ]/g,
   ))
     found.add(m[0]);
   return [...found];

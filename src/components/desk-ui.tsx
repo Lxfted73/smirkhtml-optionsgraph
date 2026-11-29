@@ -43,6 +43,7 @@ const NAV = [
   { to: "/iv", label: "IV" },
   { to: "/smile", label: "Smile" },
   { to: "/probe", label: "Probe" },
+  { to: "/strategies", label: "Strategies" },
 ] as const;
 
 const AXIS = { stroke: "var(--color-muted)", fontSize: 12 };
@@ -299,11 +300,16 @@ export function PageShell({
   children: ReactNode;
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => {
+    const nav = document.querySelector(`[data-testid="${APP_NAV_ID}"]`);
+    const current = nav?.querySelector('[aria-current="page"]');
+    current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [path]);
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 pt-4 pb-24">
       <nav
         data-testid={APP_NAV_ID}
-        className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap gap-1 border-b border-line bg-bg px-1 py-2 sm:px-2"
+        className="sticky top-0 z-10 -mx-4 mb-4 flex flex-nowrap gap-1 overflow-x-auto border-b border-line bg-bg px-1 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-2"
       >
         {NAV.map((item) => {
           const active = path === item.to;
@@ -311,8 +317,9 @@ export function PageShell({
             <Link
               key={item.to}
               to={item.to}
+              aria-current={active ? "page" : undefined}
               className={
-                "flex min-h-11 min-w-[3.25rem] flex-1 items-center justify-center rounded-full px-1 text-[11px] whitespace-nowrap sm:text-sm " +
+                "flex min-h-11 min-w-[3.25rem] shrink-0 items-center justify-center rounded-full px-2.5 text-[11px] whitespace-nowrap sm:px-3 sm:text-sm md:min-w-0 md:flex-1 " +
                 (active ? "bg-brass text-bg" : "text-muted")
               }
             >

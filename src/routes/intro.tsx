@@ -4,6 +4,8 @@ import { PageShell, num, pct } from "@/components/desk-ui";
 import { appHref } from "@/lib/app-href";
 import { introSnapshot, payoffAtExpiry } from "@/lib/intro-examples";
 import { PriceMoneynessLink } from "@/components/moneyness-link";
+import { StrategiesLink } from "@/components/strategies-link";
+import { STRATEGY_SECTIONS } from "@/lib/strategies";
 
 export const Route = createFileRoute("/intro")({ component: IntroPage });
 
@@ -177,6 +179,28 @@ function IntroPage() {
           your value sits inside it, a short pulse and a check mark tell you that you are{" "}
           <strong>inside</strong>. On the IV page you can <strong>Slide</strong> vol, or
           switch to <strong>Type</strong> and enter a guess so you have to estimate first.
+        </p>
+      </Section>
+      <Section
+        id="strategies"
+        title="7. Strategies"
+        tryLinks={[{ href: appHref("/strategies"), label: "Open Strategies" }]}
+        deeper={
+          <p>
+            The Strategies page uses one illustrative book (spot $100, 30 days, 22% vol)
+            and computes every premium and delta from Black-76. A static hedge is held to
+            expiry. A delta hedge is adjusted when delta changes. None of it is a
+            recommendation.
+          </p>
+        }
+      >
+        <p>
+          Once the pieces are in place, you can put them next to a stock you already hold.
+          A <strong>protective put</strong> buys a floor, a <strong>covered call</strong>{" "}
+          sells a cap for a credit, a <strong>collar</strong> does both, and a{" "}
+          <strong>delta hedge</strong> uses delta to offset shares and has to be adjusted
+          as delta changes. That page is for reading and exploring, not a quiz.{" "}
+          <StrategiesLink hash={STRATEGY_SECTIONS.hedge} />
         </p>
       </Section>
       <section
