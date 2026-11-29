@@ -22,6 +22,15 @@ export function clampToRange(value: number, range: Range): number {
   return Math.min(range.max, Math.max(range.min, value));
 }
 
+/** Snap a lever onto a closed range and step grid, staying inside the range. */
+export function snapToGrid(value: number, range: Range, step: number): number {
+  const clamped = clampToRange(value, range);
+  if (!(step > 0)) return clamped;
+  const n = Math.round((clamped - range.min) / step);
+  const snapped = range.min + n * step;
+  return clampToRange(Number(snapped.toFixed(8)), range);
+}
+
 export type PriceLevelId = 1 | 2 | 3 | 4 | 5;
 export type PriceLeverKey = "spot" | "vol" | "days" | "rate" | "div";
 
@@ -132,6 +141,11 @@ export function forwardSteps(level: PriceLevelId, caseOn: boolean) {
 export function forwardRange(level: PriceLevelId, lever: ForwardLeverKey, caseOn: boolean): Range {
   if (!caseOn) return FORWARD_OPEN[lever];
   return FORWARD_CASE[level][lever] ?? FORWARD_OPEN[lever];
+}
+
+/** Dividend travel the Forward page actually gives when dividend is the free futures lever. */
+export function forwardDivTravel(level: PriceLevelId): Range {
+  return FORWARD_CASE[level].div ?? FORWARD_OPEN.div;
 }
 
 /**

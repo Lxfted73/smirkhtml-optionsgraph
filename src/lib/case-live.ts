@@ -15,11 +15,17 @@ import {
 } from "./case-constraints.ts";
 import {
   DELTA_TOLERANCE,
+  FORWARD_CASE,
   FORWARD_OPEN,
+  FORWARD_STEPS,
   FORWARD_TOLERANCE,
+  IV_CASE,
+  IV_OPEN,
   IV_TOLERANCE,
   PRICE_CASE,
   SMILE_TOLERANCE,
+  forwardDivTravel,
+  snapToGrid,
 } from "./case-ranges.ts";
 import {
   PRICE_TOLERANCE,
@@ -44,7 +50,14 @@ import {
   type PriceLevel,
   type SmileInputs,
 } from "./cases.ts";
-import { priceStart, forwardStart, deltaStart, smileStart, ivStart, type IvStart } from "./case-starts.ts";
+import {
+  priceStart,
+  forwardStart,
+  deltaStart,
+  smileStart,
+  ivStart,
+  type IvStart,
+} from "./case-starts.ts";
 
 export type PriceHoldKey = "spot" | "days" | "rate" | "div" | "vol" | "strike";
 export type PriceTargetKind = "call" | "put" | "breakeven";
@@ -62,11 +75,7 @@ export type PriceLive = {
   constraint: ConstraintPick;
 };
 
-function priceValue(
-  input: PriceInputs,
-  strikePct: number,
-  kind: PriceTargetKind,
-): number {
+function priceValue(input: PriceInputs, strikePct: number, kind: PriceTargetKind): number {
   const time = input.days / 365;
   const rate = input.ratePct / 100;
   const div = input.divPct / 100;
@@ -119,9 +128,10 @@ export function priceLiveCase(caseId: number): PriceLive {
     extraHoldKeys.push("strike");
   }
 
-  const target = hasKind(constraint, "atm-call") && targetKind === "call" && pinStrikePct === 100
-    ? atmCall(input.spot, input.ratePct, input.divPct, input.days, input.atmPct)
-    : priceValue(input, pinStrikePct, targetKind);
+  const target =
+    hasKind(constraint, "atm-call") && targetKind === "call" && pinStrikePct === 100
+      ? atmCall(input.spot, input.ratePct, input.divPct, input.days, input.atmPct)
+      : priceValue(input, pinStrikePct, targetKind);
   const { share, floor } = PRICE_TOLERANCE[input.level];
   const tol = Math.max(Math.abs(target) * share, floor);
 
@@ -212,31 +222,48 @@ export function forwardLiveCase(caseId: number): ForwardLive {
   let freeDiv = false;
   const input = { ...raw };
   if (hasKind(constraint, "futures")) {
-    // Target is F = S. The user sets the yield equal to the (held) rate.
+    // Target is F = S. The user sets the yield equal to the (held) rate, so
+    // that rate must sit on the dividend slider the page actually gives.
     extraHoldKeys.push("rate", "days");
     freeDiv = true;
     const target = input.spot;
     const tol = FORWARD_TOLERANCE[input.level];
-    // Short tenors can leave F inside a wide L1 band for every q in range, so
-    // lock days long enough that a start at a dividend extreme sits outside.
+    const divRange = forwardDivTravel(input.level);
+    const step = Math.min(FORWARD_STEPS[input.level].rate, FORWARD_STEPS[input.level].div);
+    input.ratePct = snapToGrid(input.ratePct, divRange, step);
+    // Short tenors can leave F inside the band for every q in range, so lock
+    // days long enough that a start at a dividend extreme sits outside.
     const maxCarry =
-      Math.max(
-        Math.abs(input.ratePct - FORWARD_OPEN.div.min),
-        Math.abs(input.ratePct - FORWARD_OPEN.div.max),
-      ) / 100;
+      Math.max(Math.abs(input.ratePct - divRange.min), Math.abs(input.ratePct - divRange.max)) /
+      100;
     const minDays = Math.ceil((tol * 365 * 1.2) / (input.spot * Math.max(maxCarry, 1e-6)));
-    if (input.days < minDays) input.days = Math.min(FORWARD_OPEN.days.max, minDays);
+    const daysMax = (FORWARD_CASE[input.level].days ?? FORWARD_OPEN.days).max;
+    if (input.days < minDays) input.days = Math.min(daysMax, minDays);
     const locks: ForwardLive["locks"] = {
       spot: input.spot,
       ratePct: input.ratePct,
       days: input.days,
     };
-    return { level: input.level, input, target, low: target - tol, high: target + tol, locks, extraHoldKeys, freeDiv, constraint };
+    return {
+      level: input.level,
+      input,
+      target,
+      low: target - tol,
+      high: target + tol,
+      locks,
+      extraHoldKeys,
+      freeDiv,
+      constraint,
+    };
   }
   if (hasKind(constraint, "rate-shock")) {
     extraHoldKeys.push("days", "div");
     const quiz = forwardCase(caseId);
-    const locks: ForwardLive["locks"] = { spot: input.spot, divPct: input.divPct, days: input.days };
+    const locks: ForwardLive["locks"] = {
+      spot: input.spot,
+      divPct: input.divPct,
+      days: input.days,
+    };
     return {
       level: input.level,
       input,
@@ -271,9 +298,8 @@ export function forwardLiveStart(caseId: number): ForwardInputs {
   if (live.locks.divPct != null) start.divPct = live.locks.divPct;
   start.spot = live.locks.spot;
   if (live.freeDiv) {
-    // Start at a dividend extreme so F sits clearly off the F = S band.
-    const lo = FORWARD_OPEN.div.min;
-    const hi = FORWARD_OPEN.div.max;
+    // Start at a dividend extreme on the travel the slider actually has.
+    const { min: lo, max: hi } = forwardDivTravel(live.level);
     const fAt = (q: number) =>
       start.spot * Math.exp(((start.ratePct - q) / 100) * (start.days / 365));
     start.divPct = Math.abs(fAt(lo) - start.spot) >= Math.abs(fAt(hi) - start.spot) ? lo : hi;
@@ -294,7 +320,13 @@ export type DeltaLive = {
   constraint: ConstraintPick;
 };
 
-function deltaMoneyness(days: number, atmPct: number, slope: number, ratePct: number, divPct: number): number {
+function deltaMoneyness(
+  days: number,
+  atmPct: number,
+  slope: number,
+  ratePct: number,
+  divPct: number,
+): number {
   const time = days / 365;
   const forward = forwardPrice(100, ratePct / 100, divPct / 100, time);
   const strike = deltaStrikes(forward, time, atmPct / 100, slope, 0.35, 0.25).putStrike;
@@ -367,6 +399,27 @@ export type IvLive = {
   constraint: ConstraintPick;
 };
 
+const IV_VOL_STEP = 0.5;
+
+function ivReachableMarket(
+  input: IvInputs,
+  strikePct: number,
+  trueVol: number,
+  tol: number,
+): number {
+  const range = IV_CASE[input.level].vol ?? IV_OPEN.vol;
+  const priceAt = (vol: number) =>
+    ivCallPrice(input.spot, input.ratePct, input.divPct, input.days, strikePct, vol);
+  const raw = priceAt(trueVol);
+  const low = raw - tol;
+  const high = raw + tol;
+  for (let vol = range.min; vol <= range.max + 1e-9; vol = Number((vol + IV_VOL_STEP).toFixed(4))) {
+    const px = priceAt(vol);
+    if (px >= low && px <= high) return raw;
+  }
+  return priceAt(snapToGrid(trueVol, range, IV_VOL_STEP));
+}
+
 export function ivLiveCase(caseId: number): IvLive {
   const raw = ivInputs(caseId);
   const constraint = caseConstraint("iv", caseId);
@@ -398,19 +451,14 @@ export function ivLiveCase(caseId: number): IvLive {
     input.strikes = [100];
   }
   // Rebuild the quiz from the live input the same way ivCase does.
+  // If the smile vol at the quoted strike sits off the vol slider, re-price
+  // the market from the nearest in-range 0.5-grid vol so the case stays winnable.
   const time = input.days / 365;
   const forward = forwardPrice(input.spot, input.ratePct / 100, input.divPct / 100, time);
   const tol = IV_TOLERANCE[input.level];
   const rows = input.strikes.map((strikePct) => {
     const trueVol = ivMarketVol(input, strikePct);
-    const market = ivCallPrice(
-      input.spot,
-      input.ratePct,
-      input.divPct,
-      input.days,
-      strikePct,
-      trueVol,
-    );
+    const market = ivReachableMarket(input, strikePct, trueVol, tol);
     return {
       strikePct,
       strike: forward * (strikePct / 100),

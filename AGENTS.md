@@ -43,6 +43,7 @@ Do not “fix” these in a drive-by unless the task is lint.
 | `src/lib/case-number.ts` | Case numbers 10000–59999, `?case=` |
 | `src/lib/case-starts.ts` | Seeded lever starts that must open outside the band |
 | `src/lib/case-constraints.ts` | Seeded live constraints (offset 302): ATM call, fixed-delta, earnings, futures, etc. |
+| `src/lib/case-solvability.ts` | Exhaustive winnability check: live cases 10000–59999, slider and Type, every quiz page |
 | `src/lib/case-live.ts` | Live wrappers over the raw generators; pages should use these |
 | `src/lib/case-stories.ts` | Fuller case stories on Forward, Delta, IV, Smile (offset 202 per page) |
 | `src/lib/moneyness.ts` | ATM/ITM/OTM, parity, intrinsic vs time value, K/F and log-moneyness |
@@ -159,7 +160,7 @@ On every case page: Forward, Price, Delta, IV, Smile. Probe has no cases and no 
 
 Pages should read `priceLiveCase` / `forwardLiveCase` / `deltaLiveCase` / `ivLiveCase` / `smileLiveCase` (and the matching `*LiveStart`) from `case-live.ts`. Raw `priceInputs`, `priceCase`, and the other generators stay unchanged so range tests and the Price line mapping do not move. Constraints are seeded at offset **302**. Case numbers stay deterministic; the live content of a number can differ from the pre-wrapper generators.
 
-Fixed-delta never appears on Forward or Price (Delta comes later in the nav). Futures and rate-shock may change r, q, or days on Price, Forward, and IV. On Delta and Smile, futures is story-only: those pages have no r or q levers, and writing the shared store would leak onto Price. Locked levers are visibly disabled. Forward L1 futures locks rate and days, frees dividend, targets \(F=S\), and lengthens a short tenor when needed so a start at a dividend extreme can sit outside the (wide) L1 band.
+Fixed-delta never appears on Forward or Price (Delta comes later in the nav). Futures and rate-shock may change r, q, or days on Price, Forward, and IV. On Delta and Smile, futures is story-only: those pages have no r or q levers, and writing the shared store would leak onto Price. Locked levers are visibly disabled. Forward futures locks rate and days, frees dividend, and targets \(F=S\). The locked rate is snapped onto the dividend travel the page actually gives (L3 is 0–2%, narrower than the rate range), and a short tenor is lengthened when needed, so a start at a dividend extreme can sit outside the band and q = r is reachable. On IV, if the smile vol at the quoted strike sits off the vol slider, the market price is re-solved from the nearest in-range 0.5-grid vol. Every live case 10000–59999 on Forward, Price, Delta, IV, and Smile is checked for a reachable slider state and a Type answer (`case-solvability.ts`).
 
 | Page | L1–L2 | L3 | L4–L5 |
 | --- | --- | --- | --- |
