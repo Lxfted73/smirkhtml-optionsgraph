@@ -27,6 +27,8 @@ function ProbePage() {
   const model = useDeskModel();
   const probePct = useDeskStore((s) => s.probePct);
   const spot = useDeskStore((s) => s.spot);
+  const ratePct = useDeskStore((s) => s.ratePct);
+  const divPct = useDeskStore((s) => s.divPct);
   const days = useDeskStore((s) => s.days);
   const atmPct = useDeskStore((s) => s.atmPct);
   const slope = useDeskStore((s) => s.slope);
@@ -194,7 +196,7 @@ function ProbePage() {
         }
         equations={PAGE_EQUATIONS.probe}
       />
-      <DeeperNotes forward={model.forward} strike={model.probeStrike} vol={p.vol} time={model.time} />
+      <DeeperNotes forward={model.forward} strike={model.probeStrike} vol={p.vol} time={model.time} spot={spot} rate={ratePct / 100} dividend={divPct / 100} />
     </PageShell>
   );
 }

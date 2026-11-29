@@ -46,7 +46,7 @@ describe("lever definitions", () => {
         );
       }
     }
-    assert.equal(sliders, 4 + 6 + 3 + 4 + 5 + 2);
+    assert.equal(sliders, 4 + 6 + 4 + 4 + 5 + 2);
   });
 
   it("defines a lever as a changeable input value in the page's equation", () => {

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   CaseMark,
@@ -27,6 +27,10 @@ import { deltaStart } from "@/lib/case-starts";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
+import { isOnTarget, snapProbePct, visibleSnapTargets, type DeltaSnapTarget } from "@/lib/delta-snap";
+
+const CHIP_ORDER = ["call-10", "call-25", "call-50", "atm", "call-75", "call-90"];
+
 
 export const Route = createFileRoute("/delta")({ component: DeltaPage });
 
@@ -53,6 +57,13 @@ function DeltaPage() {
   const ratePct = useDeskStore((s) => s.ratePct);
   const divPct = useDeskStore((s) => s.divPct);
   const convexity = useDeskStore((s) => s.convexity);
+  const probePct = useDeskStore((s) => s.probePct);
+  const setProbePct = useDeskStore((s) => s.setProbePct);
+  const [snapOn, setSnapOn] = useState(true);
+  const [snapLock, setSnapLock] = useState<string | null>(null);
+  const [snapPulse, setSnapPulse] = useState(0);
+  const [pulseOn, setPulseOn] = useState(false);
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { mode, setMode, typed } = useTypeMode();
   const guess = useTypedGuess();
   const caseId = useDeskStore((s) => s.deltaCase);
@@ -87,6 +98,65 @@ function DeltaPage() {
     applyDeltaLevers(deltaStart(caseId));
   }, [caseOn, caseId, applyDeltaLevers]);
 
+  const snapInput = useMemo(
+    () => ({
+      forward: model.forward,
+      time: model.time,
+      atm: atmPct / 100,
+      slope,
+      convexity,
+    }),
+    [model.forward, model.time, atmPct, slope, convexity],
+  );
+  const snapTargets = useMemo(() => visibleSnapTargets(snapInput), [snapInput]);
+
+  function pulseSnap() {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    setSnapPulse((n) => n + 1);
+    setPulseOn(true);
+    pulseTimer.current = setTimeout(() => {
+      setPulseOn(false);
+      pulseTimer.current = null;
+    }, 240);
+  }
+
+  useEffect(() => () => {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+  }, []);
+
+  function jumpToTarget(target: DeltaSnapTarget) {
+    setProbePct(target.probePct);
+    setSnapLock(target.id);
+    pulseSnap();
+  }
+
+  function setInspectionPct(rawPct: number) {
+    const { probePct: next, target } = snapProbePct(rawPct, snapTargets, snapOn);
+    setProbePct(next);
+    if (target) {
+      setSnapLock(target.id);
+      pulseSnap();
+    } else {
+      setSnapLock(null);
+    }
+  }
+
+  function setInspectionStrike(strike: number) {
+    if (!(model.forward > 0)) return;
+    setInspectionPct((strike / model.forward) * 100);
+  }
+
+  useEffect(() => {
+    if (!snapOn || !snapLock) return;
+    const target = snapTargets.find((item) => item.id === snapLock);
+    if (!target) {
+      setSnapLock(null);
+      return;
+    }
+    if (!isOnTarget(probePct, target)) setProbePct(target.probePct);
+  }, [snapOn, snapLock, snapTargets, probePct, setProbePct]);
+
+  const activeSnap = snapTargets.find((item) => isOnTarget(probePct, item)) ?? null;
   const moneyness = model.marks.putStrike / model.forward;
 
   const typeFields = [
@@ -178,11 +248,41 @@ function DeltaPage() {
       ) : null}
       <div>
         <ChartDock>
-          <DeltaChart />
-          <p className="mt-1 text-sm text-muted">
-            25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
+          <DeltaChart
+            snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.label }))}
+            onSelectStrike={setInspectionStrike}
+            snapPulse={pulseOn}
+          />
+          <p className="mt-1 text-sm text-muted" data-testid="delta-probe-readout">
+            Inspection K {num(model.probeStrike)} ({pct(probePct / 100, 1)} of F) · call Δ {model.probe.forwardCallDelta.toFixed(3)} · put Δ {model.probe.forwardPutDelta.toFixed(3)}
+            {snapOn && activeSnap ? ` · snapped to ${activeSnap.label}` : activeSnap ? ` · on ${activeSnap.label}` : ""}
           </p>
+          <DeltaSnapBar
+            targets={snapTargets}
+            allIds={CHIP_ORDER}
+            activeId={activeSnap?.id ?? null}
+            snapOn={snapOn}
+            pulseKey={snapPulse}
+            onToggle={() => setSnapOn((on) => !on)}
+            onPick={jumpToTarget}
+          />
         </ChartDock>
+        <p className="mt-1 text-sm text-muted">
+          25Δ put {num(model.marks.putStrike)} · 25Δ call {num(model.marks.callStrike)}
+        </p>
+        <div className="mt-2" data-testid="delta-probe-slider">
+          <SliderField
+            label="Inspection strike"
+            definition="strike"
+            hint="Readout only. This does not change the case levers or the 25Δ put answer."
+            value={probePct}
+            min={70}
+            max={130}
+            step={0.1}
+            display={`${pct(probePct / 100, 1)} of F`}
+            onChange={setInspectionPct}
+          />
+        </div>
         <DeltaPresetRow />
         {typed ? (
           <TypePanel
@@ -250,6 +350,7 @@ function DeltaPage() {
           "The horizontal lines at +0.25 and −0.25 mark the strikes a desk calls 25-delta. Where the light curve crosses −0.25 is the 25-delta put.",
           "Shorten the days or cut vol and both curves get steeper. The 25-delta strikes move closer to the forward.",
           "A more negative α (slope) does not rewrite the delta formula. It changes which strike has 25 delta, because that strike’s own vol changed.",
+          "The dashed vertical ticks mark ATM (K = F) and the usual 10, 25, 50, 75 and 90 call deltas. The solid gold line is an inspection strike: drag the graph, move the strike slider, or tap a chip. With snap on, the line pulls to the nearest tick. Snap does not move the case levers.",
         ]}
         terms={[
           BLACK76_TERM,
@@ -269,10 +370,104 @@ function DeltaPage() {
             term: "25Δ put",
             def: "The strike where put forward delta is −0.25. It sits below the forward.",
           },
+          {
+            term: "50Δ and ATM",
+            def: "ATM is K = F. A 50-delta call sits at K = F·exp(½σ²T), a little above the forward, so the two ticks are close but not the same. A 25Δ call is the same strike as a 75Δ put. At K = F the call’s forward delta is a little above 0.50 (often about 0.51), but that is not a 51% chance of finishing in the money — N(d2) is a little below 0.50. Rates and dividends only change this if ATM is taken as K = S. See Deeper notes on Probe.",
+          },
         ]}
         afterDefinitions={<ProbeDeeperLink />}
         equations={PAGE_EQUATIONS.delta}
       />
     </PageShell>
   );
+}
+
+function DeltaSnapBar({
+  targets,
+  allIds,
+  activeId,
+  snapOn,
+  pulseKey,
+  onToggle,
+  onPick,
+}: {
+  targets: DeltaSnapTarget[];
+  allIds: string[];
+  activeId: string | null;
+  snapOn: boolean;
+  pulseKey: number;
+  onToggle: () => void;
+  onPick: (target: DeltaSnapTarget) => void;
+}) {
+  const byId = new Map(targets.map((item) => [item.id, item]));
+  return (
+    <div className="mt-2" data-testid="delta-snap-bar">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted">Jump to a usual delta</p>
+        <button
+          type="button"
+          data-testid="delta-snap-toggle"
+          aria-pressed={snapOn}
+          onClick={onToggle}
+          className={
+            "min-h-11 rounded-full border px-3 text-sm " +
+            (snapOn ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
+          }
+        >
+          {snapOn ? "Snap on" : "Snap off"}
+        </button>
+      </div>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {allIds.map((id) => {
+          const target = byId.get(id);
+          const on = target != null && activeId === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              data-testid={`delta-snap-chip-${id}`}
+              disabled={!target}
+              aria-pressed={on}
+              onClick={() => target && onPick(target)}
+              className={
+                "min-h-11 min-w-14 flex-1 rounded-full border px-2 text-sm " +
+                (on
+                  ? "border-brass bg-brass text-bg"
+                  : target
+                    ? "border-line bg-raised text-fg"
+                    : "cursor-not-allowed border-line bg-raised text-muted opacity-40")
+              }
+            >
+              {target?.label ?? chipFallback(id)}
+            </button>
+          );
+        })}
+      </div>
+      <p
+        key={pulseKey}
+        data-testid="delta-snap-status"
+        className={"mt-1 min-h-5 text-sm text-brass " + (pulseKey ? "snap-tick" : "")}
+      >
+        {snapOn && activeId
+          ? `Snapped to ${byId.get(activeId)?.label ?? ""}`
+          : snapOn
+            ? "Drag or slide to a tick to snap."
+            : activeId
+              ? `On ${byId.get(activeId)?.label ?? ""} · free selection.`
+              : "Free selection."}
+      </p>
+      {activeId === "atm" || activeId === "call-50" ? (
+        <p className="mt-1 text-sm text-muted" data-testid="delta-atm-chance-note">
+          ATM delta is a little above 0.50, but that is not a 51% chance of finishing in the money.{" "}
+          <ProbeDeeperLink hash="deeper-notes-atm" inline />
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function chipFallback(id: string): string {
+  if (id === "atm") return "ATM";
+  const n = id.replace("call-", "");
+  return `${n}Δ`;
 }

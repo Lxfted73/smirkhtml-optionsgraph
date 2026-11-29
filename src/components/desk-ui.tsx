@@ -1023,12 +1023,59 @@ export function PriceChart() {
   );
 }
 
-export function DeltaChart() {
+export function DeltaChart({
+  snapTicks,
+  onSelectStrike,
+  snapPulse,
+}: {
+  /** Vertical labelled ticks at inspection snap strikes (ATM, 10Δ, 25Δ, …). */
+  snapTicks?: { strike: number; label: string }[];
+  /** Tap or drag the chart to move the inspection strike. */
+  onSelectStrike?: (strike: number) => void;
+  snapPulse?: boolean;
+}) {
   const model = useDeskModel();
+  const dragging = useRef(false);
+  const ticks = useMemo(() => {
+    const list = snapTicks ?? [];
+    return list.map((tick, i) => {
+      const prev = list[i - 1];
+      const next = list[i + 1];
+      const hide =
+        (prev != null && Math.abs(tick.strike - prev.strike) / model.forward < 0.015) ||
+        (next != null && Math.abs(tick.strike - next.strike) / model.forward < 0.015 && tick.label !== "ATM");
+      return { ...tick, showLabel: tick.label === "ATM" || !hide };
+    });
+  }, [snapTicks, model.forward]);
+
+  function pick(state: { activePayload?: { payload?: { strike?: number } }[]; activeLabel?: unknown } | null) {
+    if (!state || !onSelectStrike) return;
+    const raw = state.activePayload?.[0]?.payload?.strike ?? state.activeLabel;
+    const strike = typeof raw === "number" ? raw : Number(raw);
+    if (Number.isFinite(strike)) onSelectStrike(strike);
+  }
+
   return (
     <ChartFrame>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={model.points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+        <LineChart
+          data={model.points}
+          margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
+          onMouseDown={(state) => {
+            dragging.current = true;
+            pick(state);
+          }}
+          onMouseMove={(state) => {
+            if (dragging.current) pick(state);
+          }}
+          onMouseUp={() => {
+            dragging.current = false;
+          }}
+          onMouseLeave={() => {
+            dragging.current = false;
+          }}
+          onClick={(state) => pick(state)}
+        >
           <CartesianGrid stroke={GRID.stroke} vertical={false} />
           <XAxis
             dataKey="strike"
@@ -1043,6 +1090,29 @@ export function DeltaChart() {
           <ReferenceLine y={0.25} stroke="var(--color-line)" />
           <ReferenceLine y={-0.25} stroke="var(--color-line)" />
           <ReferenceLine y={0} stroke="var(--color-muted)" strokeDasharray="3 3" />
+          {ticks.map((tick) => (
+            <ReferenceLine
+              key={tick.label + tick.strike}
+              x={tick.strike}
+              stroke="var(--color-muted)"
+              strokeDasharray="2 3"
+              label={
+                tick.showLabel
+                  ? {
+                      value: tick.label,
+                      position: "insideTop",
+                      fontSize: 10,
+                      fill: "var(--color-muted)",
+                    }
+                  : undefined
+              }
+            />
+          ))}
+          <ReferenceLine
+            x={model.probeStrike}
+            stroke="var(--color-brass)"
+            strokeWidth={snapPulse ? 3 : 2}
+          />
           <Line
             type="monotone"
             dataKey="callDelta"
@@ -1050,6 +1120,7 @@ export function DeltaChart() {
             stroke="var(--color-brass)"
             strokeWidth={2}
             dot={false}
+            activeDot={{ r: 5 }}
           />
           <Line
             type="monotone"

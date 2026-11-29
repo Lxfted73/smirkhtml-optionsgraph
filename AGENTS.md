@@ -14,6 +14,7 @@ TanStack Start (React Router) + React 19 + Vite 8 + Tailwind 4 + Recharts + Zust
 npm ci                 # or npm install
 npm run dev            # 0.0.0.0:8080
 npm test               # scripts/**/*.test.mjs, then listed src/lib/*.test.ts
+npm run test:delta-snap  # WebKit 402×874 taps for Delta snap chips
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint .
 npm run format         # prettier --write .
@@ -49,6 +50,7 @@ Do not “fix” these in a drive-by unless the task is lint.
 | `src/lib/iv-type.ts`, `iv-steps.ts` | IV-specific Type-mode miss text and steps |
 | `src/lib/*-presets.ts` | Named teaching presets (Forward, Price, Delta) |
 | `src/lib/intro-examples.ts` | Intro “Go deeper” numbers, computed from Black-76 |
+| `src/lib/delta-snap.ts` | Delta-page inspection snap: ATM and 10/25/50/75/90 call Δ strikes |
 | `src/lib/app-href.ts` | In-app hrefs that keep the Pages base path |
 | `src/components/desk-ui.tsx` | Shell, nav, charts, Guide, help jump, preset rows, CaseMark |
 | `src/components/type-panel.tsx` | Shared Slide/Type tabs, type form, Show steps |
@@ -70,12 +72,15 @@ Nav in `desk-ui.tsx`: Intro, Forward, Price, Delta, IV, Smile, Probe.
 | Intro | `/intro` | Start here if options are new: short sections with a “Go deeper” toggle (no quizzes). |
 | Forward | `/` | What is the forward \(F = S\cdot\exp((r-q)T)\), and what moves it? |
 | Price | `/price` | What does the option cost under Black-76, and which inputs produce a given fee? |
-| Delta | `/delta` | How much does the option move for a small move in the forward, and which strike is 25-delta? |
+| Delta | `/delta` | How much does the option move for a small move in the forward, and which strike is 25-delta? Inspection strike snaps to ATM and 10/25/50/75/90 call Δ (put equivalents are the same strikes). |
 | IV | `/iv` | Given one option’s market price, what vol makes the model price match it? |
 | Smile | `/smile` | Given \(\sigma(k)=\sigma_{\mathrm{ATM}}+\alpha k+\beta k^2\), what vol does each strike have? |
 | Probe | `/probe` | At one strike, what are the Black-76 pieces and the Greeks? (No cases.) |
 
 IV is one option (price → vol). Smile is the curve across strikes. After an IV case is inside, a link hands off to Smile at the same case number.
+
+**Delta inspection snap** (`delta-snap.ts`): the page now has a gold inspection line, labelled ticks, a strike slider, and chips (10Δ, 25Δ, 50Δ, ATM, 75Δ, 90Δ). Snap pulls the *inspection* strike (K as a percent of F, 70–130) onto the nearest tick. It does **not** move the case levers (days, ATM vol, α). The case is still “put the 25Δ put on the band” by changing those levers, so snapping the readout does not solve the case. 50Δ is not ATM: ATM is \(K=F\); 50Δ is \(K=F\cdot\exp(\tfrac12\sigma^2 T)\). A 25Δ call is the same strike as a 75Δ put. Chips for strikes that fall off the chart (low vol or short days) are disabled. `npm run test:delta-snap` taps the chips in WebKit at 402×874.
+
 
 ## Case numbers
 
@@ -150,7 +155,7 @@ The running app still regenerates every case from its number; it has no import p
 - Every symbol in a page equation has a definition in `equations.ts` (“where”). α and β are slope and curvature; they are not \(\ln(K/F)\).
 - Each teaching page has “How to read the graph” (purpose, graph steps, definitions) and an Equations block at the **bottom**, not next to the chart. Intro has Definitions only.
 - Help: “Stuck? Definitions & equations ↓” under the title; a floating `?` (bottom-right, safe-area) opens a short menu — How to read the graph, Definitions, Equations, and Deeper notes when that section exists. Jumps use `jumpToSection` in `src/lib/help-jump.ts`: they scroll the document so the target sits just under the sticky nav, which also unsticks the phone `ChartDock`. (WebKit `scrollIntoView` plus a nav-only `scroll-margin` was stopping short, leaving the heading mid-screen under the chart.) After a jump, Back returns to the prior scroll position. The button hides while those sections are in view (`HelpJump` / `StuckLink` in `desk-ui.tsx`). `npm run test:help-jump` taps each item in WebKit at 402×874.
-- Black-76: Price, Delta, IV, Smile, and Probe all include the one-line definition from `BLACK76_ONE_LINER`. The Black–Scholes contrast and a live d1 walk-through live only in Probe’s collapsible **Deeper notes**. Price, Delta, IV, and Smile link there with “Go deeper on Probe →”.
+- Black-76: Price, Delta, IV, Smile, and Probe all include the one-line definition from `BLACK76_ONE_LINER`. The Black–Scholes contrast and a live d1 walk-through live only in Probe’s collapsible **Deeper notes**. Price, Delta, IV, and Smile link there with “Go deeper on Probe →”. Probe’s Deeper notes also have a special note, “ATM delta ≈ 0.51 is not a 51% chance”: at K = F, N(d1) > 0.5 while the ITM chance N(d2) < 0.5; rates and dividends matter only if ATM means K = S. The Delta page points to that note from the 50Δ / ATM snap.
 - Phone layout targets an iPhone 17-sized viewport (402×874 in the Playwright smokes). `ChartDock` is sticky under the nav on small screens (`top: calc(3.75rem + env(safe-area-inset-top))`, height `38svh`) and static on `md+`.
 - Touch targets use `min-h-11`. Do not overflow horizontally at 402px.
 

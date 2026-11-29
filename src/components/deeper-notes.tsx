@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { appHref } from "@/lib/app-href";
-import { BLACK76_ONE_LINER, dissectD1 } from "@/lib/d1-notes";
+import { ATM_DELTA_NOT_CHANCE_TITLE, BLACK76_ONE_LINER, atmForwardDeltaNote, dissectD1 } from "@/lib/d1-notes";
 import { jumpToSection } from "@/lib/help-jump";
 
 function pct(value: number, digits = 1): string {
@@ -14,12 +14,28 @@ function num(value: number, digits = 2): string {
 export { BLACK76_ONE_LINER };
 
 /** In-app link to Probe's Deeper notes. Used from Price, Delta, IV, and Smile. */
-export function ProbeDeeperLink() {
+export function ProbeDeeperLink({
+  hash = "deeper-notes",
+  label = "Go deeper on Probe →",
+  inline = false,
+}: {
+  hash?: string;
+  label?: string;
+  inline?: boolean;
+}) {
+  const link = (
+    <a
+      className="text-brass underline decoration-brass/40 underline-offset-2"
+      href={appHref("/probe") + "#" + hash}
+      data-testid={inline ? "probe-deeper-link-inline" : undefined}
+    >
+      {label}
+    </a>
+  );
+  if (inline) return link;
   return (
     <p className="mt-3 text-sm text-muted" data-testid="probe-deeper-link">
-      <a className="text-brass underline decoration-brass/40 underline-offset-2" href={appHref("/probe") + "#deeper-notes"}>
-        Go deeper on Probe →
-      </a>
+      {link}
     </p>
   );
 }
@@ -38,21 +54,29 @@ export function DeeperNotes({
   strike,
   vol,
   time,
+  spot,
+  rate,
+  dividend,
 }: {
   forward: number;
   strike: number;
   vol: number;
   time: number;
+  spot: number;
+  rate: number;
+  dividend: number;
 }) {
   const parts = dissectD1(forward, strike, vol, time);
+  const atm = atmForwardDeltaNote(forward, vol, time, { spot, rate, dividend });
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     function openFromHash() {
-      if (window.location.hash !== "#deeper-notes") return;
+      const hash = window.location.hash.slice(1);
+      if (hash !== "deeper-notes" && hash !== "deeper-notes-atm") return;
       const el = detailsRef.current;
       if (el) el.open = true;
-      requestAnimationFrame(() => jumpToSection("deeper-notes", "auto"));
+      requestAnimationFrame(() => jumpToSection(hash, "auto"));
     }
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
@@ -104,6 +128,30 @@ export function DeeperNotes({
         of finishing above the strike. Here N(d1) = {num(parts.nd1, 3)} and N(d2) = {num(parts.nd2, 3)},
         and σ√T = {num(parts.volLife, 4)}. The Probe row labeled Delta is the spot delta, which is
         N(d1) times exp(−qT).
+      </p>
+
+      <h3
+        id="deeper-notes-atm"
+        data-testid="deeper-notes-atm"
+        className="mt-5 scroll-mt-[calc(4.75rem+env(safe-area-inset-top))] text-xs tracking-[0.16em] text-brass uppercase"
+      >
+        {ATM_DELTA_NOT_CHANCE_TITLE}
+      </h3>
+      <p className="mt-2 text-sm text-fg">
+        At K = F, ln(F/K) is zero, so d1 = ½σ√T = {num(atm.atForward.halfVolLife, 4)}, which is
+        positive, and N(d1) = {num(atm.atForward.nd1, 3)} — a little above 0.50. That is the
+        forward call delta, not a 51% chance the call finishes in the money. d2 = −½σ√T ={" "}
+        {num(atm.atForward.d2, 4)}, so N(d2) = {num(atm.atForward.nd2, 3)}, a little below 0.50.
+        The two differ by σ√T = {num(atm.atForward.volLife, 4)}, and that gap grows as vol or time
+        grows. On this quote, σ is {pct(vol)} and T is {num(time, 3)} years.
+      </p>
+      <p className="mt-2 text-sm text-fg">
+        Rates and dividends do not change that picture as long as ATM means K = F, because F already
+        includes them. They matter if ATM is taken to mean K = S. Then F = S exp((r−q)T) shifts the
+        moneyness: here S is {num(spot)}, F is {num(forward)}, and at K = S, N(d1) ={" "}
+        {num(atm.atSpot ? atm.atSpot.nd1 : 0, 3)} and N(d2) = {num(atm.atSpot ? atm.atSpot.nd2 : 0, 3)}.
+        The app’s spot delta is also a little different: it is N(d1) times exp(−qT). At K = F that
+        is {num(atm.atForward.spotDelta, 3)}, since exp(−qT) = {num(atm.atForward.discountQ, 4)}.
       </p>
 
       <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Black-Scholes and Black-76</h3>

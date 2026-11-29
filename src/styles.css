@@ -150,3 +150,12 @@ input[type="range"]::-moz-range-thumb {
     animation: none;
   }
 }
+
+@keyframes snap-tick {
+  0% { opacity: 0.35; transform: scale(0.96); }
+  40% { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.snap-tick {
+  animation: snap-tick 0.22s ease-out;
+}
