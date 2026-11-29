@@ -35,12 +35,6 @@ import { PROBE_PRESETS } from "@/lib/probe-presets";
 import { jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
 import { PROBE_TRAVEL } from "@/lib/case-ranges";
 
-const PRESETS = [
-  { id: "flat", name: "Flat", slope: 0, convexity: 0 },
-  { id: "smirk", name: "Equity smirk", slope: -0.45, convexity: 0.35 },
-  { id: "steep", name: "Steep fear", slope: -0.9, convexity: 0.8 },
-  { id: "smile", name: "FX smile", slope: 0, convexity: 3.2 },
-] as const;
 
 const NAV = [
   { to: "/intro", label: "Intro" },
@@ -1026,6 +1020,7 @@ export function SmileChart({
   snapPulse,
   compact = false,
   readMarks = false,
+  ghosts = [],
 }: {
   /** Vertical labelled ticks at inspection snap strikes (ATM, 10Δ, 25Δ, …). */
   snapTicks?: { strike: number; label: string }[];
@@ -1033,8 +1028,10 @@ export function SmileChart({
   onSelectStrike?: (strike: number) => void;
   snapPulse?: boolean;
   compact?: boolean;
-  /** 90% skew and 25Δ put/call dots, for the Smile page. */
+  /** 25Δ put (white) and 25Δ call (brass) dots, for the Smile page. */
   readMarks?: boolean;
+  /** Pinned curves (Smile Compare, free practice only): vol % on the same 61-point grid. */
+  ghosts?: { id: number; label: string; iv: number[] }[];
 } = {}) {
   const model = useDeskModel();
   const atmPct = useDeskStore((s) => s.atmPct);
@@ -1080,19 +1077,30 @@ export function SmileChart({
         convexity,
       }),
       model.forward,
-    );
+    ).filter((mark) => mark.id !== "skew-90");
   }, [readMarks, model.forward, model.time, atmPct, slope, convexity]);
   const markFill: Record<string, string> = {
-    "skew-90": "var(--color-brass)",
+    "skew-90": "var(--color-muted)",
     "put-25": "var(--color-put)",
-    "call-25": "var(--color-muted)",
+    "call-25": "var(--color-brass)",
   };
+  const data = useMemo(
+    () =>
+      ghosts.length
+        ? model.points.map((point, i) => {
+            const row: Record<string, number> = { ...point };
+            for (const ghost of ghosts) row[`ghost${ghost.id}`] = ghost.iv[i] ?? NaN;
+            return row;
+          })
+        : model.points,
+    [ghosts, model.points],
+  );
 
   return (
     <ChartFrame compact={compact}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
-          data={model.points}
+          data={data}
           margin={{ top: snapTicks?.length || readMarks ? 16 : 8, right: 4, left: 0, bottom: 0 }}
           onMouseDown={
             interactive
@@ -1134,7 +1142,17 @@ export function SmileChart({
             stroke={AXIS.stroke}
             tickFormatter={(v: number) => v.toFixed(0)}
           />
-          <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} unit="%" />
+          <YAxis
+            tick={AXIS}
+            stroke={AXIS.stroke}
+            width={40}
+            unit="%"
+            domain={[
+              (min: number) => Math.max(0, Math.floor((min - 2) / 5) * 5),
+              (max: number) => Math.ceil((max + 2) / 5) * 5,
+            ]}
+            allowDecimals={false}
+          />
           <Tooltip content={<ChartTip suffix="%" />} />
           <ReferenceLine
             x={model.forward}
@@ -1178,6 +1196,21 @@ export function SmileChart({
               strokeWidth={snapPulse ? 3 : 2}
             />
           ) : null}
+          {ghosts.map((ghost, n) => (
+            <Line
+              key={ghost.id}
+              type="monotone"
+              dataKey={`ghost${ghost.id}`}
+              name={ghost.label}
+              stroke="var(--color-brass)"
+              strokeOpacity={GHOST_OPACITY}
+              strokeDasharray={GHOST_DASH[n % GHOST_DASH.length]}
+              strokeWidth={1.5}
+              dot={false}
+              activeDot={false}
+              isAnimationActive={false}
+            />
+          ))}
           <Line
             type="monotone"
             dataKey="iv"
@@ -1199,7 +1232,7 @@ export function SmileChart({
               strokeWidth={1}
               data-testid={`smile-mark-${mark.id}`}
               label={
-                mark.showLabel
+                mark.showLabel && !snapTicks?.length
                   ? {
                       value: mark.label,
                       position: mark.id === "call-25" ? "right" : "top",
@@ -1666,47 +1699,6 @@ export function IvSmileChart({
           />
         </LineChart>
       </ResponsiveContainer>
-    </div>
-  );
-}
-
-export function PresetRow({
-  fits,
-  blockedReason,
-}: {
-  /** While the case is on, a preset that falls outside the case range is not offered. */
-  fits?: (preset: { slope: number; convexity: number }) => boolean;
-  blockedReason?: string;
-}) {
-  const slope = useDeskStore((s) => s.slope);
-  const convexity = useDeskStore((s) => s.convexity);
-  const setSmile = useDeskStore((s) => s.setSmile);
-  return (
-    <div className="mt-2 flex flex-wrap gap-2">
-      {PRESETS.map((preset) => {
-        const active =
-          Math.abs(slope - preset.slope) < 1e-9 && Math.abs(convexity - preset.convexity) < 1e-9;
-        const blocked = fits ? !fits(preset) : false;
-        return (
-          <button
-            key={preset.id}
-            type="button"
-            disabled={blocked}
-            title={blocked ? blockedReason : undefined}
-            onClick={() => setSmile(preset.slope, preset.convexity)}
-            className={
-              "min-h-11 rounded-full border px-3 text-sm " +
-              (blocked
-                ? "border-line bg-raised text-muted opacity-50"
-                : active
-                  ? "border-brass bg-brass text-bg"
-                  : "border-line bg-raised text-fg")
-            }
-          >
-            {preset.name}
-          </button>
-        );
-      })}
     </div>
   );
 }

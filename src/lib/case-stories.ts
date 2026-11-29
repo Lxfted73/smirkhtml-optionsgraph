@@ -10,6 +10,7 @@
  */
 import { caseConstraint, hasKind } from "./case-constraints.ts";
 import { deltaLiveCase, forwardLiveCase, ivLiveCase, smileLiveCase } from "./case-live.ts";
+import type { SmileShape } from "./smile-lesson.ts";
 
 export const STORY_OFFSET = 202;
 
@@ -143,31 +144,61 @@ export function ivCaseStory(caseId: number): string {
   return `${name}. ${where} ${tenor} ${smile} Find the implied vol that makes the model price match the market price.`;
 }
 
+/** Smile stories follow the case shape (smile-lesson.ts), so the story says why the curve bends. */
+export const SMILE_SHAPE_STORY: Record<SmileShape, { names: readonly string[]; why: string }> = {
+  flat: {
+    names: ["A sleepy utility stock", "A large, steady consumer name", "A quiet index week"],
+    why: "Nothing special is expected, so every strike trades at the same vol and the curve is a flat line. Only its height, the ATM level, is in question.",
+  },
+  crash: {
+    names: ["An equity index after a sharp sell-off", "A bank stock during credit worries", "A stock market in a crash scare"],
+    why: "Holders want protection, so puts below the forward are in demand and their vols climb. That is downside skew: the left side of the curve sits higher.",
+  },
+  drought: {
+    names: ["Wheat futures during a drought scare", "Coffee futures after a frost warning", "Corn futures in a dry summer"],
+    why: "Buyers fear a price spike, so calls above the forward are in demand. That is upside skew: the right side of the curve sits higher.",
+  },
+  event: {
+    names: ["A software name with earnings inside this expiry", "A biotech waiting on a trial result", "A retailer ahead of its holiday sales report"],
+    why: "A big move is likely but its direction is not, so both wings are bid. That is curvature: the curve bends up at both ends.",
+  },
+  balanced: {
+    names: ["A currency pair before a central-bank meeting", "A stock with a merger vote pending"],
+    why: "A jump up and a drop are feared about equally, so the two 25Δ wings should cost the same vol while the curve still bends.",
+  },
+};
+
+/** Names that fit a futures option or an earnings date, so the story and the constraint line agree. */
+const SMILE_FUTURES_NAMES: Record<SmileShape, readonly string[]> = {
+  flat: ["Gold futures in a quiet month", "Treasury futures in a calm week"],
+  crash: ["Equity index futures after a sharp sell-off", "Stock index futures in a crash scare"],
+  drought: SMILE_SHAPE_STORY.drought.names,
+  event: ["Crude oil futures before a supply meeting", "Natural gas futures before a storm forecast"],
+  balanced: ["Currency futures before a central-bank meeting"],
+};
+const SMILE_EARNINGS_NAMES: Record<SmileShape, readonly string[]> = {
+  flat: ["A retailer with earnings inside this expiry", "A software name before its earnings"],
+  crash: ["A bank stock with earnings inside this expiry, amid credit worries", "A chip maker reporting inside this expiry after a sell-off"],
+  drought: SMILE_SHAPE_STORY.crash.names,
+  event: SMILE_SHAPE_STORY.event.names,
+  balanced: ["A stock with earnings and a merger vote inside this expiry"],
+};
+
 export function smileCaseStory(caseId: number): string {
-  const input = smileLiveCase(caseId).input;
-  const name = pick(caseId, [
-    "This case is an equity smile",
-    "This case is a typical single-name smile",
-    "This case is an index-like vol curve",
-    "This case is a listed-option book",
-  ]);
-  const level =
-    volBucket(input.atmPct) === "rich"
-      ? "The at-the-money level is rich."
-      : volBucket(input.atmPct) === "calm"
-        ? "The at-the-money level is calm."
-        : "The at-the-money level is ordinary.";
-  const slope =
-    input.slope <= -0.7
-      ? "The slope leans clearly to the downside."
-      : input.slope >= -0.15
-        ? "The slope is mild, without a heavy smirk."
-        : "The slope is a familiar equity smirk.";
-  const wings =
-    input.convexity >= 1
-      ? "The wings have noticeable curvature."
-      : "The curvature is modest.";
-  return `${name}. ${level} ${slope} ${wings} Match the reads this level asks for.`;
+  const live = smileLiveCase(caseId);
+  const story = SMILE_SHAPE_STORY[live.shape];
+  const futures = hasKind(live.constraint, "futures");
+  const earnings = hasKind(live.constraint, "earnings");
+  const names = futures
+    ? SMILE_FUTURES_NAMES[live.shape]
+    : earnings
+      ? SMILE_EARNINGS_NAMES[live.shape]
+      : story.names;
+  const why =
+    earnings && live.shape === "flat"
+      ? "Earnings raise the whole level, but this first case keeps the curve flat: one vol for every strike. Only its height, the ATM level, is in question."
+      : story.why;
+  return `${pick(caseId, names)}. ${why}`;
 }
 
 export function pageCaseStory(page: "forward" | "delta" | "iv" | "smile", caseId: number): string {

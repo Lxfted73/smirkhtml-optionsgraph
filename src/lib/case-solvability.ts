@@ -27,7 +27,8 @@ import {
   forwardDivTravel,
   type Range,
 } from "./case-ranges.ts";
-import { ivCallPrice, smileNow, type PriceLevel } from "./cases.ts";
+import { ivCallPrice, type PriceLevel } from "./cases.ts";
+import { smileWingReads } from "./smile-lesson.ts";
 
 export type CaseQuizPage = "forward" | "price" | "delta" | "iv" | "smile";
 export type SolveMode = "slider" | "type";
@@ -208,11 +209,6 @@ function ivFail(id: number, mode: SolveMode): string | null {
 
 function smileFail(id: number, mode: SolveMode): string | null {
   const live = smileLiveCase(id);
-  const level = live.level;
-  const held = (key: "vol" | "slope" | "convexity" | "days") =>
-    !SMILE_CASE[level][key] || live.extraHoldKeys.includes(key);
-  const rangeOf = (key: "vol" | "slope" | "convexity" | "days") =>
-    SMILE_CASE[level][key] ?? SMILE_OPEN[key];
   const stepOf = { vol: 0.5, slope: 0.01, convexity: 0.05, days: 1 } as const;
   const sol = live.input;
   const levers = [
@@ -222,17 +218,16 @@ function smileFail(id: number, mode: SolveMode): string | null {
     ["days", sol.days],
   ] as const;
   for (const [key, value] of levers) {
-    if (held(key)) continue;
-    if (!reachable(value, rangeOf(key), stepOf[key], mode)) {
+    const range = live.free[key];
+    if (!range) continue;
+    if (!reachable(value, range, stepOf[key], mode)) {
       return `${id}: free ${key}=${value} not reachable`;
     }
   }
-  const reads = smileNow(sol.atmPct, sol.slope, sol.convexity, sol.days);
-  for (const [name, band] of [
-    ["atm", live.quiz.atm],
-    ["skew90", live.quiz.skew90],
-    ["rr", live.quiz.rr],
-  ] as const) {
+  const reads = smileWingReads(sol.atmPct, sol.slope, sol.convexity, sol.days);
+  if (!reads.wingsOk) return `${id}: no 25-delta wing on the answer curve`;
+  for (const name of live.quiz.rows) {
+    const band = live.quiz[name];
     const value = reads[name];
     if (value < band.low - 1e-9 || value > band.high + 1e-9) {
       return `${id}: ${name} ${value} outside ${band.low}-${band.high}`;

@@ -60,6 +60,13 @@ const PAGE_LINES: Partial<Record<ConstraintPage, Partial<Record<ConstraintKind, 
   iv: {
     "fixed-delta": "Fixed delta: the quoted call is the 25-delta call (call Δ +0.25) for this tape.",
   },
+  smile: {
+    "atm-call": "The level is read at the money: the strike at the forward (K = F), where ATM vol sits.",
+    "fixed-delta":
+      "Fixed delta: the wings are read at the 25-delta put (put Δ −0.25) and the 25-delta call (call Δ +0.25), so those strikes move when the curve moves.",
+    earnings: "Earnings fall inside this 3-month expiry, so the tape is priced for a jump.",
+    futures: "This is a futures option (q = r, so F = S). Smile has no rate or dividend lever, so this only sets the scene.",
+  },
 };
 
 function lineOf(kinds: readonly ConstraintKind[], page?: ConstraintPage): string {

@@ -23,8 +23,9 @@ import {
   IV_OPEN,
   IV_TOLERANCE,
   PRICE_CASE,
-  SMILE_TOLERANCE,
+  SMILE_CASE,
   forwardDivTravel,
+  type Range,
   snapToGrid,
 } from "./case-ranges.ts";
 import {
@@ -40,9 +41,6 @@ import {
   ivMarketVol,
   priceCase,
   priceInputs,
-  smileCase,
-  smileInputs,
-  smileNow,
   type DeltaInputs,
   type ForwardInputs,
   type IvInputs,
@@ -54,10 +52,10 @@ import {
   priceStart,
   forwardStart,
   deltaStart,
-  smileStart,
   ivStart,
   type IvStart,
 } from "./case-starts.ts";
+import { smileLesson, smileLessonStart, type SmileAsk, type SmileShape } from "./smile-lesson.ts";
 
 export type PriceHoldKey = "spot" | "days" | "rate" | "div" | "vol" | "strike";
 export type PriceTargetKind = "call" | "put" | "breakeven";
@@ -481,36 +479,53 @@ export function ivLiveStart(caseId: number): IvStart {
 
 export type SmileLive = {
   level: PriceLevel;
+  /** The hidden setting the bands are drawn around (slider grid). */
   input: SmileInputs;
-  quiz: ReturnType<typeof smileCase>;
+  /** Story behind the shape: flat, crash fear, drought scare, earnings event, balanced wings. */
+  shape: SmileShape;
+  /** Knobs this case frees, with their slider travel. Anything missing is held at quiz.locks. */
+  free: Partial<Record<"vol" | "slope" | "convexity" | "days", Range>>;
+  quiz: {
+    level: PriceLevel;
+    rows: SmileAsk[];
+    atm: SmileBand;
+    putOver: SmileBand;
+    rr: SmileBand;
+    bf: SmileBand;
+    locks: { atmPct?: number; slope?: number; convexity?: number; days: number };
+  };
+  /** Levers the raw generator frees at this level but the lesson holds. */
   extraHoldKeys: ("vol" | "slope" | "convexity" | "days")[];
   constraint: ConstraintPick;
 };
 
+type SmileBand = { target: number; low: number; high: number };
+
+/**
+ * Smile as the page plays it: the one-knob-at-a-time lesson in `smile-lesson.ts`. The raw
+ * `smileInputs` / `smileCase` generators stay unchanged (case files and the schema use them).
+ */
 export function smileLiveCase(caseId: number): SmileLive {
-  const raw = smileInputs(caseId);
   const constraint = caseConstraint("smile", caseId);
-  const input = { ...raw };
-  const extraHoldKeys: SmileLive["extraHoldKeys"] = [];
-  if (hasKind(constraint, "earnings")) {
-    input.days = 7;
-    extraHoldKeys.push("days");
-  }
-  const quiz = smileCase(caseId);
-  const reads = smileNow(input.atmPct, input.slope, input.convexity, input.days);
-  const band = SMILE_TOLERANCE[input.level];
-  const wrap = (target: number) => ({ target, low: target - band, high: target + band });
-  const locks = { ...quiz.locks };
-  if (extraHoldKeys.includes("days")) locks.days = input.days;
+  const lesson = smileLesson(caseId, { earnings: hasKind(constraint, "earnings") });
+  const level = lesson.level as PriceLevel;
+  const raw = SMILE_CASE[level];
+  const extraHoldKeys = (["vol", "slope", "convexity", "days"] as const).filter(
+    (key) => raw[key] && !lesson.free[key],
+  );
   return {
-    level: input.level,
-    input,
+    level,
+    input: { level, ...lesson.answer },
+    shape: lesson.shape,
+    free: lesson.free,
     quiz: {
-      ...quiz,
-      atm: wrap(reads.atm),
-      skew90: wrap(reads.skew90),
-      rr: wrap(reads.rr),
-      locks,
+      level,
+      rows: lesson.rows,
+      atm: lesson.bands.atm,
+      putOver: lesson.bands.putOver,
+      rr: lesson.bands.rr,
+      bf: lesson.bands.bf,
+      locks: lesson.locks,
     },
     extraHoldKeys,
     constraint,
@@ -519,12 +534,8 @@ export function smileLiveCase(caseId: number): SmileLive {
 
 export function smileLiveStart(caseId: number): SmileInputs {
   const live = smileLiveCase(caseId);
-  const start = { ...smileStart(caseId) };
-  if (live.quiz.locks.days != null) start.days = live.quiz.locks.days;
-  if (live.quiz.locks.atmPct != null) start.atmPct = live.quiz.locks.atmPct;
-  if (live.quiz.locks.slope != null) start.slope = live.quiz.locks.slope;
-  if (live.quiz.locks.convexity != null) start.convexity = live.quiz.locks.convexity;
-  return start;
+  const lesson = smileLesson(caseId, { earnings: hasKind(live.constraint, "earnings") });
+  return { level: live.level, ...smileLessonStart(caseId, lesson) };
 }
 
 export function constraintLine(page: ConstraintPage, caseId: number): string {

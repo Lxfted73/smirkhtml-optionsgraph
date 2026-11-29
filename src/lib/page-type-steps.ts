@@ -129,12 +129,12 @@ export function smileTypeSteps(held: {
       body: `The curve is σ(k) = σATM + α·k + β·k², with k = ln(K/F). Known on this case: ${known || "none held"}. You choose ${held.free.join(", ")}.`,
     },
     {
-      title: "2. Read each requested strike",
-      body: "At the money, k = 0, so σ = σATM. At 90% of the forward, k = ln(0.9), which is negative, so a negative α raises that vol. The 25-delta gap uses the same smile at the 25-delta put and call strikes.",
+      title: "2. Read the asked points",
+      body: "At the money, k = 0, so σ = σATM. The 25Δ put strike sits below F (k < 0) and the 25Δ call above it (k > 0). Risk reversal = put vol − call vol, which mostly follows α. Butterfly = the average of the two wing vols − ATM vol, which mostly follows β. 25Δ put minus ATM = butterfly + half the risk reversal.",
     },
     {
       title: "3. Compare to the bands",
-      body: "Raise or lower the free levers and re-read the strikes until every requested point sits in its band. The hidden true smile is not shown.",
+      body: "Move the free knob, re-read, and repeat until every asked row sits in its band. The wing strikes move a little when the curve moves, so check again after each change. The hidden answer is not shown.",
     },
   ];
 }

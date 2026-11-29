@@ -39,7 +39,8 @@ import {
   smileLiveCase,
   smileLiveStart,
 } from "./case-live.ts";
-import { ivCallPrice, ivMarketVol, smileNow } from "./cases.ts";
+import { ivCallPrice, ivMarketVol } from "./cases.ts";
+import { smileWingReads } from "./smile-lesson.ts";
 
 export type SolvablePage = "forward" | "price" | "delta" | "iv" | "smile";
 export const SOLVABLE_PAGES: readonly SolvablePage[] = ["forward", "price", "delta", "iv", "smile"];
@@ -189,10 +190,10 @@ export function smileSolveSpec(caseId: number): SolveSpec {
     ["convexity", 0.05],
     ["days", 1],
   ] as const) {
-    const held = !SMILE_CASE[level][key] || live.extraHoldKeys.includes(key);
-    if (!held) free.push({ key, range: smileRange(level, key, true), step });
+    const range = live.free[key];
+    if (range) free.push({ key, range, step });
   }
-  const keys = live.quiz.rows ?? SMILE_ROWS[level];
+  const keys = live.quiz.rows;
   return {
     page: "smile",
     caseId,
@@ -207,7 +208,7 @@ export function smileSolveSpec(caseId: number): SolveSpec {
       days: live.input.days,
     },
     read: (s) => {
-      const now = smileNow(s.vol!, s.slope!, s.convexity!, s.days!);
+      const now = smileWingReads(s.vol!, s.slope!, s.convexity!, s.days!);
       return keys.map((k) => now[k]);
     },
   };
