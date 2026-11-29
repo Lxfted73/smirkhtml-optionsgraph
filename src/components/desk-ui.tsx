@@ -737,7 +737,7 @@ export function Guide({
   /** What the page computes and why it matters for understanding options. */
   purpose: string[];
   steps: string[];
-  terms: { term: string; def: string }[];
+  terms: { term: string; def: string; id?: string; after?: ReactNode }[];
   /** Optional note or link shown under Definitions, before Equations. */
   afterDefinitions?: ReactNode;
 }) {
@@ -768,9 +768,17 @@ export function Guide({
         <h3 className="text-xs tracking-[0.16em] text-brass uppercase">Definitions</h3>
         <dl className="mt-3 space-y-3">
           {terms.map((item) => (
-            <div key={item.term}>
+            <div
+              key={item.term}
+              id={item.id}
+              data-testid={item.id}
+              className={item.id ? "scroll-mt-[calc(4.75rem+env(safe-area-inset-top))]" : undefined}
+            >
               <dt className="text-sm text-fg">{item.term}</dt>
-              <dd className="text-sm text-muted">{item.def}</dd>
+              <dd className="text-sm text-muted">
+                {item.def}
+                {item.after}
+              </dd>
             </div>
           ))}
         </dl>

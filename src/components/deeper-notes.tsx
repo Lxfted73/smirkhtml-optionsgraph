@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "react";
 import { appHref } from "@/lib/app-href";
-import { ATM_DELTA_NOT_CHANCE_TITLE, BLACK76_ONE_LINER, atmForwardDeltaNote, dissectD1 } from "@/lib/d1-notes";
+import {
+  ATM_DELTA_NOT_CHANCE_TITLE,
+  BLACK76_ONE_LINER,
+  atmForwardDeltaNote,
+  dissectD1,
+} from "@/lib/d1-notes";
 import { jumpToSection } from "@/lib/help-jump";
 
 function pct(value: number, digits = 1): string {
@@ -40,9 +45,12 @@ export function ProbeDeeperLink({
   );
 }
 
+export const BLACK76_DEF_ID = "def-black-76";
+
 export const BLACK76_TERM = {
   term: "Black-76",
   def: BLACK76_ONE_LINER,
+  id: BLACK76_DEF_ID,
 } as const;
 
 /**
@@ -108,26 +116,28 @@ export function DeeperNotes({
           option.
         </li>
         <li>
-          σ√T = {num(parts.volLife, 4)}. A move of σ over a year shrinks to about σ√T over {num(days, 0)}{" "}
-          days. Dividing by this converts the gap into standard deviations.
+          σ√T = {num(parts.volLife, 4)}. A move of σ over a year shrinks to about σ√T over{" "}
+          {num(days, 0)} days. Dividing by this converts the gap into standard deviations.
         </li>
       </ul>
       <p className="mt-2 text-sm text-fg">
         So d1 = ({num(parts.logFk, 4)} + {num(parts.halfVar, 4)}) / {num(parts.volLife, 4)} ={" "}
-        {num(parts.d1, 3)}, and N(d1) = {num(parts.nd1, 3)}. On this quote, F is {num(forward)}, K is{" "}
-        {num(strike)}, σ is {pct(vol)}, and T is {num(time, 3)} years ({num(days, 0)} days).
+        {num(parts.d1, 3)}, and N(d1) = {num(parts.nd1, 3)}. On this quote, F is {num(forward)}, K
+        is {num(strike)}, σ is {pct(vol)}, and T is {num(time, 3)} years ({num(days, 0)} days).
       </p>
 
-      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Why N(d1) is not the same as the chance of finishing in the money</h3>
+      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">
+        Why N(d1) is not the same as the chance of finishing in the money
+      </h3>
       <p className="mt-2 text-sm text-fg">
         N(d1) is the forward call delta: how much the call price moves for a $1 move in the forward,
         per share, and the weight on F in the Black-76 call. N(d2) is the risk-neutral probability
         the call finishes in the money — the chance you exercise and pay K. They differ because d2 =
         d1 − σ√T. A call that finishes only just in the money is worth little; one that finishes
         deep is worth a lot. Delta weights those outcomes, so it sits a little above the raw chance
-        of finishing above the strike. Here N(d1) = {num(parts.nd1, 3)} and N(d2) = {num(parts.nd2, 3)},
-        and σ√T = {num(parts.volLife, 4)}. The Probe row labeled Delta is the spot delta, which is
-        N(d1) times exp(−qT).
+        of finishing above the strike. Here N(d1) = {num(parts.nd1, 3)} and N(d2) ={" "}
+        {num(parts.nd2, 3)}, and σ√T = {num(parts.volLife, 4)}. The Probe row labeled Delta is the
+        spot delta, which is N(d1) times exp(−qT).
       </p>
 
       <h3
@@ -139,27 +149,30 @@ export function DeeperNotes({
       </h3>
       <p className="mt-2 text-sm text-fg">
         At K = F, ln(F/K) is zero, so d1 = ½σ√T = {num(atm.atForward.halfVolLife, 4)}, which is
-        positive, and N(d1) = {num(atm.atForward.nd1, 3)} — a little above 0.50. That is the
-        forward call delta, not a 51% chance the call finishes in the money. d2 = −½σ√T ={" "}
-        {num(atm.atForward.d2, 4)}, so N(d2) = {num(atm.atForward.nd2, 3)}, a little below 0.50.
-        The two differ by σ√T = {num(atm.atForward.volLife, 4)}, and that gap grows as vol or time
+        positive, and N(d1) = {num(atm.atForward.nd1, 3)} — a little above 0.50. That is the forward
+        call delta, not a 51% chance the call finishes in the money. d2 = −½σ√T ={" "}
+        {num(atm.atForward.d2, 4)}, so N(d2) = {num(atm.atForward.nd2, 3)}, a little below 0.50. The
+        two differ by σ√T = {num(atm.atForward.volLife, 4)}, and that gap grows as vol or time
         grows. On this quote, σ is {pct(vol)} and T is {num(time, 3)} years.
       </p>
       <p className="mt-2 text-sm text-fg">
         Rates and dividends do not change that picture as long as ATM means K = F, because F already
         includes them. They matter if ATM is taken to mean K = S. Then F = S exp((r−q)T) shifts the
         moneyness: here S is {num(spot)}, F is {num(forward)}, and at K = S, N(d1) ={" "}
-        {num(atm.atSpot ? atm.atSpot.nd1 : 0, 3)} and N(d2) = {num(atm.atSpot ? atm.atSpot.nd2 : 0, 3)}.
-        The app’s spot delta is also a little different: it is N(d1) times exp(−qT). At K = F that
-        is {num(atm.atForward.spotDelta, 3)}, since exp(−qT) = {num(atm.atForward.discountQ, 4)}.
+        {num(atm.atSpot ? atm.atSpot.nd1 : 0, 3)} and N(d2) ={" "}
+        {num(atm.atSpot ? atm.atSpot.nd2 : 0, 3)}. The app’s spot delta is also a little different:
+        it is N(d1) times exp(−qT). At K = F that is {num(atm.atForward.spotDelta, 3)}, since
+        exp(−qT) = {num(atm.atForward.discountQ, 4)}.
       </p>
 
-      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">Black-Scholes and Black-76</h3>
+      <h3 className="mt-5 text-xs tracking-[0.16em] text-brass uppercase">
+        Black-Scholes and Black-76
+      </h3>
       <p className="mt-2 text-sm text-fg">
-        {BLACK76_ONE_LINER} The usual Black–Scholes call, with a dividend yield, is C = S
-        exp(−qT) N(d1) − K exp(−rT) N(d2), with d1 = [ln(S/K) + (r − q + ½σ²)T] / (σ√T).
-        Black-76 writes the same price as C = exp(−rT)[F N(d1) − K N(d2)], and F = S
-        exp((r−q)T). The two agree; Black-76 just packs r and q into the forward.
+        {BLACK76_ONE_LINER} The usual Black–Scholes call, with a dividend yield, is C = S exp(−qT)
+        N(d1) − K exp(−rT) N(d2), with d1 = [ln(S/K) + (r − q + ½σ²)T] / (σ√T). Black-76 writes the
+        same price as C = exp(−rT)[F N(d1) − K N(d2)], and F = S exp((r−q)T). The two agree;
+        Black-76 just packs r and q into the forward.
       </p>
       <div className="mt-3 space-y-2 rounded-card border border-line bg-surface p-3">
         <p className="font-serif text-lg text-fg">

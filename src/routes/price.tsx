@@ -14,6 +14,7 @@ import {
   pct,
   useDeskModel,
 } from "@/components/desk-ui";
+import { jumpToSection } from "@/lib/help-jump";
 import { ModeTabs, TypePanel, parseTypedNumber } from "@/components/type-panel";
 import { forwardPrice, quoteAt } from "@/lib/black76";
 import { useTypeMode, useTypedGuess } from "@/lib/use-type-mode";
@@ -26,7 +27,7 @@ import { NORMAL, PROBE_TRAVEL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
 import { priceCaseScenario } from "@/lib/price-case-scenarios";
-import { BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
+import { BLACK76_DEF_ID, BLACK76_TERM, ProbeDeeperLink } from "@/components/deeper-notes";
 import { useDeskStore } from "@/lib/desk-store";
 import { useCaseUrl } from "@/lib/use-case-url";
 
@@ -162,9 +163,15 @@ function PricePage() {
   const typeFields = [
     !held.spot ? { key: "spot", label: "Spot", min: spotRange.min, max: spotRange.max } : null,
     { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" },
-    !held.days ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" } : null,
-    !held.rate ? { key: "rate", label: "Rate %", min: rateRange.min, max: rateRange.max, suffix: "%" } : null,
-    !held.div ? { key: "div", label: "Dividend yield %", min: divRange.min, max: divRange.max, suffix: "%" } : null,
+    !held.days
+      ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" }
+      : null,
+    !held.rate
+      ? { key: "rate", label: "Rate %", min: rateRange.min, max: rateRange.max, suffix: "%" }
+      : null,
+    !held.div
+      ? { key: "div", label: "Dividend yield %", min: divRange.min, max: divRange.max, suffix: "%" }
+      : null,
   ].filter((field): field is NonNullable<typeof field> => Boolean(field));
 
   function submitPriceGuess() {
@@ -193,7 +200,12 @@ function PricePage() {
     }
     const { miss, inside } = missToBand(call, band.low, band.high);
     guess.push({
-      message: typeOutputMessage(miss, inside, { level, caseOn }, { unit: "dollars", digits: 2, aLot: 1, aBit: 0.25 }),
+      message: typeOutputMessage(
+        miss,
+        inside,
+        { level, caseOn },
+        { unit: "dollars", digits: 2, aLot: 1, aBit: 0.25 },
+      ),
       summary: `C ${num(call)}`,
       inside,
     });
@@ -316,8 +328,29 @@ function PricePage() {
         <ChartDock>
           <PriceChart />
           <p className="mt-1 text-sm text-muted">
-            Forward {num(model.forward)} · K {num(model.probeStrike)} ({probePct.toFixed(0)}% of F) · call{" "}
-            {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
+            Forward {num(model.forward)} · K {num(model.probeStrike)} ({probePct.toFixed(0)}% of F)
+            · call {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
+          </p>
+          <p
+            className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted"
+            data-testid="price-black76-row"
+          >
+            <span>Priced with</span>
+            <a
+              href={"#" + BLACK76_DEF_ID}
+              data-testid="price-black76-link"
+              className="inline-flex min-h-11 items-center text-brass underline decoration-brass/40 underline-offset-2"
+              onClick={(event) => {
+                event.preventDefault();
+                jumpToSection(BLACK76_DEF_ID);
+              }}
+            >
+              Black-76
+            </a>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex min-h-11 items-center">
+              <ProbeDeeperLink inline />
+            </span>
           </p>
         </ChartDock>
         <PricePresetRow onApply={() => guess.reset()} />
@@ -334,83 +367,83 @@ function PricePage() {
             steps={priceSteps}
           />
         ) : (
-        <div className="mt-2">
-          <SliderField
-            label="Strike, percent of forward"
-            definition="strike"
-            hint="The gold line on the chart. This is a readout strike, not a case lever."
-            value={probePct}
-            min={PROBE_TRAVEL.strike.open.min}
-            max={PROBE_TRAVEL.strike.open.max}
-            step={1}
-            display={`${probePct.toFixed(0)}% F`}
-            onChange={setProbePct}
-          />
-          <SliderField
-            label="Spot"
-            definition="spot"
-            reason={freeReason("spot", "spot")}
-            hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))}
-            value={spot}
-            min={spotRange.min}
-            max={spotRange.max}
-            step={1}
-            display={num(spot, 0)}
-            onChange={setSpot}
-            disabled={held.spot}
-          />
-          <SliderField
-            label="ATM vol"
-            definition="vol"
-            reason={freeReason("vol")}
-            hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)}
-            value={atmPct}
-            min={volRange.min}
-            max={volRange.max}
-            step={0.5}
-            display={pct(atmPct / 100)}
-            onChange={setAtmPct}
-          />
-          <SliderField
-            label="Days"
-            definition="days"
-            reason={freeReason("days", "days")}
-            hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))}
-            value={days}
-            min={daysRange.min}
-            max={daysRange.max}
-            step={1}
-            display={`${days}d`}
-            onChange={setDays}
-            disabled={held.days}
-          />
-          <SliderField
-            label="Rate"
-            definition="rate"
-            reason={freeReason("rate", "rate")}
-            hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))}
-            value={ratePct}
-            min={rateRange.min}
-            max={rateRange.max}
-            step={0.1}
-            display={pct(ratePct / 100)}
-            onChange={setRatePct}
-            disabled={held.rate}
-          />
-          <SliderField
-            label="Dividend yield"
-            definition="div"
-            reason={freeReason("div", "div")}
-            hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))}
-            value={divPct}
-            min={divRange.min}
-            max={divRange.max}
-            step={0.1}
-            display={pct(divPct / 100)}
-            onChange={setDivPct}
-            disabled={held.div}
-          />
-        </div>
+          <div className="mt-2">
+            <SliderField
+              label="Strike, percent of forward"
+              definition="strike"
+              hint="The gold line on the chart. This is a readout strike, not a case lever."
+              value={probePct}
+              min={PROBE_TRAVEL.strike.open.min}
+              max={PROBE_TRAVEL.strike.open.max}
+              step={1}
+              display={`${probePct.toFixed(0)}% F`}
+              onChange={setProbePct}
+            />
+            <SliderField
+              label="Spot"
+              definition="spot"
+              reason={freeReason("spot", "spot")}
+              hint={leverWhy(tale, "spot", num(spot, 0), held.spot, heldByCase("spot"))}
+              value={spot}
+              min={spotRange.min}
+              max={spotRange.max}
+              step={1}
+              display={num(spot, 0)}
+              onChange={setSpot}
+              disabled={held.spot}
+            />
+            <SliderField
+              label="ATM vol"
+              definition="vol"
+              reason={freeReason("vol")}
+              hint={leverWhy(tale, "vol", pct(atmPct / 100), false, false)}
+              value={atmPct}
+              min={volRange.min}
+              max={volRange.max}
+              step={0.5}
+              display={pct(atmPct / 100)}
+              onChange={setAtmPct}
+            />
+            <SliderField
+              label="Days"
+              definition="days"
+              reason={freeReason("days", "days")}
+              hint={leverWhy(tale, "days", `${days} days`, held.days, heldByCase("days"))}
+              value={days}
+              min={daysRange.min}
+              max={daysRange.max}
+              step={1}
+              display={`${days}d`}
+              onChange={setDays}
+              disabled={held.days}
+            />
+            <SliderField
+              label="Rate"
+              definition="rate"
+              reason={freeReason("rate", "rate")}
+              hint={leverWhy(tale, "rate", pct(ratePct / 100), held.rate, heldByCase("rate"))}
+              value={ratePct}
+              min={rateRange.min}
+              max={rateRange.max}
+              step={0.1}
+              display={pct(ratePct / 100)}
+              onChange={setRatePct}
+              disabled={held.rate}
+            />
+            <SliderField
+              label="Dividend yield"
+              definition="div"
+              reason={freeReason("div", "div")}
+              hint={leverWhy(tale, "div", pct(divPct / 100), held.div, heldByCase("div"))}
+              value={divPct}
+              min={divRange.min}
+              max={divRange.max}
+              step={0.1}
+              display={pct(divPct / 100)}
+              onChange={setDivPct}
+              disabled={held.div}
+            />
+          </div>
         )}
       </div>
       <Guide
@@ -431,8 +464,13 @@ function PricePage() {
             def: "F = S·exp((r−q)T). The no-arbitrage price at expiry after rates and dividends.",
           },
           {
-            term: "Black-76",
-            def: BLACK76_TERM.def,
+            ...BLACK76_TERM,
+            after: (
+              <>
+                {" "}
+                <ProbeDeeperLink inline />
+              </>
+            ),
           },
           { term: "Call", def: "The right to buy at K. Worth more when K is below the forward." },
           { term: "Put", def: "The right to sell at K. Worth more when K is above the forward." },
