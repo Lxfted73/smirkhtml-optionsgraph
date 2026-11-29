@@ -18,7 +18,7 @@ import { useDeskStore } from "@/lib/desk-store";
 import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
 import { SYMBOLS, type PageEquations } from "@/lib/equations";
 import { FORWARD_PRESETS } from "@/lib/forward-presets";
-import { PRICE_PRESETS } from "@/lib/price-presets";
+import { PRICE_PRESETS, pricePresetsByGroup } from "@/lib/price-presets";
 import { DELTA_PRESETS, deltaPresetLine } from "@/lib/delta-presets";
 import { PROBE_PRESETS } from "@/lib/probe-presets";
 import { jumpToSection, scrollPageTo, APP_NAV_ID } from "@/lib/help-jump";
@@ -1570,35 +1570,39 @@ export function PricePresetRow({ onApply }: { onApply?: () => void }) {
       Math.abs(atmPct - preset.atmPct) < 1e-9 &&
       Math.abs(probePct - preset.probePct) < 1e-9,
   );
+  const groups = pricePresetsByGroup();
   return (
     <div className="mt-2" data-testid="price-presets">
       <p className="mb-2 text-sm text-muted">
-        Examples of price. Picking one turns Case off and sets the levers. Rates, vols, and yields
-        are illustrative, for teaching only.
+        Examples of price. Pick a scenario to turn Case off and set the levers. Rates, vols, and
+        yields are illustrative, for teaching only.
       </p>
-      <div className="flex flex-wrap gap-2">
-        {PRICE_PRESETS.map((preset) => {
-          const on = active?.id === preset.id;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              data-testid={`price-preset-${preset.id}`}
-              aria-pressed={on}
-              onClick={() => {
-                apply(preset);
-                onApply?.();
-              }}
-              className={
-                "min-h-11 rounded-full border px-3 text-sm " +
-                (on ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
-              }
-            >
-              {preset.name}
-            </button>
-          );
-        })}
-      </div>
+      <label className="block">
+        <span className="mb-1 block text-sm text-muted">Scenario</span>
+        <select
+          data-testid="price-preset-select"
+          aria-label="Price scenario"
+          value={active?.id ?? ""}
+          onChange={(event) => {
+            const preset = PRICE_PRESETS.find((item) => item.id === event.target.value);
+            if (!preset) return;
+            apply(preset);
+            onApply?.();
+          }}
+          className="min-h-11 w-full max-w-full rounded-lg border border-line bg-raised px-3 text-sm text-fg [color-scheme:dark]"
+        >
+          <option value="">Choose a scenario</option>
+          {groups.map((entry) => (
+            <optgroup key={entry.group} label={entry.group}>
+              {entry.presets.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
       {active ? (
         <p data-testid="price-preset-desc" className="mt-2 text-sm text-muted">
           {active.description}
