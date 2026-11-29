@@ -252,7 +252,7 @@ export const CASE_LINE_NOTES: Record<string, string> = {
   "Blue-chip, long-dated LEAP": "The longer window makes the fee larger, but you also have more time to be right. A one-month option on the same name would be cheaper and would decay faster.",
   "Index LEAP": "A long-dated index option costs more up front and moves more slowly than a one-month hedge. You are paying for the year, not for a single meeting.",
   "Growth-name LEAP": "A growth LEAP with a thin yield gets a small lift in the forward. You are still paying a lot of time value for a long view.",
-  "High-vol LEAP": "Rich vol and a long window stack, so the fee can be very large. A spread, or a shorter tenor, is the usual way to keep that cost in check.",
+  "High-vol LEAP": "Rich vol and a long window stack, so the fee can be very large. A spread, or a shorter time to expiry, is the usual way to keep that cost in check.",
   "High-rate 2023, ordinary name": "A higher rate lifts the forward, so a call struck at today’s spot is a little in the money versus F, and the matching put is a little out.",
   "Zero-rate era, equity": "With the rate near zero and a dividend still paid, the forward sits below spot. That carry cheapens calls and supports puts.",
   "Bank after rate decision": "A rate decision can move a bank, but it also reprints the carry. Check whether the fee is paying for vol, for a new forward, or for both.",

@@ -27,3 +27,26 @@ export function stepInsidePulse(
 export function endInsidePulse(state: InsidePulseState): InsidePulseState {
   return { ...state, pulse: false };
 }
+
+/**
+ * Sustained inside-band glow. While the answer stays in the band the CaseMark and the chart
+ * dock "breathe": one slow cycle every INSIDE_BREATHE_MS, soft brass to warm white. That is
+ * 0.2 Hz, far below the 3–30 Hz photosensitive range; there is no flashing and no sound.
+ * Reduced motion shows a static glow (CSS). Type mode's chart-lit uses the same breathing.
+ */
+export const INSIDE_BREATHE_MS = 5000;
+
+/** Highest flash rate any inside cue may run at, in Hz (well under the 3 Hz guideline). */
+export const INSIDE_MAX_HZ = 1000 / INSIDE_BREATHE_MS;
+
+/**
+ * Classes for a case surface. `lit` (Type mode, a submitted answer inside) takes the chart-lit
+ * look, which breathes the same way. `pulse` adds the one-shot entry pulse on top.
+ */
+export function insideGlowClass(input: { inside: boolean; pulse?: boolean; lit?: boolean }): string {
+  const classes: string[] = [];
+  if (input.lit) classes.push("chart-lit");
+  else if (input.inside) classes.push("inside-breathe");
+  if (input.pulse) classes.push("inside-enter");
+  return classes.join(" ");
+}

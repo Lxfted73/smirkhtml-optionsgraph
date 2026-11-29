@@ -20,7 +20,13 @@ import { useDeskStore } from "@/lib/desk-store";
 import { LEVER_DEFINITIONS, LEVER_MEANING, type LeverId } from "@/lib/lever-definitions";
 import { SYMBOLS, type PageEquations } from "@/lib/equations";
 import { FORWARD_PRESETS } from "@/lib/forward-presets";
-import { endInsidePulse, INSIDE_PULSE_MS, stepInsidePulse } from "@/lib/inside-pulse";
+import {
+  endInsidePulse,
+  INSIDE_PULSE_MS,
+  insideGlowClass,
+  stepInsidePulse,
+} from "@/lib/inside-pulse";
+import { foldDefinition } from "@/lib/fold-text";
 import { GHOST_DASH, GHOST_OPACITY, chartGhostLabel, spaceGhostLabels } from "@/lib/price-compare";
 import { PRICE_PRESETS, pricePresetsByGroup } from "@/lib/price-presets";
 import { presetNote } from "@/lib/scenario-nouns";
@@ -425,7 +431,7 @@ export function SliderField({
             aria-label={`Type ${label} value`}
             disabled={disabled}
             onClick={startEdit}
-            className="min-h-11 min-w-20 rounded-lg px-2 text-right font-medium tabular-nums text-brass underline decoration-dotted decoration-brass/50 underline-offset-4 disabled:no-underline"
+            className="min-h-11 min-w-20 rounded-lg px-2 text-right text-base font-medium tabular-nums text-brass underline decoration-dotted decoration-brass/50 underline-offset-4 disabled:no-underline"
           >
             {display}
           </button>
@@ -437,7 +443,7 @@ export function SliderField({
           aria-label={`Decrease ${label}`}
           disabled={disabled}
           onClick={() => stepBy(-1)}
-          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg select-none active:bg-line disabled:opacity-50"
+          className="min-h-12 min-w-12 shrink-0 rounded-full border border-line bg-raised text-xl text-fg select-none active:bg-line disabled:opacity-50"
         >
           −
         </button>
@@ -456,17 +462,17 @@ export function SliderField({
           aria-label={`Increase ${label}`}
           disabled={disabled}
           onClick={() => stepBy(1)}
-          className="min-h-11 min-w-11 shrink-0 rounded-full border border-line bg-raised text-lg text-fg select-none active:bg-line disabled:opacity-50"
+          className="min-h-12 min-w-12 shrink-0 rounded-full border border-line bg-raised text-xl text-fg select-none active:bg-line disabled:opacity-50"
         >
           +
         </button>
       </div>
       {reason ? (
-        <p data-testid={`case-reason-${label}`} className="text-sm text-fg">
+        <p data-testid={`case-reason-${label}`} className="text-xs leading-snug text-fg md:text-sm">
           {reason}
         </p>
       ) : null}
-      {hint ? <p className="text-sm text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 text-xs leading-snug text-muted md:text-sm">{hint}</p> : null}
       <LeverDefinitionNote
         id={definition}
         label={label}
@@ -603,6 +609,23 @@ export function useInsidePulse(inside: boolean, resetKey: unknown): boolean {
   return state.pulse;
 }
 
+function FoldedText({ text }: { text: string }) {
+  const fold = foldDefinition(text);
+  if (!fold) return <>{text}</>;
+  return (
+    <>
+      {fold.lead}{" "}
+      <details className="group inline">
+        <summary className="inline cursor-pointer list-none text-brass select-none [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">More</span>
+          <span className="hidden group-open:inline">Less</span>
+        </summary>
+        <span className="block mt-1">{fold.rest}</span>
+      </details>{" "}
+    </>
+  );
+}
+
 export function CaseMark({
   caseId,
   onNew,
@@ -641,7 +664,7 @@ export function CaseMark({
   return (
     <section
       className={
-        "mb-4 rounded-card border border-line bg-surface p-4 " + (pulse ? "inside-enter" : "")
+        "mb-4 rounded-card border border-line bg-surface p-4 " + insideGlowClass({ inside, pulse })
       }
     >
       <div className="flex items-center justify-between gap-3">
@@ -829,7 +852,7 @@ export function Guide({
             >
               <dt className="text-sm text-fg">{item.term}</dt>
               <dd className="text-sm text-muted">
-                {item.def}
+                <FoldedText text={item.def} />
                 {item.after}
               </dd>
             </div>
@@ -943,14 +966,17 @@ export function ChartFrame({
   compact = false,
 }: {
   children: ReactNode;
-  compact?: boolean;
+  /** true: pinned docks (Delta, Probe). "tight": Price, whose dock also holds a readout. */
+  compact?: boolean | "tight";
 }) {
   return (
     <div
       className={
-        compact
-          ? "h-[32svh] max-h-[22rem] min-h-40 w-full md:h-56 md:max-h-none md:min-h-0"
-          : "h-[38svh] max-h-[26rem] min-h-44 w-full md:h-56 md:max-h-none md:min-h-0"
+        compact === "tight"
+          ? "h-[25svh] max-h-[15rem] min-h-36 w-full md:h-56 md:max-h-none md:min-h-0"
+          : compact
+            ? "h-[32svh] max-h-[22rem] min-h-40 w-full md:h-56 md:max-h-none md:min-h-0"
+            : "h-[38svh] max-h-[26rem] min-h-44 w-full md:h-56 md:max-h-none md:min-h-0"
       }
     >
       {children}
@@ -985,8 +1011,8 @@ export function ChartDock({
       data-pulse={pulse ? "true" : "false"}
       className={
         "sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-[5] -mx-4 border-b border-line bg-bg px-4 pt-2 pb-1 [touch-action:pan-y] md:static md:mx-0 md:border-0 md:px-0 md:pt-0 md:pb-0" +
-        (lit ? " chart-lit" : "") +
-        (pulse ? " inside-enter" : "")
+        " " +
+        insideGlowClass({ inside, pulse, lit })
       }
     >
       {children}
@@ -1160,6 +1186,7 @@ export function SmileChart({
             strokeWidth={2}
             dot={false}
             activeDot={interactive ? { r: 5 } : undefined}
+            isAnimationActive={false}
           />
           {marks.map((mark) => (
             <ReferenceDot
@@ -1239,6 +1266,7 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
             stroke="var(--color-brass)"
             strokeWidth={2}
             dot={false}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -1249,8 +1277,11 @@ export function ForwardChart({ band }: { band?: { low: number; high: number } })
 export function PriceChart({
   putFocus = false,
   ghosts = [],
+  compact = false,
 }: {
   putFocus?: boolean;
+  /** Shorter frame (32svh) so the pinned dock leaves room for the levers on a phone. */
+  compact?: boolean;
   /** Pinned compare curves. Drawn under the live call and put. */
   ghosts?: { id: number; label: string; points: { strike: number; call: number; put: number }[] }[];
 } = {}) {
@@ -1269,7 +1300,7 @@ export function PriceChart({
     }),
   );
   return (
-    <ChartFrame>
+    <ChartFrame compact={compact ? "tight" : false}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={model.points}
@@ -1432,7 +1463,11 @@ export function DeltaChart({
             tickFormatter={(v: number) => v.toFixed(0)}
           />
           <YAxis tick={AXIS} stroke={AXIS.stroke} width={40} domain={[-1, 1]} />
-          <Tooltip content={<ChartTip digits={3} />} />
+          <Tooltip
+            content={<ChartTip digits={3} compact={compact} />}
+            allowEscapeViewBox={{ x: false, y: false }}
+            wrapperStyle={{ pointerEvents: "none" }}
+          />
           <ReferenceLine y={0.25} stroke="var(--color-line)" />
           <ReferenceLine y={-0.25} stroke="var(--color-line)" />
           <ReferenceLine y={0} stroke="var(--color-muted)" strokeDasharray="3 3" />
@@ -1466,7 +1501,8 @@ export function DeltaChart({
             stroke="var(--color-brass)"
             strokeWidth={2}
             dot={false}
-            activeDot={{ r: 5 }}
+            activeDot={{ r: compact ? 4 : 5 }}
+            isAnimationActive={false}
           />
           <Line
             type="monotone"
@@ -1475,6 +1511,8 @@ export function DeltaChart({
             stroke="var(--color-put)"
             strokeWidth={2}
             dot={false}
+            activeDot={{ r: compact ? 4 : 5 }}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -1563,6 +1601,7 @@ export function IvPriceChart({
             stroke="var(--color-brass)"
             strokeWidth={2}
             dot={false}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -1796,8 +1835,8 @@ export function PricePresetRow({ onApply }: { onApply?: () => void }) {
   return (
     <div className="mt-2" data-testid="price-presets">
       <p className="mb-2 text-sm text-muted">
-        Examples of price. Pick a scenario to turn Case off and set the levers. Rates, vols, and
-        yields are illustrative, for teaching only.
+        Examples of price. Picking one turns Case off and sets the levers. Rates, vols, and yields
+        are illustrative, for teaching only.
       </p>
       <label className="block">
         <span className="mb-1 block text-sm text-muted">Scenario</span>
@@ -1904,8 +1943,11 @@ function ChartTip({
   suffix = "",
   digits = 2,
   labelPrefix = "K ",
+  compact = false,
 }: {
   labelPrefix?: string;
+  /** Smaller box for the short phone charts (Delta, Probe), so it does not cover the curves. */
+  compact?: boolean;
   active?: boolean;
   payload?: Array<{ name?: string; value?: number }>;
   label?: number | string;
@@ -1914,7 +1956,14 @@ function ChartTip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-md border border-line bg-raised px-3 py-2 text-sm">
+    <div
+      className={
+        "rounded-md border border-line bg-raised " +
+        (compact
+          ? "px-2 py-1 text-xs leading-tight md:px-3 md:py-2 md:text-sm"
+          : "px-3 py-2 text-sm")
+      }
+    >
       <p className="mb-1 text-muted">
         {labelPrefix}
         {typeof label === "number" ? label.toFixed(1) : label}

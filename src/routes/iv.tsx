@@ -447,7 +447,7 @@ function ImpliedVolPage() {
           },
           {
             term: "Time to expiry T",
-            def: "Days until the option expires, as a fraction of a year (days ÷ 365). The same price needs less vol when T is larger, because a move of σ over a year shrinks to about σ√T over the option’s life.",
+            def: "The tenor (from Forward): days until the option expires, as a fraction of a year (days ÷ 365). The same price needs less vol when T is larger, because a move of σ over a year shrinks to about σ√T over the option’s life.",
           },
         ]}
         afterDefinitions={<ProbeDeeperLink />}

@@ -51,8 +51,19 @@ const LINES: Record<ConstraintKind, string> = {
   breakeven: "Land the fee so the breakeven — strike plus the premium — sits in the band.",
 };
 
-function lineOf(kinds: readonly ConstraintKind[]): string {
-  return kinds.map((k) => LINES[k]).join(" ");
+/** Page-specific wording where the shared line would be vague. */
+const PAGE_LINES: Partial<Record<ConstraintPage, Partial<Record<ConstraintKind, string>>>> = {
+  delta: {
+    "fixed-delta":
+      "Fixed delta: the strike to land is the 25-delta put (put Δ −0.25), read as a share of the forward (K/F).",
+  },
+  iv: {
+    "fixed-delta": "Fixed delta: the quoted call is the 25-delta call (call Δ +0.25) for this tape.",
+  },
+};
+
+function lineOf(kinds: readonly ConstraintKind[], page?: ConstraintPage): string {
+  return kinds.map((k) => (page ? PAGE_LINES[page]?.[k] : undefined) ?? LINES[k]).join(" ");
 }
 
 /** Allowed constraint bundles, by page and level. Combos appear only at L4–L5. */
@@ -180,7 +191,7 @@ export function caseConstraint(
   const pool = allowedConstraints(page, level, tones);
   const rand = rng(caseId * 1000 + CONSTRAINT_OFFSET);
   const kinds = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!;
-  return { kinds, line: lineOf(kinds) };
+  return { kinds, line: lineOf(kinds, page) };
 }
 
 export function priceCaseConstraint(caseId: number, input: { atmPct: number; days: number; ratePct: number; divPct: number }): ConstraintPick {

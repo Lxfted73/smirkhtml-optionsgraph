@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import type { DeltaSnapTarget } from "@/lib/delta-snap";
+import { snapLabelOfId, type DeltaSnapTarget } from "@/lib/delta-snap";
 
-export const SNAP_CHIP_ORDER = ["call-10", "call-25", "call-50", "atm", "call-75", "call-90"];
+/** Left to right by strike, like the chart: 10Δ put, 25Δ put, ATM, 50Δ call, 25Δ call, 10Δ call. */
+export const SNAP_CHIP_ORDER = ["call-90", "call-75", "atm", "call-50", "call-25", "call-10"];
 
 /**
  * Compact inspection snap controls, shared by Delta and Probe.
@@ -67,7 +68,7 @@ export function InspectionSnapBar({
       <div
         role="listbox"
         aria-label="Jump to a usual delta"
-        className="mt-1 flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]"
+        className="mt-1 grid grid-cols-3 gap-1 pb-0.5 md:flex md:flex-wrap"
       >
         {allIds.map((id) => {
           const target = byId.get(id);
@@ -83,7 +84,7 @@ export function InspectionSnapBar({
               aria-pressed={on}
               onClick={() => target && onPick(target)}
               className={
-                "min-h-9 shrink-0 rounded-full border px-2.5 text-xs whitespace-nowrap md:min-h-11 md:px-3 md:text-sm " +
+                "min-h-11 rounded-full border px-1.5 text-xs whitespace-nowrap md:px-3 md:text-sm " +
                 (on
                   ? "border-brass bg-brass text-bg"
                   : target
@@ -102,7 +103,5 @@ export function InspectionSnapBar({
 }
 
 function chipFallback(id: string): string {
-  if (id === "atm") return "ATM";
-  const n = id.replace("call-", "");
-  return `${n}Δ`;
+  return snapLabelOfId(id);
 }

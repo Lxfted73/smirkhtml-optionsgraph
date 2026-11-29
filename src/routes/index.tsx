@@ -341,6 +341,23 @@ function ForwardPage() {
             term: "Forward",
             def: "F = S·exp((r−q)T). Where the at-the-money strike lives. Not the spot.",
           },
+          { term: "Spot (S)", def: "The price of the stock right now." },
+          {
+            term: "Tenor",
+            def: "The time left until expiry. A 3-month tenor ends in 3 months. Here it is the Days lever, and T is days ÷ 365.",
+          },
+          {
+            term: "Rate (r) and dividend yield (q)",
+            def: "r is the yearly interest rate on cash. q is the yearly dividend paid out, as a percent of the stock price.",
+          },
+          {
+            term: "Carry",
+            def: "What it costs or earns to hold the stock until expiry: the rate you give up minus the dividends you collect. It is the gap between F and spot.",
+          },
+          {
+            term: "Strike (K)",
+            def: "The fixed price written into an option contract. Later pages price options at strikes measured against F.",
+          },
           {
             term: "At, in, and out of the money",
             def: MONEYNESS_ONE_LINER,

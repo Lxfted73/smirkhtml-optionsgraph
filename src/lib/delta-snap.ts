@@ -26,8 +26,13 @@ export type DeltaSnapInputs = {
 
 export type DeltaSnapTarget = {
   id: string;
-  /** Short chip and tick label, e.g. "25Δ" or "ATM". */
+  /**
+   * Signed chip label, named for the out-of-the-money side: "25Δ put (−25)" below the
+   * forward, "25Δ call (+25)" above it, or "ATM".
+   */
   label: string;
+  /** Short chart tick: "25ΔP", "25ΔC", or "ATM" (same style as the Smile markers). */
+  tick: string;
   /** Call forward delta at this strike, or null for ATM. */
   callDelta: number | null;
   /** Put forward delta at this strike, or null for ATM. */
@@ -57,6 +62,27 @@ export function strikeForCallDelta(target: number, input: DeltaSnapInputs): numb
   return (lo + hi) / 2;
 }
 
+/**
+ * Names for a call-delta snap strike. Forward put delta = call delta − 1, so the strike with
+ * call Δ 0.75 is the put with Δ −0.25: below the forward it is named as that put. Call Δ 0.5
+ * and under are named as calls (50Δ is also the −50 put; the call name is kept).
+ */
+export function snapNames(callDelta: number): { label: string; tick: string; side: "put" | "call" } {
+  if (callDelta > 0.5) {
+    const n = Math.round((1 - callDelta) * 100);
+    return { label: `${n}Δ put (−${n})`, tick: `${n}ΔP`, side: "put" };
+  }
+  const n = Math.round(callDelta * 100);
+  return { label: `${n}Δ call (+${n})`, tick: `${n}ΔC`, side: "call" };
+}
+
+/** Chip label from a snap id, for chips whose strike is off the chart. */
+export function snapLabelOfId(id: string): string {
+  if (id === "atm") return "ATM";
+  const n = Number(id.replace("call-", ""));
+  return Number.isFinite(n) ? snapNames(n / 100).label : id;
+}
+
 export function inSnapRange(probePct: number): boolean {
   return probePct >= SNAP_RANGE.min && probePct <= SNAP_RANGE.max;
 }
@@ -68,7 +94,8 @@ export function deltaSnapTargets(input: DeltaSnapInputs): DeltaSnapTarget[] {
     const probePct = (strike / forward) * 100;
     return {
       id: `call-${Math.round(callDelta * 100)}`,
-      label: `${Math.round(callDelta * 100)}Δ`,
+      label: snapNames(callDelta).label,
+      tick: snapNames(callDelta).tick,
       callDelta,
       putDelta: callDelta - 1,
       strike,
@@ -78,6 +105,7 @@ export function deltaSnapTargets(input: DeltaSnapInputs): DeltaSnapTarget[] {
   targets.push({
     id: "atm",
     label: "ATM",
+    tick: "ATM",
     callDelta: null,
     putDelta: null,
     strike: forward,

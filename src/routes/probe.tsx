@@ -181,7 +181,7 @@ function ProbePage() {
         <ChartDock>
           <SmileChart
             compact
-            snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.label }))}
+            snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.tick }))}
             onSelectStrike={setInspectionStrike}
             snapPulse={pulseOn}
           />
@@ -199,9 +199,9 @@ function ProbePage() {
           >
             {showSpotNote && activeSnap?.callDelta != null ? (
               <p className="mt-1 text-sm text-muted" data-testid="probe-spot-delta-note">
-                The Delta row is spot delta, {"e^{−qT}·N(d1)"}. This {activeSnap.label} tick is
-                forward delta N(d1), so the row reads {num(spotCall, 3)}, not{" "}
-                {num(activeSnap.callDelta, 3)}.
+                The Delta row is spot delta, {"e^{−qT}·N(d1)"}. The {activeSnap.label} tick is set
+                by forward delta (call N(d1) = {num(activeSnap.callDelta, 3)}), so the call row reads{" "}
+                {num(spotCall, 3)}.
               </p>
             ) : null}
           </InspectionSnapBar>

@@ -45,12 +45,19 @@ export const Route = createFileRoute("/delta")({ component: DeltaPage });
 
 const LEVELS: PriceLevelId[] = [1, 2, 3, 4, 5];
 
+/**
+ * The goal, in plain words. The answer is a strike, not a delta: the delta is fixed at −0.25
+ * (the 25Δ put), and the case asks where that put's strike sits, as K/F (strike ÷ forward).
+ */
+const GOAL =
+  "Goal: the put with delta −0.25 (the 25Δ put) has to sit inside the band. The band is a strike, written as K/F: the strike as a percent of the forward, so 100% would be the forward itself and a lower number is further below it.";
+
 const TASK: Record<PriceLevelId, string> = {
-  1: "Only ATM vol moves. Days and slope are held. Put the 25-delta put on the band. The number is the strike divided by the forward.",
-  2: "ATM vol and days move. Slope is held. Put the 25-delta put on the band. The number is the strike divided by the forward.",
-  3: "ATM vol, days, and slope all move. Put the 25-delta put on the band. The number is the strike divided by the forward.",
-  4: "All three move, over wider ranges. A rare but plausible setup: vol and slope sit about 2 standard deviations from normal. Put the 25-delta put on the band. The number is the strike divided by the forward.",
-  5: "All three move over their widest case ranges. A rarer but plausible setup: vol and slope sit about 3 standard deviations from normal. Put the 25-delta put on the band. The number is the strike divided by the forward.",
+  1: `${GOAL} Only ATM vol moves. Days and slope are held.`,
+  2: `${GOAL} ATM vol and days move. Slope is held.`,
+  3: `${GOAL} ATM vol, days, and slope all move.`,
+  4: `${GOAL} All three move, over wider ranges. A rare but plausible setup: vol and slope sit about 2 standard deviations from normal.`,
+  5: `${GOAL} All three move over their widest case ranges. A rarer but plausible setup: vol and slope sit about 3 standard deviations from normal.`,
 };
 
 function DeltaPage() {
@@ -275,7 +282,7 @@ function DeltaPage() {
           constraint={live.constraint.line}
           rows={[
             {
-              label: "25Δ put",
+              label: "25Δ put (Δ −0.25) strike, K/F",
               yours: typed && guess.pending ? band.low - 0.01 : moneyness,
               low: band.low,
               high: band.high,
@@ -288,7 +295,7 @@ function DeltaPage() {
       <div>
         <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
           <DeltaChart
-            snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.label }))}
+            snapTicks={snapTargets.map((item) => ({ strike: item.strike, label: item.tick }))}
             onSelectStrike={setInspectionStrike}
             snapPulse={pulseOn}
             compact
@@ -424,6 +431,14 @@ function DeltaPage() {
           },
 
           BLACK76_TERM,
+          {
+            term: "Tenor (from Forward)",
+            def: "Time left until expiry. Here it is the Days lever; a shorter tenor makes delta change faster across strikes.",
+          },
+          {
+            term: "Vol and skew (α)",
+            def: "Vol (from Price) is the yearly swing. Skew means each strike has its own vol; α (slope) tilts that line; a more negative α lifts vol at strikes below the forward. Smile covers it in full.",
+          },
           {
             term: "Forward call delta",
             def: "How much the call price changes for a $1 change in the forward, per share. This app uses N(d1), not the discounted e^{−rT}N(d1). A reading of 0.40 means the call gains about $0.40 if the forward rises $1, a rough 40% guide to finishing in the money, and a hedge of about 0.40 shares per option. Black-76 is written in F, so this is a forward delta; spot delta is this times exp(−qT).",

@@ -66,8 +66,8 @@ describe("delta snap", () => {
   });
 
   it("does not snap past the midpoint when two targets are close", () => {
-    const a = { id: "a", label: "A", callDelta: 0.5, putDelta: -0.5, strike: 100, probePct: 100 };
-    const b = { id: "b", label: "B", callDelta: 0.25, putDelta: -0.75, strike: 102, probePct: 102 };
+    const a = { id: "a", label: "A", tick: "A", callDelta: 0.5, putDelta: -0.5, strike: 100, probePct: 100 };
+    const b = { id: "b", label: "B", tick: "B", callDelta: 0.25, putDelta: -0.75, strike: 102, probePct: 102 };
     const mid = snapProbePct(101, [a, b], true);
     assert.equal(mid.target, null);
     assert.equal(mid.probePct, 101);

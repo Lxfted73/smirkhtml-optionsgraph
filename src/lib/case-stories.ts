@@ -2,14 +2,14 @@
  * Seeded 2–3 sentence stories for Forward, Delta, IV, and Smile cases.
  * Offset 202 on each page (independent of the other pages). Does not change
  * targets. Does not print the answer or the exact target value.
+ *
+ * Stories read the LIVE case (case-live.ts), after its constraint: a futures Forward
+ * case targets F = S, an earnings case is 7 days, an ATM-call IV case quotes K = F.
+ * Reading the raw draw made 33186 say "the forward should sit above spot" on a
+ * futures case. "Time to expiry" is used instead of "tenor" (undefined on the pages).
  */
-import { caseConstraint } from "./case-constraints.ts";
-import {
-  deltaInputs,
-  forwardInputs,
-  ivInputs,
-  smileInputs,
-} from "./cases.ts";
+import { caseConstraint, hasKind } from "./case-constraints.ts";
+import { deltaLiveCase, forwardLiveCase, ivLiveCase, smileLiveCase } from "./case-live.ts";
 
 export const STORY_OFFSET = 202;
 
@@ -45,6 +45,13 @@ function carryBucket(rate: number, div: number): "above" | "below" | "flat" {
   return rate > div ? "above" : "below";
 }
 
+const FUTURES_UNDERLYING = [
+  "This case is a futures option on an index",
+  "This case is a futures option on a commodity",
+  "This case is a futures option on a bond-like contract",
+  "This case is a futures option on a stock index",
+] as const;
+
 const FORWARD_UNDERLYING = [
   "This case is an ordinary stock",
   "This case is a blue-chip name",
@@ -53,14 +60,20 @@ const FORWARD_UNDERLYING = [
 ] as const;
 
 export function forwardCaseStory(caseId: number): string {
-  const input = forwardInputs(caseId);
+  const live = forwardLiveCase(caseId);
+  const input = live.input;
+  if (hasKind(live.constraint, "futures")) {
+    // q = r, so F = S whatever the time to expiry: say so instead of a carry direction.
+    const name = pick(caseId, FUTURES_UNDERLYING);
+    return `${name}. Rate and time to expiry are held, and the yield is the lever. With q = r there is no net carry, so the forward should sit right at spot. Find the yield that makes that true.`;
+  }
   const name = pick(caseId, FORWARD_UNDERLYING);
   const tenor =
     daysBucket(input.days) === "short"
-      ? "The window is short, so carry does not have long to build."
+      ? "The time to expiry is short, so carry does not have long to build."
       : daysBucket(input.days) === "longer"
-        ? "The window is longer, so even a modest carry has room to show up in the forward."
-        : "The tenor is a typical term, long enough for carry to matter but not a full-year stretch.";
+        ? "The time to expiry is longer, so even a modest carry has room to show up in the forward."
+        : "The time to expiry is a typical term, long enough for carry to matter but not a full-year stretch.";
   const carry = carryBucket(input.ratePct, input.divPct);
   const why =
     carry === "flat"
@@ -79,14 +92,14 @@ const DELTA_UNDERLYING = [
 ] as const;
 
 export function deltaCaseStory(caseId: number): string {
-  const input = deltaInputs(caseId);
+  const input = deltaLiveCase(caseId).input;
   const name = pick(caseId, DELTA_UNDERLYING);
   const tenor =
     daysBucket(input.days) === "short"
-      ? "The option does not have long to live, so a 25-delta strike usually sits closer to the forward."
+      ? "The time to expiry is short, so a 25-delta strike usually sits closer to the forward."
       : daysBucket(input.days) === "longer"
-        ? "The window is longer, so a 25-delta put can sit further from the forward."
-        : "The tenor is a middling term, so the 25-delta put should sit a familiar distance from the forward.";
+        ? "The time to expiry is longer, so a 25-delta put can sit further from the forward."
+        : "The time to expiry is a middling term, so the 25-delta put should sit a familiar distance from the forward.";
   const vol =
     volBucket(input.atmPct) === "rich"
       ? "Vol is rich, which also pushes that strike further away."
@@ -103,7 +116,7 @@ export function deltaCaseStory(caseId: number): string {
 }
 
 export function ivCaseStory(caseId: number): string {
-  const input = ivInputs(caseId);
+  const input = ivLiveCase(caseId).input;
   const strike = input.strikes[0] ?? 100;
   const name = pick(caseId, [
     "This case is a listed name",
@@ -119,10 +132,10 @@ export function ivCaseStory(caseId: number): string {
         : "The call is struck above the forward, so it is out of the money.";
   const tenor =
     daysBucket(input.days) === "short"
-      ? "The window is short."
+      ? "The time to expiry is short."
       : daysBucket(input.days) === "longer"
-        ? "The window is a longer tenor."
-        : "The tenor is a typical term.";
+        ? "The time to expiry is longer."
+        : "The time to expiry is a typical term.";
   const smile =
     input.level >= 3
       ? "The market price already embeds a smile, so the vol that matches it may not be the at-the-money vol."
@@ -131,7 +144,7 @@ export function ivCaseStory(caseId: number): string {
 }
 
 export function smileCaseStory(caseId: number): string {
-  const input = smileInputs(caseId);
+  const input = smileLiveCase(caseId).input;
   const name = pick(caseId, [
     "This case is an equity smile",
     "This case is a typical single-name smile",

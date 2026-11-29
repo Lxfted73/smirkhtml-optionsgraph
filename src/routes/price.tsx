@@ -22,7 +22,7 @@ import { missToBand, typeOutputMessage } from "@/lib/type-mode";
 import { priceTypeSteps } from "@/lib/page-type-steps";
 import { priceLevel, type PriceLevel } from "@/lib/cases";
 import { priceLiveCase, priceLiveStart, priceLiveValue } from "@/lib/case-live";
-import { leverWhy, rangeWhy, taleText, type Tale } from "@/lib/price-stories";
+import { TALE_ORDER, leverWhy, rangeWhy, taleLabel, taleText, type Tale } from "@/lib/price-stories";
 import { NORMAL, PROBE_TRAVEL, priceRange } from "@/lib/case-ranges";
 import { useCaseClamp } from "@/lib/use-case-clamp";
 import { PAGE_EQUATIONS } from "@/lib/equations";
@@ -114,7 +114,7 @@ function PricePage() {
   const caseOn = useDeskStore((s) => s.caseOn.price);
   const setCaseOnFor = useDeskStore((s) => s.setCaseOn);
   const setCaseOn = (on: boolean) => setCaseOnFor("price", on);
-  const [tale, setTale] = useState<Tale>("mill");
+  const [tale, setTale] = useState<Tale>("stock");
   const [fullTale, setFullTale] = useState(false);
   const [freeLevel, setFreeLevel] = useState<PriceLevel>(quizLevel);
   const [holds, setHolds] = useState<HoldKey[]>(LEVEL_HOLDS[quizLevel]);
@@ -366,13 +366,12 @@ function PricePage() {
           );
         })}
       </div>
-      <ModeTabs mode={mode} onChange={setMode} />
       <p className="mb-2 text-sm text-muted">
         Held levers stay where they are while you move the others. Tap one to hold or free it.
       </p>
       <div className="mb-3 grid grid-cols-2 gap-2">
         <HoldSwitch
-          label={nouns.labels.spot}
+          label="Spot"
           on={held.spot}
           locked={caseOn && levelHolds.includes("spot")}
           onToggle={() => toggleHold("spot")}
@@ -382,7 +381,7 @@ function PricePage() {
           lockedNote="This case holds spot at its value. Turn Case off to free it."
         />
         <HoldSwitch
-          label={nouns.labels.days}
+          label="Days"
           on={held.days}
           locked={caseOn && levelHolds.includes("days")}
           onToggle={() => toggleHold("days")}
@@ -392,7 +391,7 @@ function PricePage() {
           lockedNote="This case holds days at its value. Turn Case off to free it."
         />
         <HoldSwitch
-          label={nouns.labels.rate}
+          label="Rate"
           on={held.rate}
           locked={caseOn && levelHolds.includes("rate")}
           onToggle={() => toggleHold("rate")}
@@ -412,19 +411,7 @@ function PricePage() {
           lockedNote="This case holds div at its value. Turn Case off to free it."
         />
       </div>
-      <div className="mb-3 grid grid-cols-2 gap-2">
-        <Choice on={tale === "mill"} onClick={() => setTale("mill")} label="Feed mill" />
-        <Choice on={tale === "stock"} onClick={() => setTale("stock")} label="Stock" />
-        <Choice on={!fullTale} onClick={() => setFullTale(false)} label="Short" />
-        <Choice on={fullTale} onClick={() => setFullTale(true)} label="Full" />
-      </div>
-      <TaleBlock
-        text={taleText(
-          tale,
-          fullTale,
-          caseOn ? { low: num(band.low), high: num(band.high) } : null,
-        )}
-      />
+      <ModeTabs mode={mode} onChange={setMode} />
       {caseOn ? (
         <CaseMark
           caseId={caseId}
@@ -448,77 +435,106 @@ function PricePage() {
       ) : null}
       <div>
         <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
-          <PriceChart putFocus={putFocus} ghosts={caseOn ? [] : labeledGhosts} />
-          <div className="mt-1" data-testid="price-compare">
-            <div className="flex gap-2">
-              <button
-                type="button"
-                data-testid="price-compare-pin"
-                disabled={caseOn || pinFull}
-                onClick={pinCurve}
-                className="min-h-11 flex-1 rounded-full border border-line bg-raised px-3 text-sm text-fg disabled:opacity-50"
-              >
-                Pin curve
-              </button>
-              <button
-                type="button"
-                data-testid="price-compare-clear"
-                disabled={caseOn || ghosts.length === 0}
-                onClick={() => setGhosts([])}
-                className="min-h-11 flex-1 rounded-full border border-line bg-raised px-3 text-sm text-fg disabled:opacity-50"
-              >
-                Clear
-              </button>
-            </div>
-            <p className="mt-1 text-xs text-muted md:text-sm">
-              {caseOn
-                ? "Compare is for free practice, so it stays off while a case is on and cannot show the target."
-                : "Pin, then change time or rate to see how they relate."}
-            </p>
-            {!caseOn && labeledGhosts.length ? (
-              <p className="mt-1 flex flex-wrap gap-1" data-testid="price-compare-chips">
-                {labeledGhosts.map((ghost) => (
-                  <span
-                    key={ghost.id}
-                    className="rounded-full border border-line px-2 py-0.5 text-xs text-muted"
-                  >
-                    {ghost.label}
-                  </span>
-                ))}
-              </p>
-            ) : null}
-          </div>
-          <p className="mt-1 text-sm text-muted">
+          <PriceChart putFocus={putFocus} ghosts={caseOn ? [] : labeledGhosts} compact />
+          <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="price-readout">
             Forward {num(model.forward)} · K {num(model.probeStrike)} ({probePct.toFixed(0)}% of F)
             · call {num(model.probe.call, 2)} · put {num(model.probe.put, 2)}
           </p>
-          <p className="mt-0.5 text-xs text-muted md:text-sm">
-            Gold curve is the call · White curve is the put.{" "}
-            {moneynessCaption(model.probeStrike, model.forward)} <PriceMoneynessLink local />
-          </p>
-          <p
-            className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted"
-            data-testid="price-black76-row"
-          >
-            <span>Priced with</span>
-            <a
-              href={"#" + BLACK76_DEF_ID}
-              data-testid="price-black76-link"
-              className="inline-flex min-h-11 items-center text-brass underline decoration-brass/40 underline-offset-2"
-              onClick={(event) => {
-                event.preventDefault();
-                jumpToSection(BLACK76_DEF_ID);
-              }}
-            >
-              Black-76
-            </a>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex min-h-11 items-center">
-              <ProbeDeeperLink inline />
-            </span>
-          </p>
         </ChartDock>
+        <p className="mt-1 text-xs text-muted md:text-sm">
+          Gold curve is the call · White curve is the put.{" "}
+          {moneynessCaption(model.probeStrike, model.forward)} <PriceMoneynessLink local />
+        </p>
+        <p
+          className="flex flex-wrap items-center gap-x-2 text-xs text-muted md:text-sm"
+          data-testid="price-black76-row"
+        >
+          <span>Priced with</span>
+          <a
+            href={"#" + BLACK76_DEF_ID}
+            data-testid="price-black76-link"
+            className="inline-flex min-h-11 items-center text-brass underline decoration-brass/40 underline-offset-2"
+            onClick={(event) => {
+              event.preventDefault();
+              jumpToSection(BLACK76_DEF_ID);
+            }}
+          >
+            Black-76
+          </a>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex min-h-11 items-center">
+            <ProbeDeeperLink inline />
+          </span>
+        </p>
+        <div className="mt-2" data-testid="price-compare">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              data-testid="price-compare-pin"
+              disabled={caseOn || pinFull}
+              onClick={pinCurve}
+              className="min-h-11 flex-1 rounded-full border border-line bg-raised px-3 text-sm text-fg disabled:opacity-50"
+            >
+              Pin curve
+            </button>
+            <button
+              type="button"
+              data-testid="price-compare-clear"
+              disabled={caseOn || ghosts.length === 0}
+              onClick={() => setGhosts([])}
+              className="min-h-11 flex-1 rounded-full border border-line bg-raised px-3 text-sm text-fg disabled:opacity-50"
+            >
+              Clear
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-muted md:text-sm">
+            {caseOn
+              ? "Compare is for free practice, so it stays off while a case is on and cannot show the target."
+              : "Pin, then change time or rate to see how they relate."}
+          </p>
+          {!caseOn && labeledGhosts.length ? (
+            <p className="mt-1 flex flex-wrap gap-1" data-testid="price-compare-chips">
+              {labeledGhosts.map((ghost) => (
+                <span
+                  key={ghost.id}
+                  className="rounded-full border border-line px-2 py-0.5 text-xs text-muted"
+                >
+                  {ghost.label}
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </div>
         <PricePresetRow onApply={() => guess.reset()} />
+        <div className="mt-4" data-testid="price-story">
+          <label className="block">
+            <span className="mb-1 block text-sm text-muted">Story: who would buy this call</span>
+            <select
+              data-testid="price-story-select"
+              aria-label="Price story"
+              value={tale}
+              onChange={(event) => setTale(event.target.value as Tale)}
+              className="min-h-11 w-full rounded-lg border border-line bg-raised px-3 text-sm text-fg"
+            >
+              {TALE_ORDER.map((id) => (
+                <option key={id} value={id}>
+                  {taleLabel(id)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Choice on={!fullTale} onClick={() => setFullTale(false)} label="Short" />
+            <Choice on={fullTale} onClick={() => setFullTale(true)} label="Full" />
+          </div>
+          <TaleBlock
+            text={taleText(
+              tale,
+              fullTale,
+              caseOn ? { low: num(band.low), high: num(band.high) } : null,
+            )}
+          />
+        </div>
         {typed ? (
           <TypePanel
             fields={typeFields}
@@ -644,6 +660,14 @@ function PricePage() {
             def: "F = S·exp((r−q)T). The no-arbitrage price at expiry after rates and dividends.",
           },
           {
+            term: "Vol (σ)",
+            def: "Volatility: how much the price is expected to swing in a year, as a percent. More vol makes every option worth more. The ATM vol lever sets it.",
+          },
+          {
+            term: "Tenor (from Forward)",
+            def: "Time left until expiry, the Days lever.",
+          },
+          {
             term: "Compare (ghost curves)",
             def: "In free practice, Pin curve keeps the current call and put as a faded, dashed ghost (up to three). The label is what still differs from the live levers, for example 30d or r=5%. Compare stays off while a case is on, so it cannot give away the target.",
           },
@@ -724,10 +748,9 @@ function Choice({ on, onClick, label }: { on: boolean; onClick: () => void; labe
 
 function TaleBlock({ text }: { text: string }) {
   return (
-    <div className="mb-4">
-      <p className="text-xs tracking-[0.16em] text-brass uppercase">Synthesized</p>
+    <div className="mt-2">
       {text.split("\n\n").map((paragraph) => (
-        <p key={paragraph.slice(0, 48)} className="mt-3 text-sm text-fg">
+        <p key={paragraph.slice(0, 48)} className="mt-2 text-sm text-muted">
           {paragraph}
         </p>
       ))}
