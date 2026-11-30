@@ -315,6 +315,15 @@ The running app still regenerates every case from its number; it has no import p
 - Moneyness lives primarily on Price (`#def-moneyness`): ATM vs ITM vs OTM vs the forward (some desks use S); put-call parity in Black-76 form \(C-P=e^{-rT}(F-K)\) with a dollar example computed from the identity; intrinsic vs time value; deep / near-the-money as a teaching rule of thumb; moneyness as \(K/F\) and \(k=\ln(K/F)\). Intro has a short vocab sentence plus a link. Other pages have a one-liner and “More on Price →”. Delta as a moneyness proxy is explained on Delta and later pages only.
 - Put price, payoff, and delta curves are `--color-put` (`#ffffff`). Calls stay brass. When a view is put-focused (parity cases, put presets), the inspection line is white too.
 
+## Cost rules: avoid repeated rebuilds
+
+- Batch several user asks into one change set, with one build and one push. If the user says more is coming, wait.
+- While iterating, run only the tests for the files you touched. Run the full test suite once, right before pushing.
+- Run the full case-solvability scan (cases 10000–59999, all pages, slider and Type) only when case, constraint, or pricing logic changed. Never run it for copy or styling edits.
+- Take screenshots only for visual changes, and only of the pages that actually changed.
+- Never rebuild just to re-verify something that already passed.
+- Docs-only changes need no build, tests, or screenshots.
+
 ## Deploy
 
 `.github/workflows/pages.yml` runs on push to `main` (and `workflow_dispatch`): Node 24, `npm ci`, `npm run build:pages`, upload `dist/client`, `actions/deploy-pages`.
