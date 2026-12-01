@@ -49,7 +49,7 @@ describe("Smile lesson ladder", () => {
 
   it("asks one question per level, with the rows the free knobs set", () => {
     assert.deepEqual(SMILE_LESSON[1].rows, ["atm"]);
-    assert.deepEqual(SMILE_LESSON[2].rows, ["putOver"]);
+    assert.deepEqual(SMILE_LESSON[2].rows, ["putVol"]);
     assert.deepEqual(SMILE_LESSON[3].rows, ["bf"]);
     assert.deepEqual(SMILE_LESSON[4].rows, ["rr", "bf"]);
     assert.deepEqual(SMILE_LESSON[5].rows, ["atm", "rr", "bf"]);

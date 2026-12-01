@@ -41,7 +41,7 @@ import {
   smileLiveStart,
 } from "./case-live.ts";
 import { ivCallPrice, ivMarketVol } from "./cases.ts";
-import { smileWingReads } from "./smile-lesson.ts";
+import { SMILE_KNOB_STEP, smileWingReads } from "./smile-lesson.ts";
 
 export type SolvablePage = "forward" | "price" | "delta" | "iv" | "smile";
 export const SOLVABLE_PAGES: readonly SolvablePage[] = ["forward", "price", "delta", "iv", "smile"];
@@ -184,9 +184,9 @@ export function smileSolveSpec(caseId: number): SolveSpec {
   const level = live.level;
   const free: SolveLever[] = [];
   for (const [key, step] of [
-    ["vol", 0.5],
-    ["slope", 0.01],
-    ["convexity", 0.05],
+    ["vol", SMILE_KNOB_STEP.vol],
+    ["slope", SMILE_KNOB_STEP.slope],
+    ["convexity", SMILE_KNOB_STEP.convexity],
     ["days", 1],
   ] as const) {
     const range = live.free[key];

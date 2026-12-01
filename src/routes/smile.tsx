@@ -30,15 +30,30 @@ import { smileTypeSteps } from "@/lib/page-type-steps";
 import { deltaSnapTargets } from "@/lib/delta-snap";
 import {
   SMILE_ASK_LABEL,
+  SMILE_KNOB_STEP,
   priciestInVol,
+  smileLesson,
   smileLessonWhy,
   smileTaskLine,
   smileWingQuotes,
   smileWingReads,
   type SmileAsk,
 } from "@/lib/smile-lesson";
+import {
+  SMILE_STAGE_LINE,
+  smileCaseStacks,
+  smileGoalMarkers,
+  smileGoalWhy,
+  smileProgress,
+  smileStage,
+} from "@/lib/smile-progress";
 import { SMILE_SHAPES } from "@/lib/smile-shapes";
-import { MAX_SMILE_GHOSTS, pinSmileCurve, smileGhostLabel, type SmileGhost } from "@/lib/smile-compare";
+import {
+  MAX_SMILE_GHOSTS,
+  pinSmileCurve,
+  smileGhostLabel,
+  type SmileGhost,
+} from "@/lib/smile-compare";
 
 export const Route = createFileRoute("/smile")({ component: SmilePage });
 
@@ -55,6 +70,7 @@ function pts(value: number): string {
 
 const FORMAT: Record<SmileAsk, (v: number) => string> = {
   atm: (v) => pct(v, 2),
+  putVol: (v) => pct(v, 2),
   putOver: pts,
   rr: pts,
   bf: pts,
@@ -80,6 +96,17 @@ function SmilePage() {
   const target = liveCase.quiz;
   const level = target.level as PriceLevelId;
   const now = smileWingReads(atmPct, slope, convexity, days);
+  const startLevers = useMemo(() => smileLiveStart(caseId), [caseId]);
+  const startReads = useMemo(
+    () =>
+      smileWingReads(
+        startLevers.atmPct,
+        startLevers.slope,
+        startLevers.convexity,
+        startLevers.days,
+      ),
+    [startLevers],
+  );
   const caseOn = useDeskStore((s) => s.caseOn.smile);
   const setCaseOn = useDeskStore((s) => s.setCaseOn);
   useCaseUrl(caseId, setCaseNumber, caseOn);
@@ -91,8 +118,10 @@ function SmilePage() {
 
   // Case on: only the knobs this case frees move; the rest sit at the case locks.
   const heldByCase = (key: SmileLeverKey) => caseOn && !liveCase.free[key];
-  const range = (key: SmileLeverKey): Range => (caseOn ? (liveCase.free[key] ?? SMILE_OPEN[key]) : SMILE_OPEN[key]);
-  const why = (key: SmileLeverKey) => (caseOn ? smileLessonWhy(level, key, target.locks) : undefined);
+  const range = (key: SmileLeverKey): Range =>
+    caseOn ? (liveCase.free[key] ?? SMILE_OPEN[key]) : SMILE_OPEN[key];
+  const why = (key: SmileLeverKey) =>
+    caseOn ? smileLessonWhy(level, key, target.locks) : undefined;
   const volRange = range("vol");
   const slopeRange = range("slope");
   const convexityRange = range("convexity");
@@ -116,15 +145,25 @@ function SmilePage() {
     if (caseOn) setGhosts([]);
   }, [caseOn]);
   const liveParams = { atmPct, slope, convexity };
-  const labeledGhosts = ghosts.map((g) => ({ id: g.id, iv: g.iv, label: smileGhostLabel(g.params, liveParams) }));
+  const labeledGhosts = ghosts.map((g) => ({
+    id: g.id,
+    iv: g.iv,
+    label: smileGhostLabel(g.params, liveParams),
+  }));
 
   const typeFields = [
-    !heldByCase("vol") ? { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" } : null,
-    !heldByCase("slope") ? { key: "slope", label: "Skew α", min: slopeRange.min, max: slopeRange.max } : null,
+    !heldByCase("vol")
+      ? { key: "vol", label: "ATM vol %", min: volRange.min, max: volRange.max, suffix: "%" }
+      : null,
+    !heldByCase("slope")
+      ? { key: "slope", label: "Skew α", min: slopeRange.min, max: slopeRange.max }
+      : null,
     !heldByCase("convexity")
       ? { key: "convexity", label: "Curvature β", min: convexityRange.min, max: convexityRange.max }
       : null,
-    !caseOn ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" } : null,
+    !caseOn
+      ? { key: "days", label: "Days", min: daysRange.min, max: daysRange.max, suffix: "d" }
+      : null,
   ].filter((field): field is NonNullable<typeof field> => Boolean(field));
 
   function submitSmileGuess() {
@@ -158,7 +197,12 @@ function SmilePage() {
     const inside = rows.every((row) => row.inside);
     const worst = rows.reduce((a, b) => (Math.abs(b.miss) > Math.abs(a.miss) ? b : a));
     guess.push({
-      message: typeOutputMessage(worst.miss, inside, { level, caseOn }, { unit: "in vol", digits: 3, aLot: 0.05, aBit: 0.01 }),
+      message: typeOutputMessage(
+        worst.miss,
+        inside,
+        { level, caseOn },
+        { unit: "in vol", digits: 3, aLot: 0.05, aBit: 0.01 },
+      ),
       summary: rows.map((row) => FORMAT[row.key](row.value)).join(" · "),
       inside,
     });
@@ -173,7 +217,8 @@ function SmilePage() {
   });
 
   const allInside =
-    caseOn && target.rows.every((key) => now[key] >= target[key].low && now[key] <= target[key].high);
+    caseOn &&
+    target.rows.every((key) => now[key] >= target[key].low && now[key] <= target[key].high);
   const inside = typed ? Boolean(guess.latest?.inside) : allInside;
   const lit = typeChartLit({ caseOn, typed, hasGuess: !guess.pending, dirty: guess.dirty, inside });
 
@@ -198,12 +243,49 @@ function SmilePage() {
     snapInput,
   );
 
+  const pending = typed && guess.pending;
+  const lesson = useMemo(
+    () => smileLesson(caseId, { earnings: liveCase.constraint.kinds.includes("earnings") }),
+    [caseId, liveCase.constraint.kinds],
+  );
+  const stacks = caseOn
+    ? smileCaseStacks(lesson, startLevers).map((c) => ({
+        id: c.id,
+        label: c.label,
+        iv: c.iv,
+        stroke: c.stroke,
+        opacity: c.opacity,
+        dash: c.dash,
+        width: c.width,
+      }))
+    : labeledGhosts;
+  const goalMarks = caseOn
+    ? smileGoalMarkers(
+        target.rows,
+        smileWingReads(
+          lesson.answer.atmPct,
+          lesson.answer.slope,
+          lesson.answer.convexity,
+          lesson.answer.days,
+        ),
+        pending ? null : now,
+        model.forward,
+      )
+    : [];
+  const progress = caseOn
+    ? target.rows.map((key) =>
+        smileProgress(key, pending ? null : now[key], target[key], startReads[key]),
+      )
+    : [];
+
   return (
     <PageShell kicker="The shape" title="Smile" formula="σ(k) = σATM + α·k + β·k²">
       <p className="mb-3 text-sm text-muted">
         Black-76 uses one vol. Markets give each strike its own, and the line through them is the
-        smile. You build it from three knobs: the level (ATM vol), the skew (α, a tilt) and the
-        curvature (β, a bend). Cases start flat and add one knob at a time.
+        smile. First you learn to read the curve as it is: the ATM level, then the vol sitting at a
+        named strike. Later you read the sentiment in the shape: skew (puts bid versus calls) and
+        curvature (both wings bid). Three knobs build it: level (ATM vol), skew (α) and curvature
+        (β). For teaching, not advice.
       </p>
       <div className="mb-3">
         <CaseSwitch on={caseOn} onToggle={() => setCaseOn("smile", !caseOn)} />
@@ -225,6 +307,11 @@ function SmilePage() {
           ))}
         </div>
       ) : null}
+      {caseOn ? (
+        <p className="mb-2 text-xs text-muted md:text-sm" data-testid="smile-stage">
+          Level {level} · {SMILE_STAGE_LINE[smileStage(level)]}
+        </p>
+      ) : null}
       <ModeTabs mode={mode} onChange={setMode} />
       {caseOn ? (
         <CaseMark
@@ -234,6 +321,7 @@ function SmilePage() {
           task={smileTaskLine(level, liveCase.shape)}
           scenario={smileCaseStory(caseId)}
           constraint={liveCase.constraint.line}
+          thingsToNote={smileGoalWhy(level, target.rows)}
           rows={target.rows.map((key) => ({
             label: SMILE_ASK_LABEL[key],
             yours: typed && guess.pending ? target[key].low - 0.01 : now[key],
@@ -246,10 +334,44 @@ function SmilePage() {
       ) : null}
       <div>
         <ChartDock lit={lit} inside={inside} pulseKey={caseId}>
-          <SmileChart readMarks snapTicks={ticks} ghosts={caseOn ? [] : labeledGhosts} compact />
-          {now.wingsOk ? (
+          <SmileChart readMarks snapTicks={ticks} ghosts={stacks} goalMarks={goalMarks} compact />
+          {caseOn ? (
+            <div data-testid="smile-progress" className="mt-0.5 space-y-0.5">
+              {progress.map((row) => (
+                <p
+                  key={row.ask}
+                  className="text-xs leading-snug text-fg md:text-sm"
+                  data-testid={`smile-progress-${row.ask}`}
+                >
+                  {row.line}
+                </p>
+              ))}
+              <p
+                className="flex flex-wrap gap-x-3 gap-y-0 text-[11px] text-muted"
+                data-testid="smile-stack-legend"
+              >
+                <span>
+                  <span className="text-brass">━━</span> Yours
+                </span>
+                {stacks.map((c) => (
+                  <span key={String(c.id)}>
+                    <span style={{ color: "var(--color-muted)" }}>
+                      {c.id === "target" ? "╌╌" : "┄┄"}
+                    </span>{" "}
+                    {c.label}
+                  </span>
+                ))}
+                <span>
+                  <span className="text-brass">◎</span> Target
+                  <span className="text-muted"> · </span>
+                  <span className="text-brass">●</span> You
+                </span>
+              </p>
+            </div>
+          ) : now.wingsOk ? (
             <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="smile-priciest">
-              Risk reversal {pts(now.rr)} · butterfly {pts(now.bf)} · priciest in vol: {priciest?.label ?? "—"}
+              Risk reversal {pts(now.rr)} · butterfly {pts(now.bf)} · priciest in vol:{" "}
+              {priciest?.label ?? "—"}
             </p>
           ) : (
             <p className="mt-0.5 text-xs text-muted md:text-sm" data-testid="smile-wings-gone">
@@ -257,13 +379,19 @@ function SmilePage() {
             </p>
           )}
         </ChartDock>
-          <ul className="mt-2 grid gap-0.5 text-xs md:text-sm" data-testid="smile-wing-readout">
-            {quotes.map((q) => (
-              <li key={q.id} className={q.side === "put" ? "text-put" : q.id === "atm" ? "text-muted" : "text-brass"}>
-                {q.label}: K {q.strike.toFixed(2)} · vol {q.volPct.toFixed(1)}% · {q.side} ${q.price.toFixed(2)}
-              </li>
-            ))}
-          </ul>
+        <ul className="mt-2 grid gap-0.5 text-xs md:text-sm" data-testid="smile-wing-readout">
+          {quotes.map((q) => (
+            <li
+              key={q.id}
+              className={
+                q.side === "put" ? "text-put" : q.id === "atm" ? "text-muted" : "text-brass"
+              }
+            >
+              {q.label}: K {q.strike.toFixed(2)} · vol {q.volPct.toFixed(1)}% · {q.side} $
+              {q.price.toFixed(2)}
+            </li>
+          ))}
+        </ul>
         {!caseOn ? (
           <div className="mt-2" data-testid="smile-shapes">
             <p className="text-sm text-muted">
@@ -281,7 +409,14 @@ function SmilePage() {
                     type="button"
                     title={shape.note}
                     data-testid={`smile-shape-${shape.id}`}
-                    onClick={() => applySmileLevers({ atmPct: shape.atmPct, slope: shape.slope, convexity: shape.convexity, days })}
+                    onClick={() =>
+                      applySmileLevers({
+                        atmPct: shape.atmPct,
+                        slope: shape.slope,
+                        convexity: shape.convexity,
+                        days,
+                      })
+                    }
                     className={
                       "min-h-11 rounded-full border px-3 text-sm " +
                       (active ? "border-brass bg-brass text-bg" : "border-line bg-raised text-fg")
@@ -317,12 +452,16 @@ function SmilePage() {
                 </button>
               </div>
               <p className="mt-1 text-xs text-muted md:text-sm">
-                Pin, then pick another shape, e.g. Calm, then Crash fear, to see calm and panic side by side.
+                Pin, then pick another shape, e.g. Calm, then Crash fear, to see calm and panic side
+                by side.
               </p>
               {labeledGhosts.length ? (
                 <p className="mt-1 flex flex-wrap gap-1" data-testid="smile-compare-chips">
                   {labeledGhosts.map((g) => (
-                    <span key={g.id} className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">
+                    <span
+                      key={g.id}
+                      className="rounded-full border border-line px-2 py-0.5 text-xs text-muted"
+                    >
                       {g.label}
                     </span>
                   ))}
@@ -344,7 +483,10 @@ function SmilePage() {
               caseOn
                 ? {
                     text: target.rows
-                      .map((key) => `${SMILE_ASK_LABEL[key]} ${FORMAT[key](target[key].low)} to ${FORMAT[key](target[key].high)}`)
+                      .map(
+                        (key) =>
+                          `${SMILE_ASK_LABEL[key]} ${FORMAT[key](target[key].low)} to ${FORMAT[key](target[key].high)}`,
+                      )
                       .join(" · "),
                   }
                 : undefined
@@ -366,11 +508,17 @@ function SmilePage() {
               definition="vol"
               reason={why("vol")}
               disabled={heldByCase("vol")}
-              hint={caseOn ? undefined : "Lifts or lowers the whole curve."}
+              hint={
+                caseOn && !heldByCase("vol")
+                  ? "Each +/− step is 0.5 vol points on the ATM level. The You marker and the line under the chart move with this lever."
+                  : caseOn
+                    ? undefined
+                    : "Lifts or lowers the whole curve."
+              }
               value={atmPct}
               min={volRange.min}
               max={volRange.max}
-              step={0.5}
+              step={SMILE_KNOB_STEP.vol}
               display={pct(atmPct / 100)}
               onChange={setAtmPct}
             />
@@ -379,11 +527,17 @@ function SmilePage() {
               definition="slope"
               reason={why("slope")}
               disabled={heldByCase("slope")}
-              hint={caseOn ? undefined : "Negative lifts the put side (left). Positive lifts the call side (right)."}
+              hint={
+                caseOn && !heldByCase("slope")
+                  ? "Each +/− step tilts the 25Δ put and call vols. Watch the You marker and the distance line under the chart."
+                  : caseOn
+                    ? undefined
+                    : "Negative lifts the put side (left). Positive lifts the call side (right)."
+              }
               value={slope}
               min={slopeRange.min}
               max={slopeRange.max}
-              step={0.01}
+              step={SMILE_KNOB_STEP.slope}
               display={slope.toFixed(2)}
               onChange={setSlope}
             />
@@ -392,11 +546,17 @@ function SmilePage() {
               definition="convexity"
               reason={why("convexity")}
               disabled={heldByCase("convexity")}
-              hint={caseOn ? undefined : "Bends both wings up."}
+              hint={
+                caseOn && !heldByCase("convexity")
+                  ? "Each +/− step bends both wings. Watch the You markers and the distance line under the chart."
+                  : caseOn
+                    ? undefined
+                    : "Bends both wings up."
+              }
               value={convexity}
               min={convexityRange.min}
               max={convexityRange.max}
-              step={0.05}
+              step={SMILE_KNOB_STEP.convexity}
               display={convexity.toFixed(2)}
               onChange={setConvexity}
             />

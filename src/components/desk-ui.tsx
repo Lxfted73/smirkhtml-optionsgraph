@@ -1071,6 +1071,16 @@ export function ChartDock({
   );
 }
 
+function SmileTargetCross({ cx = 0, cy = 0, fill, stroke, strokeWidth = 2 }: { cx?: number; cy?: number; fill?: string; stroke?: string; strokeWidth?: number }) {
+  const r = 6;
+  return (
+    <g data-testid="smile-goal-target">
+      <circle cx={cx} cy={cy} r={r} fill={fill} stroke={stroke} strokeWidth={strokeWidth} />
+      <path d={`M ${cx - r - 2} ${cy} L ${cx + r + 2} ${cy} M ${cx} ${cy - r - 2} L ${cx} ${cy + r + 2}`} stroke={stroke} strokeWidth={strokeWidth} fill="none" />
+    </g>
+  );
+}
+
 export function SmileChart({
   snapTicks,
   onSelectStrike,
@@ -1078,6 +1088,7 @@ export function SmileChart({
   compact = false,
   readMarks = false,
   ghosts = [],
+  goalMarks = [],
 }: {
   /** Vertical labelled ticks at inspection snap strikes (ATM, 10Δ, 25Δ, …). */
   snapTicks?: { strike: number; label: string }[];
@@ -1087,8 +1098,25 @@ export function SmileChart({
   compact?: boolean;
   /** 25Δ put (white) and 25Δ call (brass) dots, for the Smile page. */
   readMarks?: boolean;
-  /** Pinned curves (Smile Compare, free practice only): vol % on the same 61-point grid. */
-  ghosts?: { id: number; label: string; iv: number[] }[];
+  /** Pinned or stacked curves on the same 61-point grid (Compare ghosts, or a case's target/calm). */
+  ghosts?: {
+    id: number | string;
+    label: string;
+    iv: number[];
+    stroke?: string;
+    opacity?: number;
+    dash?: string;
+    width?: number;
+  }[];
+  /** Target (crosshair) and you (filled) markers for the value a case tracks. */
+  goalMarks?: {
+    id: string;
+    role: "target" | "you";
+    tone: "put" | "call" | "atm";
+    strike: number;
+    volPct: number;
+    label: string;
+  }[];
 } = {}) {
   const model = useDeskModel();
   const atmPct = useDeskStore((s) => s.atmPct);
@@ -1255,14 +1283,14 @@ export function SmileChart({
           ) : null}
           {ghosts.map((ghost, n) => (
             <Line
-              key={ghost.id}
+              key={String(ghost.id)}
               type="monotone"
               dataKey={`ghost${ghost.id}`}
               name={ghost.label}
-              stroke="var(--color-brass)"
-              strokeOpacity={GHOST_OPACITY}
-              strokeDasharray={GHOST_DASH[n % GHOST_DASH.length]}
-              strokeWidth={1.5}
+              stroke={ghost.stroke ?? "var(--color-brass)"}
+              strokeOpacity={ghost.opacity ?? GHOST_OPACITY}
+              strokeDasharray={ghost.dash ?? GHOST_DASH[n % GHOST_DASH.length]}
+              strokeWidth={ghost.width ?? 1.5}
               dot={false}
               activeDot={false}
               isAnimationActive={false}
@@ -1300,6 +1328,29 @@ export function SmileChart({
               }
             />
           ))}
+          {goalMarks.map((mark) => {
+            const tone =
+              mark.tone === "put" ? "var(--color-put)" : mark.tone === "call" ? "var(--color-brass)" : "var(--color-fg)";
+            const isTarget = mark.role === "target";
+            return (
+              <ReferenceDot
+                key={mark.id}
+                x={mark.strike}
+                y={Number(mark.volPct.toFixed(2))}
+                r={isTarget ? 6 : 5}
+                fill={isTarget ? "var(--color-bg)" : tone}
+                stroke={tone}
+                strokeWidth={isTarget ? 2 : 1.5}
+                data-testid={isTarget ? "smile-goal-target" : "smile-goal-you"}
+                shape={isTarget ? SmileTargetCross : undefined}
+                label={
+                  isTarget
+                    ? { value: mark.label, position: "top", fontSize: 9, fill: tone }
+                    : undefined
+                }
+              />
+            );
+          })}
         </LineChart>
       </ResponsiveContainer>
     </ChartFrame>

@@ -691,6 +691,7 @@ export type SmileLive = {
     level: PriceLevel;
     rows: SmileAsk[];
     atm: SmileBand;
+    putVol: SmileBand;
     putOver: SmileBand;
     rr: SmileBand;
     bf: SmileBand;
@@ -724,6 +725,7 @@ export function smileLiveCase(caseId: number): SmileLive {
       level,
       rows: lesson.rows,
       atm: lesson.bands.atm,
+      putVol: lesson.bands.putVol,
       putOver: lesson.bands.putOver,
       rr: lesson.bands.rr,
       bf: lesson.bands.bf,

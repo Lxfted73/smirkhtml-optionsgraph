@@ -3,11 +3,13 @@
  * which stays unchanged so case files and the schema do not move).
  *
  * The ladder starts flat and bends one knob at a time, and each case asks one question:
- *   L1  flat curve, only the ATM level moves            → ATM vol
- *   L2  skew (α) only, curvature held at 0             → 25Δ put over ATM
- *   L3  curvature (β) only, skew held at 0             → butterfly
- *   L4  skew and curvature, level held                 → risk reversal and butterfly
+ * The ladder first teaches reading the current smile, then the sentiment in its shape:
+ *   L1  flat curve, only the ATM level moves            → ATM vol (the level priced now)
+ *   L2  skew (α) only, curvature held at 0             → 25Δ put vol (the vol at a named strike)
+ *   L3  curvature (β) only, skew held at 0             → butterfly (both wings bid: event/tail fear)
+ *   L4  skew and curvature, level held                 → risk reversal and butterfly (sentiment)
  *   L5  all three knobs                                → level, risk reversal and butterfly
+ * L1–L2 are "read the curve as it is"; L3–L5 are "read the sentiment the shape implies".
  * Days are held at 90 (a 3-month tenor) in every case, so the 25Δ strikes do not slide while
  * you work. This is a deliberate exception to "a harder level never re-holds a lever": each
  * Smile level isolates the knob it teaches. Shapes come from a story (crash fear, drought
@@ -15,16 +17,25 @@
  */
 import { d1d2, deltaStrikes, normCdf, quoteAt, smileVol } from "./black76.ts";
 import { levelOfCase } from "./case-number.ts";
-import { SMILE_TOLERANCE, type PriceLevelId, type Range, type SmileLeverKey } from "./case-ranges.ts";
+import {
+  SMILE_TOLERANCE,
+  type PriceLevelId,
+  type Range,
+  type SmileLeverKey,
+} from "./case-ranges.ts";
 
 export type SmileShape = "flat" | "crash" | "drought" | "event" | "balanced";
-export type SmileAsk = "atm" | "putOver" | "rr" | "bf";
+export type SmileAsk = "atm" | "putVol" | "putOver" | "rr" | "bf";
 export type SmileKnob = "vol" | "slope" | "convexity";
 
 export const SMILE_LESSON_DAYS = 90;
 export const SMILE_LESSON_OFFSET = 404;
 export const SMILE_LESSON_START_OFFSET = 405;
-export const SMILE_KNOB_STEP: Record<SmileKnob, number> = { vol: 0.5, slope: 0.01, convexity: 0.05 };
+export const SMILE_KNOB_STEP: Record<SmileKnob, number> = {
+  vol: 0.5,
+  slope: 0.01,
+  convexity: 0.05,
+};
 
 const r = (min: number, max: number): Range => ({ min, max });
 
@@ -36,7 +47,7 @@ export type SmileLessonLevel = {
 
 export const SMILE_LESSON: Record<PriceLevelId, SmileLessonLevel> = {
   1: { free: { vol: r(12, 40) }, rows: ["atm"], shapes: ["flat"] },
-  2: { free: { slope: r(-1, 0.4) }, rows: ["putOver"], shapes: ["crash", "drought"] },
+  2: { free: { slope: r(-1, 0.4) }, rows: ["putVol"], shapes: ["crash", "drought"] },
   3: { free: { convexity: r(0, 2.5) }, rows: ["bf"], shapes: ["event"] },
   4: {
     free: { slope: r(-1, 0.4), convexity: r(0, 1.8) },
@@ -53,6 +64,7 @@ export const SMILE_LESSON: Record<PriceLevelId, SmileLessonLevel> = {
 /** Row labels. Defined in the page’s terms list at first use. */
 export const SMILE_ASK_LABEL: Record<SmileAsk, string> = {
   atm: "ATM vol",
+  putVol: "25Δ put vol",
   putOver: "25Δ put vol minus ATM",
   rr: "Risk reversal (25Δ put − 25Δ call)",
   bf: "Butterfly (wings over ATM)",
@@ -142,7 +154,12 @@ const SHAPE_DRAW: Record<SmileShape, Partial<Record<SmileKnob, Range>>> = {
 const HELD_VOL = r(16, 32);
 
 /** On-grid α nearest to a zero risk reversal for this level, β and days (bisection, then snap). */
-export function slopeForZeroRr(atmPct: number, convexity: number, days: number, range: Range): number {
+export function slopeForZeroRr(
+  atmPct: number,
+  convexity: number,
+  days: number,
+  range: Range,
+): number {
   let lo = range.min;
   let hi = range.max;
   const rrAt = (a: number) => smileWingReads(atmPct, a, convexity, days).rr;
@@ -154,7 +171,13 @@ export function slopeForZeroRr(atmPct: number, convexity: number, days: number, 
   }
   const step = SMILE_KNOB_STEP.slope;
   const snap = (v: number) =>
-    Math.min(range.max, Math.max(range.min, Number((range.min + Math.round((v - range.min) / step) * step).toFixed(4))));
+    Math.min(
+      range.max,
+      Math.max(
+        range.min,
+        Number((range.min + Math.round((v - range.min) / step) * step).toFixed(4)),
+      ),
+    );
   const a = snap(lo);
   const b = snap(lo + step);
   return Math.abs(rrAt(a)) <= Math.abs(rrAt(b)) ? a : b;
@@ -199,7 +222,8 @@ export function smileLesson(caseId: number, opts: { earnings?: boolean } = {}): 
   const atmPct = pickKnob("vol", heldVol);
   const convexity = pickKnob("convexity", 0);
   let slope = pickKnob("slope", 0);
-  if (shape === "balanced" && plan.free.slope) slope = slopeForZeroRr(atmPct, convexity, days, plan.free.slope);
+  if (shape === "balanced" && plan.free.slope)
+    slope = slopeForZeroRr(atmPct, convexity, days, plan.free.slope);
   const reads = smileWingReads(atmPct, slope, convexity, days);
   const band = (ask: SmileAsk) => {
     const target = shape === "balanced" && ask === "rr" ? 0 : reads[ask];
@@ -216,7 +240,13 @@ export function smileLesson(caseId: number, opts: { earnings?: boolean } = {}): 
     free: { ...plan.free },
     answer: { atmPct, slope, convexity, days },
     rows: plan.rows,
-    bands: { atm: band("atm"), putOver: band("putOver"), rr: band("rr"), bf: band("bf") },
+    bands: {
+      atm: band("atm"),
+      putVol: band("putVol"),
+      putOver: band("putOver"),
+      rr: band("rr"),
+      bf: band("bf"),
+    },
     locks,
   };
 }
@@ -285,7 +315,8 @@ export function smileLessonWhy(
     return `Held at ${locks.days} days (a 3-month tenor), so the 25Δ strikes stay put while you work. In free practice, days move the 25Δ strikes but not the curve.`;
   }
   if (lever === "vol") {
-    if (range) return `The level lifts or lowers the whole curve. ATM vol stays between ${t(range.min, range.max)}%.`;
+    if (range)
+      return `The level lifts or lowers the whole curve. ATM vol stays between ${t(range.min, range.max)}%.`;
     return `Held at ${locks.atmPct}% so only the shape changes. Level 5 frees the level again.`;
   }
   if (lever === "slope") {
@@ -302,17 +333,19 @@ export function smileLessonWhy(
 
 /** One question per case, in plain words. Never names the target number. */
 export function smileTaskLine(level: PriceLevelId, shape: SmileShape): string {
-  if (level === 1) return "Question: how high is the flat line? Move the ATM level until ATM vol lands in the band.";
+  if (level === 1)
+    return "Question: how high is the flat line? Move the ATM level until ATM vol lands in the band.";
   if (level === 2)
     return shape === "drought"
-      ? "Question: how far do calls lift the right side? Tilt the skew (α) until the 25Δ put (−25) vol minus ATM lands in the band. With calls richer, the put can sit under ATM."
-      : "Question: how much extra vol do puts cost? Tilt the skew (α) until the 25Δ put (−25) vol minus ATM lands in the band.";
-  if (level === 3) return "Question: how much do both wings bend up? Add curvature (β) until the butterfly lands in the band.";
+      ? "Question: what vol is sitting at the 25Δ put? Tilt the skew (α) until that strike's vol lands in the band. With calls richer, the put can sit under ATM."
+      : "Question: what vol is sitting at the 25Δ put? Tilt the skew (α) until that strike's vol lands in the band.";
+  if (level === 3)
+    return "Question: are both wings bid over ATM? Add curvature (β) until the butterfly (the wing-over-ATM bend) lands in the band.";
   if (level === 4)
     return shape === "balanced"
-      ? "Question: can puts and calls cost the same vol on a bent curve? Make the risk reversal zero (inside its band) and land the butterfly."
-      : "Question: shape both wings. Skew (α) mostly sets the risk reversal and curvature (β) mostly sets the butterfly.";
-  return "Question: build the whole smile from three knobs: level (ATM vol), skew (risk reversal) and curvature (butterfly).";
+      ? "Question: can the tilt be flat on a bent curve? Make the risk reversal (25Δ put vol minus 25Δ call vol) zero, inside its band, and land the butterfly."
+      : "Question: what sentiment is in the shape? Skew (α) mostly sets the risk reversal (puts vs calls) and curvature (β) mostly sets the butterfly (both wings).";
+  return "Question: build the whole smile: the ATM level the market is pricing now, the tilt (risk reversal) and the wing bend (butterfly).";
 }
 
 export type SmileWingQuote = {
@@ -341,7 +374,12 @@ export function smileWingQuotes(input: {
   const { forward, time, rate, dividend, atm, slope, convexity } = input;
   const marks = deltaStrikes(forward, time, atm, slope, convexity, 0.25);
   const at = (strike: number) => smileVol(Math.log(strike / forward), atm, slope, convexity);
-  const row = (id: SmileWingQuote["id"], label: string, side: "put" | "call", strike: number): SmileWingQuote => {
+  const row = (
+    id: SmileWingQuote["id"],
+    label: string,
+    side: "put" | "call",
+    strike: number,
+  ): SmileWingQuote => {
     const vol = at(strike);
     const q = quoteAt(forward, strike, time, rate, dividend, vol);
     return { id, label, side, strike, volPct: vol * 100, price: side === "put" ? q.put : q.call };
@@ -360,7 +398,9 @@ export function priciestInVol(
 ): { label: string; volPct: number } | null {
   let best: { label: string; volPct: number } | null = null;
   for (const tick of ticks) {
-    const volPct = smileVol(Math.log(tick.strike / input.forward), input.atm, input.slope, input.convexity) * 100;
+    const volPct =
+      smileVol(Math.log(tick.strike / input.forward), input.atm, input.slope, input.convexity) *
+      100;
     if (!best || volPct > best.volPct + 1e-9) best = { label: tick.label, volPct };
   }
   return best;
